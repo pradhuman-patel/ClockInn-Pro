@@ -22,11 +22,20 @@ const loginSchema = z.object({
 })
 
 type LoginForm = z.infer<typeof loginSchema>
+type Challenge = {
+  stage: 'email' | 'setup' | 'active'
+  message: string
+  qr?: string
+  secret?: string
+  recovery?: string[]
+}
 
 function LoginContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const [error, setError] = useState<string | null>(null)
+  const [challenge, setChallenge] = useState<Challenge | null>(null)
+  const [code, setCode] = useState('')
   const [loading, setLoading] = useState(false)
   const [sessionExpired, setSessionExpired] = useState(false)
   const [allowPublicRegister, setAllowPublicRegister] = useState(false)
@@ -62,12 +71,15 @@ function LoginContent() {
     resolver: zodResolver(loginSchema),
   })
 
-  const onSubmit = async (data: LoginForm) => {
+  const onSubmit = async (data: LoginForm, resend = false) => {
     setError(null)
     setSessionExpired(false)
     setLoading(true)
     try {
-      await login(data)
+      const credentials = { ...data, mfa_code: resend ? undefined : code.trim() || undefined, resend }
+      await login(credentials)
+      setChallenge(null)
+      setCode('')
       reset({ email: data.email, password: '' })
       startTokenRefreshInterval()
 
@@ -75,7 +87,7 @@ function LoginContent() {
         const currentUser = await getCurrentUser()
         if (currentUser.verification_required || !currentUser.email_verified) {
           setLoading(false)
-          window.location.href = `/verify-email?email=${encodeURIComponent(currentUser.email)}`
+          router.replace('/verify-email')
           return
         }
         const nextRaw = searchParams?.get('next') || ''
@@ -99,6 +111,18 @@ function LoginContent() {
         router.push('/dashboard')
       }
     } catch (err: any) {
+      const step = err.response?.data?.detail
+      if (step?.error === 'MFA_REQUIRED') {
+        setChallenge(previous => ({ ...(previous?.stage === step.stage ? previous : {}), ...step }))
+        setCode('')
+        return
+      }
+      if (challenge && err.response?.status !== 401) {
+        setError(typeof step === 'string' ? step : step?.message || 'Please try again.')
+        return
+      }
+      setChallenge(null)
+      setCode('')
       reset(undefined, { keepValues: false })
       if (err.response?.status === 429) {
         const msg = err.response?.data?.detail?.message || err.response?.data?.message
@@ -144,7 +168,7 @@ function LoginContent() {
               ? detailObj.email
               : (err as { verificationEmail?: string }).verificationEmail || data.email
           setLoading(false)
-          window.location.href = `/verify-email?email=${encodeURIComponent(email || '')}`
+          router.replace('/verify-email')
           return
         }
       }
@@ -215,8 +239,8 @@ function LoginContent() {
         'Role-based access for staff and managers',
       ]}
       mobileSubtitle="Sign in to continue"
-      formTitle="Sign in"
-      formDescription="Use your work email and password."
+      formTitle={challenge ? 'Verify sign-in' : 'Sign in'}
+      formDescription={challenge?.message || (searchParams?.get('enroll') ? 'Company created. Sign in to set up your authenticator.' : 'Use your work email and password.')}
       footer={<>© {currentYear} ClockInn. All rights reserved.</>}
     >
       <form
@@ -225,7 +249,7 @@ function LoginContent() {
         action="#"
         onSubmit={(e) => {
           e.preventDefault()
-          handleSubmit(onSubmit)(e)
+          handleSubmit(data => onSubmit(data))(e)
         }}
       >
         {sessionExpired && (
@@ -247,6 +271,7 @@ function LoginContent() {
           </div>
         )}
 
+        <div hidden={!!challenge} className="space-y-5">
         <div>
           <label htmlFor="email" className={authLabelClass}>
             Email
@@ -285,8 +310,39 @@ function LoginContent() {
           <AuthFieldError message={errors.password?.message} />
         </div>
 
+        </div>
+        {challenge && (
+          <div className="space-y-3">
+            {challenge.qr && (
+              <div className="space-y-2">
+                <div role="img" aria-label="Authenticator enrollment QR code"
+                  className="mx-auto h-48 w-48 bg-contain bg-center bg-no-repeat"
+                  style={{ backgroundImage: `url(data:image/png;base64,${challenge.qr})` }} />
+                <details><summary>Manual setup key</summary><code className="break-all">{challenge.secret}</code></details>
+                <p className="text-sm">Save these one-time recovery codes privately. They appear only during setup.</p>
+                <div className="grid grid-cols-1 gap-1 font-mono text-xs sm:grid-cols-2">
+                  {challenge.recovery?.map(item => <span key={item}>{item}</span>)}
+                </div>
+                <label className="flex gap-2 text-sm"><input type="checkbox" required />I saved my recovery codes</label>
+              </div>
+            )}
+            <label className={authLabelClass} htmlFor="login-code">
+              {challenge.stage === 'email' ? 'Email code' : 'Authenticator or recovery code'}
+            </label>
+            <input id="login-code" autoComplete="one-time-code" className={authInputClass}
+              value={code} required maxLength={32} onChange={event => setCode(event.target.value)} />
+            <div className="flex justify-between text-sm">
+              <button type="button" disabled={loading} onClick={() => {
+                setChallenge(null); setCode(''); setError(null); reset()
+              }}>Start over</button>
+              {challenge.stage === 'email' && <button type="button" disabled={loading}
+                onClick={() => void handleSubmit(data => onSubmit(data, true))()}>Resend code</button>}
+            </div>
+          </div>
+        )}
+
         <Button type="submit" variant="primary" size="lg" className="w-full" loading={loading}>
-          {loading ? 'Signing in…' : 'Sign in'}
+          {loading ? 'Signing in…' : challenge ? 'Verify' : 'Sign in'}
         </Button>
 
         {allowPublicRegister && (

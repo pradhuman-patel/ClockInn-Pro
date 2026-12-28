@@ -10,7 +10,7 @@ class Session(Base):
     """
     Refresh-token sessions (product-spec "user_sessions").
 
-    Each login/refresh rotation creates a row; revoke by setting revoked_at.
+    Each login creates a row. Refresh rotates the token in place; revoke by setting revoked_at.
     """
 
     __tablename__ = "sessions"
@@ -22,6 +22,7 @@ class Session(Base):
     refresh_token_hash = Column(String(255), nullable=False, unique=True, index=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     expires_at = Column(DateTime(timezone=True), nullable=False)
+    mfa_verified_at = Column(DateTime(timezone=True))
     revoked_at = Column(DateTime(timezone=True), nullable=True)
     user_agent = Column(String(500), nullable=True)
     ip = Column(String(45), nullable=True)

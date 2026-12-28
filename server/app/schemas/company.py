@@ -34,6 +34,8 @@ class CompanySettingsResponse(BaseModel):
     schedule_day_end_hour: Optional[int] = 7    # 0-23, hour when schedule day ends (same = 24h, e.g. 7 = 7 AM next day)
     email_verification_required: Optional[bool] = True  # If False, users in this company can use the app without verifying email
     # Geofence: require punch in/out only when at office
+    punch_map_emails: bool = True
+    retain_punch_location: bool = True
     geofence_enabled: Optional[bool] = False
     office_latitude: Optional[float] = None
     office_longitude: Optional[float] = None
@@ -102,6 +104,8 @@ class CompanySettingsUpdate(BaseModel):
     schedule_day_start_hour: Optional[int] = Field(None, ge=0, le=23, description="Hour (0-23) when the schedule day starts (e.g. 7 = 7 AM)")
     schedule_day_end_hour: Optional[int] = Field(None, ge=0, le=23, description="Hour (0-23) when the schedule day ends (e.g. 7 = 7 AM next day; same as start = 24h day)")
     email_verification_required: Optional[bool] = Field(None, description="If False, users in this company can use the app without email verification")
+    punch_map_emails: Optional[bool] = None
+    retain_punch_location: Optional[bool] = None
     geofence_enabled: Optional[bool] = Field(None, description="Require employees to be within office radius to punch in/out")
     office_latitude: Optional[float] = Field(None, ge=-90, le=90, description="Office location latitude")
     office_longitude: Optional[float] = Field(None, ge=-180, le=180, description="Office location longitude")

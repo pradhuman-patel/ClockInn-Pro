@@ -16,27 +16,8 @@ const api = axios.create({
   withCredentials: true,
 })
 
-/**
- * Access token storage (trade-off documented)
- *
- * **Where:** `access_token` is stored in `localStorage` (and mirrored in memory). The **refresh token** is **not**
- * stored here — it is issued as an **HttpOnly, Secure** cookie and sent automatically (`withCredentials: true`).
- *
- * **Risk:** Any **XSS** on the app origin can execute script and **read `localStorage`**, exfiltrating the current
- * access token. The refresh token remains **not readable by JavaScript**, so XSS alone cannot directly read it
- * (though a compromised page could still trigger authenticated requests in the browser).
- *
- * **Mitigations in place:**
- * - **Short access token lifetime** (e.g. ~15 minutes) — stolen tokens expire quickly; attacker window is limited.
- * - **Refresh token in HttpOnly cookie** — not exposed to JS; rotation/revocation handled server-side.
- * - **No long-term secrets** should depend solely on the access token; treat it as a short-lived session credential.
- * - **Defense in depth:** strict **CSP**, input validation, and **sanitization** of user-controlled content (e.g.
- *   React text escaping, avoid `dangerouslySetInnerHTML` for untrusted data) to reduce XSS likelihood.
- *
- * **Trade-off:** SPAs commonly use memory or `localStorage` for the bearer access token for tab/refresh continuity;
- * alternatives (e.g. BFF-only cookies for access token) change architecture. This project accepts the documented
- * trade-off above with the listed mitigations.
- */
+// Keep bearer credentials in memory. Use a first-party HttpOnly cookie for refresh.
+const sessionBase = process.env.NODE_ENV === 'production' ? '/session-api' : `${API_URL}/api/v1`
 let accessToken: string | null = null
 
 // Helper function to validate JWT token format
@@ -49,52 +30,16 @@ const isValidJWTFormat = (token: string | null): boolean => {
   return parts.every(part => part.length > 0)
 }
 
-// Initialize tokens from localStorage on module load (access token only; refresh is in HttpOnly cookie)
 if (typeof window !== 'undefined') {
-  const storedAccess = localStorage.getItem('access_token')
-
-  // Only use tokens if they're in valid JWT format
-  if (storedAccess && isValidJWTFormat(storedAccess)) {
-    accessToken = storedAccess
-  } else if (storedAccess) {
-    // Invalid token format, remove it
-    localStorage.removeItem('access_token')
-  }
+  try { window.localStorage.removeItem('access_token') } catch { /* storage disabled */ }
 }
 
-export const setTokens = (access: string, refresh?: string | null) => {
-  // Validate token format before storing (refresh is in cookie, not stored here)
-  if (!isValidJWTFormat(access)) {
-    console.error('Invalid access token format detected, not storing')
-    return
-  }
-
-  accessToken = access
-  if (typeof window !== 'undefined') {
-    localStorage.setItem('access_token', access)
-  }
+export const setTokens = (access: string, _refresh?: string | null) => {
+  if (isValidJWTFormat(access)) accessToken = access
 }
 
-export const clearTokens = () => {
-  accessToken = null
-  if (typeof window !== 'undefined') {
-    localStorage.removeItem('access_token')
-  }
-}
-
-export const getAccessToken = () => {
-  if (accessToken && isValidJWTFormat(accessToken)) return accessToken
-  if (typeof window !== 'undefined') {
-    const stored = localStorage.getItem('access_token')
-    if (stored && isValidJWTFormat(stored)) {
-      return stored
-    } else if (stored) {
-      // Invalid token, remove it
-      localStorage.removeItem('access_token')
-    }
-  }
-  return null
-}
+export const clearTokens = () => { accessToken = null }
+export const getAccessToken = () => accessToken
 
 /** Refresh token is in HttpOnly cookie; not readable by JS. Used only to decide whether to call refresh endpoint. */
 export const getRefreshToken = (): string | null => {
@@ -110,31 +55,17 @@ let refreshPromise: Promise<string> | null = null
 async function performTokenRefresh(): Promise<string> {
   if (refreshPromise) return refreshPromise
 
-  refreshPromise = (async () => {
-    try {
-      const response = await axios.post(
-        `${API_URL}/api/v1/auth/refresh`,
-        {},
-        {
-          headers: { 'Content-Type': 'application/json' },
-          withCredentials: true,
-        }
-      )
-
-      const { access_token } = response.data
-      if (!access_token || !isValidJWTFormat(access_token)) {
-        throw new Error('Invalid refresh response')
-      }
-
-      accessToken = access_token
-      setTokens(access_token)
-      refreshWarningShown = false
-      return access_token
-    } finally {
-      refreshPromise = null
-    }
-  })()
-
+  const rotate = async () => {
+    const { data } = await axios.post(`${sessionBase}/auth/refresh`, {}, { withCredentials: true })
+    if (!isValidJWTFormat(data.access_token)) throw new Error('Invalid refresh response')
+    setTokens(data.access_token)
+    refreshWarningShown = false
+    return data.access_token as string
+  }
+  const rotating = typeof navigator !== 'undefined' && navigator.locks
+    ? navigator.locks.request('clockinn-refresh', rotate)
+    : rotate()
+  refreshPromise = Promise.resolve(rotating).finally(() => { refreshPromise = null })
   return refreshPromise
 }
 
@@ -221,17 +152,6 @@ export function stopTokenRefreshInterval(): void {
 export const initializeAuth = async (): Promise<boolean> => {
   if (typeof window === 'undefined') return false
 
-  const storedAccess = localStorage.getItem('access_token')
-
-  if (storedAccess && isValidJWTFormat(storedAccess)) {
-    accessToken = storedAccess
-
-    if (!isTokenExpired(storedAccess)) {
-      startTokenRefreshInterval()
-      return true
-    }
-  }
-
   // No valid access token or expired: try refresh via HttpOnly cookie
   const refreshed = await refreshTokenIfNeeded()
   if (refreshed) {
@@ -243,18 +163,8 @@ export const initializeAuth = async (): Promise<boolean> => {
     // Request interceptor to add access token
 api.interceptors.request.use(
   (config: InternalAxiosRequestConfig) => {
-    // Note: We don't await token refresh here to avoid blocking requests
-    // Token refresh happens proactively in the background via interval
-    // If token is expired, the response interceptor will handle it
-    
-    // Always sync token from localStorage before making request (covers HMR / multi-tab)
-    if (typeof window !== 'undefined') {
-      const stored = localStorage.getItem('access_token')
-      if (stored && isValidJWTFormat(stored) && stored !== accessToken) {
-        accessToken = stored
-      }
-    }
-    
+    if (/^\/(auth|me)(\/|$)/.test(config.url || '')) config.baseURL = sessionBase
+
     // FormData must set multipart boundary automatically (do not force application/json)
     if (config.data instanceof FormData && config.headers) {
       delete (config.headers as Record<string, unknown>)['Content-Type']
@@ -263,34 +173,7 @@ api.interceptors.request.use(
     const token = getAccessToken()
     if (token) {
       config.headers.Authorization = `Bearer ${token}`
-    } else {
-      // Token missing - log warning for shift creation requests
-      if (process.env.NODE_ENV === 'development' && config.url?.includes('/shifts') && config.method === 'post') {
-        console.warn('=== WARNING: NO TOKEN AVAILABLE FOR SHIFT CREATE REQUEST ===')
-        console.warn('This request will likely fail with 401 unless token is refreshed')
-      }
     }
-    
-    // Log shift creation requests with full details
-    if (process.env.NODE_ENV === 'development' && config.url?.includes('/shifts') && config.method === 'post') {
-      console.log('=== AXIOS REQUEST INTERCEPTOR (SHIFT CREATE) ===')
-      console.log('Final URL:', config.url)
-      console.log('Base URL:', config.baseURL)
-      console.log('Full URL:', `${config.baseURL}${config.url}`)
-      console.log('Method:', config.method?.toUpperCase())
-      console.log('Has Authorization Header:', !!config.headers.Authorization)
-      const authHeader = config.headers.Authorization
-      const authHeaderStr = typeof authHeader === 'string' ? authHeader : (Array.isArray(authHeader) ? authHeader[0] : String(authHeader || ''))
-      console.log('Authorization Header Value:', authHeaderStr ? `${authHeaderStr.substring(0, 20)}...` : 'MISSING')
-      console.log('Token Available:', !!token)
-      console.log('Request Headers:', JSON.stringify(config.headers, null, 2))
-    }
-    
-    // Reduced logging - only log important requests to prevent spam
-    if (process.env.NODE_ENV === 'development' && config.url?.includes('/auth/refresh')) {
-      console.log('=== TOKEN REFRESH REQUEST ===')
-    }
-    
     return config
   },
   (error) => Promise.reject(error)
@@ -330,47 +213,7 @@ api.interceptors.response.use(
   async (error: AxiosError) => {
     const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean }
     
-    // Detailed logging for shift creation 401 errors
-    if (process.env.NODE_ENV === 'development' && error.response?.status === 401 && originalRequest.url?.includes('/shifts')) {
-      console.error('=== AXIOS ERROR RESPONSE (SHIFT CREATE) ===')
-      console.error('URL:', originalRequest.url)
-      console.error('Full URL:', `${originalRequest.baseURL}${originalRequest.url}`)
-      console.error('Method:', originalRequest.method?.toUpperCase())
-      console.error('Status:', error.response.status)
-      console.error('Status Text:', error.response.statusText)
-      console.error('Has _retry flag:', !!originalRequest._retry)
-      console.error('Request Headers:', JSON.stringify(originalRequest.headers, null, 2))
-      console.error('Has Authorization Header:', !!originalRequest.headers?.Authorization)
-      console.error('Response Data:', JSON.stringify(error.response?.data, null, 2))
-      console.error('Is Retrying:', !!originalRequest._retry)
-    }
-    
-    // Log error responses for debugging (limit to prevent spam)
-    // Skip logging expected 401s from /users/me (normal when not logged in)
-    // Also skip 401s that will be retried after refresh — they look like failures but aren't.
-    const isExpected401 = error.response?.status === 401 && originalRequest.url?.includes('/users/me')
-    const willRetryAuth =
-      error.response?.status === 401 &&
-      !originalRequest._retry &&
-      !originalRequest.url?.includes('/auth/refresh')
-    if (
-      process.env.NODE_ENV === 'development' &&
-      error.response &&
-      !error.config?.url?.includes('/auth/refresh') &&
-      !isExpected401 &&
-      !willRetryAuth
-    ) {
-      if (!(window as any).__errorLogCount) {
-        (window as any).__errorLogCount = 0
-      }
-      if ((window as any).__errorLogCount < 5 && !originalRequest.url?.includes('/shifts')) {
-        console.error('=== AXIOS ERROR RESPONSE ===')
-        console.error('URL:', error.config?.url)
-        console.error('Status:', error.response.status)
-        ;(window as any).__errorLogCount++
-      }
-    }
-
+    if (!originalRequest) return Promise.reject(error)
     // Handle email verification required (403 with specific error)
     if (error.response?.status === 403) {
       const responseData = error.response?.data as any
@@ -398,10 +241,10 @@ api.interceptors.response.use(
       }
     }
     
-    const isAuthEndpoint = originalRequest.url?.includes('/auth/login') ||
-      originalRequest.url?.includes('/auth/register')
+    // A failed public PIN check must never refresh a browser session or retry a punch.
+    const isAuthEndpoint = /^\/(auth\/(login|register-company|logout)|kiosk\/.*|time\/punch(-by-pin)?)($|\?)/.test(originalRequest.url || '')
     if (
-      error.response?.status === 401 &&
+      (error.response?.status === 401 || (error.response?.status === 403 && (error.response.data as any)?.detail === 'Not authenticated')) &&
       !originalRequest._retry &&
       !originalRequest.url?.includes('/auth/refresh') &&
       !isAuthEndpoint

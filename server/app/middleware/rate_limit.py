@@ -86,16 +86,8 @@ def _redis_key_ip(client_ip: str) -> str:
 
 
 def get_client_ip(request: Request) -> str:
-    """Client IP for rate limiting. Prefer proxy headers when present."""
-    forwarded = request.headers.get("x-forwarded-for")
-    if forwarded:
-        return forwarded.split(",")[0].strip() or "unknown"
-    real = request.headers.get("x-real-ip")
-    if real:
-        return real.strip()
-    if request.client and request.client.host:
-        return request.client.host
-    return "unknown"
+    from app.core.network import get_client_ip as resolve
+    return resolve(request) or "unknown"
 
 
 def _prune_old(q: Deque[float], now: float) -> None:
@@ -122,7 +114,7 @@ def _is_schedule_path(path: str) -> bool:
 
 
 def _is_strict_path(path: str) -> bool:
-    return path.startswith("/api/v1/auth") or path.startswith("/api/v1/kiosk")
+    return path.startswith("/api/v1/auth") or path.startswith(("/api/v1/kiosk", "/api/v1/time/punch"))
 
 
 def _check_schedule_window_memory(client_ip: str) -> Tuple[bool, str]:

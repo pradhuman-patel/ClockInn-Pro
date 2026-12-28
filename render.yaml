@@ -7,6 +7,14 @@ services:
     envVars:
       - key: DATABASE_URL
         sync: false
+      - key: ENVIRONMENT
+        value: production
+      - key: MFA_ENCRYPTION_KEY
+        sync: false
+      - key: COOKIE_SAMESITE
+        value: lax
+      - key: REDIS_URL
+        sync: false
       - key: SECRET_KEY
         generateValue: true
       - key: ALGORITHM

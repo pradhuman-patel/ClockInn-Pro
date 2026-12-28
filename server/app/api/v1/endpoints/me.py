@@ -349,10 +349,14 @@ async def change_me_password(
         raise HTTPException(status_code=400, detail="New password must be different")
 
     user.password_hash = get_password_hash(body.new_password)
+    user.password_reset_otp_hash = user.password_reset_otp_expires_at = None
+    user.pending_email = user.pending_email_hash = user.pending_email_expires = None
     db.add(user)
 
     refresh_token = request.cookies.get(settings.REFRESH_TOKEN_COOKIE_NAME)
     current_session = await _find_current_session(db, user, refresh_token)
+    if not current_session:
+        raise HTTPException(401, "Sign in again before changing your password.")
 
     result = await db.execute(
         select(Session).where(Session.user_id == user.id, Session.revoked_at.is_(None))
@@ -380,6 +384,7 @@ async def change_me_password(
 
     access_token = create_access_token(
         {
+            "sid": str(current_session.id),
             "sub": str(user.id),
             "company_id": jwt_company_id_claim(user.company_id),
             "role": user.role.value,

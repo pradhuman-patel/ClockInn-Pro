@@ -1,6 +1,7 @@
 from sqlalchemy import (
     Column,
     String,
+    Text,
     ForeignKey,
     Enum,
     DateTime,
@@ -54,6 +55,7 @@ class User(Base):
     role = Column(Enum(UserRole, values_callable=lambda x: [e.value for e in x]), nullable=False, default=UserRole.FRONTDESK)
     name = Column(String(255), nullable=False)
     email = Column(String(255), nullable=False, index=True)
+    mfa_state = Column(Text, nullable=True)
     pending_email = Column(String(255))
     pending_email_hash = Column(String(255))
     pending_email_expires = Column(DateTime(timezone=True))

@@ -109,11 +109,14 @@ async def punch(
                 detail="Invalid email or PIN",
             )
         
+        from app.core.pin_attempts import reserve
+        success = await reserve(f"user:{employee.id}")
         if not verify_pin(pin, employee.pin_hash):
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Invalid email or PIN",
             )
+        await success()
     
     # Get company settings to check cash drawer requirements
     from app.models.company import Company
@@ -155,7 +158,16 @@ async def punch(
     office_lat = company_settings.get("office_latitude")
     office_lon = company_settings.get("office_longitude")
     radius_m = company_settings.get("geofence_radius_meters", 100)
-    if geofence_enabled and office_lat is not None and office_lon is not None and radius_m is not None:
+    if captured_at is not None:
+        if captured_at.tzinfo is None or not -30 <= (datetime.now(timezone.utc) - captured_at).total_seconds() <= 120:
+            if geofence_enabled:
+                raise HTTPException(400, "Refresh your location and try again.")
+            latitude = longitude = accuracy = captured_at = None
+    elif geofence_enabled:
+        raise HTTPException(400, "A fresh location is required. Refresh and try again.")
+    if geofence_enabled and (office_lat is None or office_lon is None or radius_m is None):
+        raise HTTPException(403, "Ask your administrator to complete the office location settings.")
+    if geofence_enabled:
         if not latitude or not longitude:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
@@ -189,8 +201,8 @@ async def punch(
                     employee_email=employee.email,
                     ip_address=ip_address,
                     user_agent=user_agent,
-                    latitude=latitude,
-                    longitude=longitude,
+                    latitude=latitude if company_settings.get("punch_map_emails", True) and company_settings.get("retain_punch_location", True) else None,
+                    longitude=longitude if company_settings.get("punch_map_emails", True) and company_settings.get("retain_punch_location", True) else None,
                     distance_meters=distance_m,
                     allowed_radius_meters=radius_m,
                     attempted_at=datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S UTC"),
@@ -200,6 +212,8 @@ async def punch(
                 detail="You must be at the office to punch in/out. You are currently outside the allowed area.",
             )
     
+    if not company_settings.get("retain_punch_location", True):
+        latitude = longitude = accuracy = captured_at = None
     from app.services.punch_queue import enqueue
     # Serialize even the first punch, when there is no time entry to lock.
     await db.execute(select(User.id).where(User.id == employee.id).with_for_update())
@@ -448,6 +462,8 @@ async def _send_punch_email(
             )
             marketplace_total_label = _format_cents(total_cents)
 
+    privacy = getattr(company, "settings_json", None) or {}
+    show_map = privacy.get("punch_map_emails", True) and privacy.get("retain_punch_location", True)
     return await (mailer or email_service).send_shift_summary_to_admins(
         admin_emails,
         company_name=company.name or "Company",
@@ -455,8 +471,8 @@ async def _send_punch_email(
         employee_email=employee.email,
         employee_role=role_str,
         clock_in_at=clock_in_label,
-        clock_in_location=(entry.clock_in_latitude, entry.clock_in_longitude),
-        clock_out_location=(entry.clock_out_latitude, entry.clock_out_longitude),
+        clock_in_location=(entry.clock_in_latitude, entry.clock_in_longitude) if show_map else (None, None),
+        clock_out_location=(entry.clock_out_latitude, entry.clock_out_longitude) if show_map else (None, None),
         clock_out_at=clock_out_label,
         duration_label=duration_label,
         source=source_str,

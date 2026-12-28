@@ -23,7 +23,7 @@ services:
       context: ./server
       dockerfile: Dockerfile
     container_name: clockinn_api
-    command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload --timeout-graceful-shutdown 5
+    command: uvicorn main:app --no-access-log --host 0.0.0.0 --port 8000 --reload --timeout-graceful-shutdown 5
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8000/api/v1/health/ready"]
       interval: 30s
@@ -36,6 +36,11 @@ services:
     ports:
       - "8000:8000"
     environment:
+      - ENVIRONMENT
+      - REQUIRE_PRIVILEGED_MFA
+      - MFA_ENCRYPTION_KEY
+      - TRUSTED_PROXY_HOPS
+      - SUPABASE_CA_FILE
       - DATABASE_URL=postgresql://${POSTGRES_USER:-clockinn}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-clockinn}
       - SECRET_KEY=${SECRET_KEY}
       - ALGORITHM=${ALGORITHM:-HS256}

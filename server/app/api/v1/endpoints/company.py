@@ -59,6 +59,8 @@ def _settings_response(settings: dict) -> CompanySettingsResponse:
         schedule_day_start_hour=settings.get("schedule_day_start_hour", 7),
         schedule_day_end_hour=settings.get("schedule_day_end_hour", 7),
         email_verification_required=settings.get("email_verification_required", True),
+        punch_map_emails=settings.get("punch_map_emails", True),
+        retain_punch_location=settings.get("retain_punch_location", True),
         geofence_enabled=settings.get("geofence_enabled", False),
         office_latitude=settings.get("office_latitude"),
         office_longitude=settings.get("office_longitude"),

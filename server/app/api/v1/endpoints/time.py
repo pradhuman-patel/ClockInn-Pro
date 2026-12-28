@@ -1,3 +1,4 @@
+from app.core.network import get_client_ip
 from fastapi import APIRouter, Depends, HTTPException, status, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, and_
@@ -10,7 +11,7 @@ from app.core.database import get_db
 from app.core.dependencies import get_current_user, get_current_admin, get_current_admin_or_manager, get_current_verified_user
 from app.core.error_handling import handle_endpoint_errors, parse_uuid
 from app.models.user import User, UserRole, UserStatus
-from app.models.time_entry import TimeEntryStatus
+from app.models.time_entry import TimeEntryStatus, TimeEntrySource
 from app.schemas.time_entry import (
     TimeEntryCreate,
     TimeEntryEdit,
@@ -113,11 +114,7 @@ async def punch_endpoint(
     from app.core.security import normalize_email
     
     # Get client IP address and user agent
-    client_ip = request.client.host if request.client else None
-    # Check for forwarded IP (if behind proxy)
-    forwarded_for = request.headers.get("X-Forwarded-For")
-    if forwarded_for:
-        client_ip = forwarded_for.split(",")[0].strip()
+    client_ip = get_client_ip(request)
     user_agent = request.headers.get("User-Agent")
     
     # For kiosk, we need to find the employee first to get company_id
@@ -155,6 +152,12 @@ async def punch_endpoint(
             detail="Invalid email or PIN",
         )
     
+    from app.api.v1.endpoints.kiosk import _check_kiosk_network
+    from app.models.company import Company
+    company = await db.get(Company, employee.company_id)
+    if not company or not company.kiosk_enabled:
+        raise HTTPException(403, "Kiosk disabled.")
+    await _check_kiosk_network(request, company, db)
     # Check if employee's email is verified (respects company email_verification_required)
     from app.services.verification_service import check_verification_required_for_user
     if await check_verification_required_for_user(db, employee):
@@ -173,7 +176,7 @@ async def punch_endpoint(
         employee.id,
         None,
         data.pin,
-        data.source,
+        TimeEntrySource.KIOSK,
         skip_pin_verification=False,
         cash_start_cents=data.cash_start_cents,
         cash_end_cents=data.cash_end_cents,
@@ -202,113 +205,16 @@ async def punch_by_pin_endpoint(
     db: AsyncSession = Depends(get_db),
 ):
     """Punch in/out using PIN only (kiosk mode). Public endpoint - no auth required."""
-    from app.core.security import verify_pin
-    from app.models.time_entry import TimeEntrySource
-    
-    # Capture IP and User-Agent
-    client_ip = request.headers.get("X-Forwarded-For", request.client.host if request.client else None)
-    if client_ip and "," in client_ip:
-        client_ip = client_ip.split(",")[0].strip()
-    user_agent = request.headers.get("User-Agent")
-    
-    # Find all active employees with PINs (any role except ADMIN/DEVELOPER)
-    result = await db.execute(
-        select(User).where(
-            and_(
-                User.role.in_(
-                    [
-                        UserRole.MAINTENANCE,
-                        UserRole.FRONTDESK,
-                        UserRole.HOUSEKEEPING,
-                        UserRole.RESTAURANT,
-                        UserRole.SECURITY,
-                        UserRole.MANAGER,
-                    ]
-                ),
-                User.status == UserStatus.ACTIVE,
-                User.pin_hash.isnot(None),
-            )
-        )
-    )
-    employees = result.scalars().all()
-    
-    # Find employee by verifying PIN
-    matching_employee = None
-    for employee in employees:
-        if employee.pin_hash and verify_pin(data.pin, employee.pin_hash):
-            matching_employee = employee
-            break
-    
-    if not matching_employee:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid PIN",
-        )
-    
-    # Check if employee's email is verified (respects company email_verification_required)
-    from app.services.verification_service import check_verification_required_for_user
-    if await check_verification_required_for_user(db, matching_employee):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail={
-                "error": "EMAIL_VERIFICATION_REQUIRED",
-                "message": "Your email must be verified to punch in/out. Please verify your email first.",
-            }
-        )
-    
-    # Now punch with the employee's company_id
-    # Skip PIN check since we already verified it above
-    # Note: punch_by_pin doesn't support cash drawer - use /punch endpoint instead
-    entry = await punch(
-        db,
-        matching_employee.company_id,
-        matching_employee.id,
-        None,  # No email needed
-        data.pin,
-        TimeEntrySource.KIOSK,
-        skip_pin_verification=True,  # PIN already verified
-        ip_address=client_ip,
-        user_agent=user_agent,
-        action=data.action,
-        request_id=data.request_id,
-        accuracy=data.accuracy,
-        captured_at=data.captured_at,
-        latitude=data.latitude,
-        longitude=data.longitude,
-    )
-    
-    # Calculate rounded hours
-    rounded_hours, rounded_minutes = await get_rounded_hours_for_entry(
-        db, entry, matching_employee.company_id
-    )
-    
-    return TimeEntryResponse(
-        id=entry.id,
-        employee_id=entry.employee_id,
-        employee_name=matching_employee.name,
-        clock_in_at=entry.clock_in_at,
-        clock_out_at=entry.clock_out_at,
-        break_minutes=entry.break_minutes,
-        source=entry.source,
-        status=entry.status,
-        note=entry.note,
-        created_at=entry.created_at,
-        updated_at=entry.updated_at,
-        rounded_hours=rounded_hours,
-        rounded_minutes=rounded_minutes,
-        ip_address=entry.ip_address,
-        user_agent=entry.user_agent,
-        clock_out_ip_address=entry.clock_out_ip_address,
-        clock_out_user_agent=entry.clock_out_user_agent,
-        clock_in_accuracy=entry.clock_in_accuracy,
-        clock_out_accuracy=entry.clock_out_accuracy,
-        clock_in_captured_at=entry.clock_in_captured_at,
-        clock_out_captured_at=entry.clock_out_captured_at,
-        clock_in_latitude=entry.clock_in_latitude,
-        clock_in_longitude=entry.clock_in_longitude,
-        clock_out_latitude=entry.clock_out_latitude,
-        clock_out_longitude=entry.clock_out_longitude,
-    )
+    from app.models.company import Company
+    from app.api.v1.endpoints.kiosk import KioskClockRequest, kiosk_clock
+    slug = data.company_slug
+    if not slug:
+        slugs = (await db.scalars(select(Company.slug).limit(2))).all()
+        if len(slugs) != 1:
+            raise HTTPException(400, "Use your company kiosk or provide company_slug.")
+        slug = slugs[0]
+    scoped = KioskClockRequest(**data.model_dump(exclude={"company_slug"}), company_slug=slug)
+    return await kiosk_clock(data=scoped, request=request, db=db)
 
 
 @router.post("/punch-me", response_model=TimeEntryResponse, status_code=status.HTTP_201_CREATED)
@@ -323,9 +229,7 @@ async def punch_me_endpoint(
     from app.models.time_entry import TimeEntrySource
     
     # Capture IP and User-Agent
-    client_ip = request.headers.get("X-Forwarded-For", request.client.host if request.client else None)
-    if client_ip and "," in client_ip:
-        client_ip = client_ip.split(",")[0].strip()
+    client_ip = get_client_ip(request)
     user_agent = request.headers.get("User-Agent")
     
     # Check if user is an employee (any role except ADMIN/DEVELOPER)
@@ -420,9 +324,7 @@ async def punch_me_simple_endpoint(
     """Punch in/out for authenticated user without PIN (one-tap)."""
     from app.models.time_entry import TimeEntrySource
 
-    client_ip = request.headers.get("X-Forwarded-For", request.client.host if request.client else None)
-    if client_ip and "," in client_ip:
-        client_ip = client_ip.split(",")[0].strip()
+    client_ip = get_client_ip(request)
     user_agent = request.headers.get("User-Agent")
 
     if current_user.role not in [

@@ -84,6 +84,8 @@ def record_to_entry(record: logging.LogRecord) -> Dict[str, Any]:
         message = f"{message} {' '.join(extras)}"
 
     ts = _utc_iso_ms(getattr(record, "created", None))
+    from app.core.redaction import redact
+    message = redact(message)
     raw = f"{ts} {level:<8} {logger_name} {message}"
     return {
         "timestamp": ts,

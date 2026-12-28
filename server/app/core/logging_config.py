@@ -31,6 +31,8 @@ class StructuredFormatter(logging.Formatter):
                 msg = f"{msg} ↳ {self.formatException(record.exc_info)}"
             except Exception:
                 pass
+        from app.core.redaction import redact
+        msg = redact(msg)
         return f"{ts} {level} {record.name} {msg}"
 
 

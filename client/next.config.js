@@ -17,8 +17,27 @@ const nextConfig = {
       { source: '/employees/new', destination: '/employees/create', permanent: false },
     ]
   },
+  async headers() {
+    const api = new URL(process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000').origin
+    return [{
+      source: '/:path*',
+      headers: [
+        { key: 'X-Frame-Options', value: 'DENY' },
+        { key: 'X-Content-Type-Options', value: 'nosniff' },
+        { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+        { key: 'Permissions-Policy', value: 'geolocation=(self), camera=(), microphone=(), payment=(), usb=()' },
+        { key: 'Content-Security-Policy', value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'" },
+        { key: 'Content-Security-Policy-Report-Only', value: `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: ${api}; connect-src 'self' ${api}; worker-src 'self' blob:` },
+      ],
+    }]
+  },
   async rewrites() {
-    return [{ source: '/favicon.ico', destination: '/favicon.svg' }]
+    const api = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000').replace(/\/$/, '')
+    return [
+      { source: '/favicon.ico', destination: '/favicon.svg' },
+      { source: '/session-api/auth/:path*', destination: `${api}/api/v1/auth/:path*` },
+      { source: '/session-api/me/:path*', destination: `${api}/api/v1/me/:path*` },
+    ]
   },
   // Enable fast refresh and hot reload
   webpack: (config, { dev, isServer }) => {

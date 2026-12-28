@@ -36,7 +36,7 @@ async def send_password_reset_otp(
     - Cooldown / attempt reset → (True, None, False).
     - Send failure for a known user → (False, message, True) so callers can return 503.
     """
-    result = await db.execute(select(User).where(User.email == email_normalized))
+    result = await db.execute(select(User).where(User.email == email_normalized).with_for_update())
     user = result.scalar_one_or_none()
     if not user:
         return True, None, False
@@ -114,7 +114,7 @@ async def verify_otp_and_reset_password(
     """
     Verify OTP for the user and set new password. Returns (success, error_message).
     """
-    result = await db.execute(select(User).where(User.email == email_normalized))
+    result = await db.execute(select(User).where(User.email == email_normalized).with_for_update())
     user = result.scalar_one_or_none()
     if not user:
         return False, "Invalid email or verification code."
@@ -161,6 +161,8 @@ async def verify_otp_and_reset_password(
     if not is_valid:
         return False, err_msg or "Invalid password."
 
+    from app.services.session_security import invalidate_credentials
+    await invalidate_credentials(db, user)
     user.password_hash = get_password_hash(new_password)
     user.password_reset_otp_hash = None
     user.password_reset_otp_expires_at = None

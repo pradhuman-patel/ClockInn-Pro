@@ -924,6 +924,8 @@ async def reset_password(
             detail=f"Employee with ID {employee_id} not found in your company",
         )
     
+    from app.services.session_security import invalidate_credentials
+    await invalidate_credentials(db, user)
     user.password_hash = get_password_hash(new_password)
     # Clear pending invite/setup-link token so login is not still blocked
     user.password_setup_token_hash = None
