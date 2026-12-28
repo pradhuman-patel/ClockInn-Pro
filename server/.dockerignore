@@ -11,3 +11,6 @@ logs
 .venv
 venv
 .pytest_cache
+
+# Public database trust anchor
+!app/core/supabase-prod-ca-2021.pem
