@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { Inter } from 'next/font/google'
 import './globals.css'
+import { SessionBoundary } from '@/components/SessionBoundary'
 import { ToastProvider } from '@/components/Toast'
 import { ConsoleFilter } from '@/components/ConsoleFilter'
 import { ThemeProvider, themeInitScript } from '@/lib/theme/ThemeProvider'
@@ -32,7 +33,7 @@ export default function RootLayout({
       <body className={inter.className}>
         <ConsoleFilter />
         <ThemeProvider>
-          <ToastProvider>{children}</ToastProvider>
+          <ToastProvider><SessionBoundary>{children}</SessionBoundary></ToastProvider>
         </ThemeProvider>
       </body>
     </html>

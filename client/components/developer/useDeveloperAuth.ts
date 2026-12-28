@@ -1,5 +1,6 @@
 'use client'
 
+import { showSessionRetry } from '@/components/SessionBoundary'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { getCurrentUser, User } from '@/lib/auth'
@@ -23,7 +24,7 @@ export function useDeveloperAuth() {
         }
       } catch (err) {
         logger.error('Authentication error', err as Error, { action: 'developer_portal' })
-        if (!cancelled) router.push('/login')
+        if (!cancelled) showSessionRetry()
       } finally {
         if (!cancelled) setLoading(false)
       }

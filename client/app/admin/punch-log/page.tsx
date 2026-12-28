@@ -1,5 +1,6 @@
 'use client'
 
+import { showSessionRetry } from '@/components/SessionBoundary'
 import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Layout from '@/components/Layout'
@@ -145,7 +146,7 @@ export default function AdminTimePage() {
         }
         fetchEntries()
       } catch {
-        router.push('/login')
+        showSessionRetry()
       }
     }
     checkAdmin()

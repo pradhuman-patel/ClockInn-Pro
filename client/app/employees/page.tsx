@@ -1,5 +1,6 @@
 'use client'
 
+import { showSessionRetry } from '@/components/SessionBoundary'
 import { useEffect, useState, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
 import Layout from '@/components/Layout'
@@ -76,7 +77,7 @@ export default function AdminEmployeesPage() {
         }
         fetchEmployees()
       } catch {
-        router.push('/login')
+        showSessionRetry()
       }
     }
     checkAdminAndFetch()

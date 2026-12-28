@@ -1,5 +1,6 @@
 'use client'
 
+import { showSessionRetry } from '@/components/SessionBoundary'
 import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -219,7 +220,7 @@ export default function AdminPayrollPage() {
         await Promise.all([fetchPayrollRuns(), fetchSchedule()])
       } catch (err: any) {
         logger.error('Authentication error', err as Error, { action: 'fetchPayrollRuns' })
-        router.push('/login')
+        showSessionRetry()
       }
     }
     checkAdminAndFetch()

@@ -19,6 +19,7 @@ const api = axios.create({
 // Keep bearer credentials in memory. Use a first-party HttpOnly cookie for refresh.
 const sessionBase = process.env.NODE_ENV === 'production' ? '/session-api' : `${API_URL}/api/v1`
 let accessToken: string | null = null
+let sessionVersion = 0
 
 // Helper function to validate JWT token format
 const isValidJWTFormat = (token: string | null): boolean => {
@@ -35,10 +36,16 @@ if (typeof window !== 'undefined') {
 }
 
 export const setTokens = (access: string, _refresh?: string | null) => {
-  if (isValidJWTFormat(access)) accessToken = access
+  if (isValidJWTFormat(access)) {
+    sessionVersion++
+    accessToken = access
+  }
 }
 
-export const clearTokens = () => { accessToken = null }
+export const clearTokens = () => {
+  sessionVersion++
+  accessToken = null
+}
 export const getAccessToken = () => accessToken
 
 /** Refresh token is in HttpOnly cookie; not readable by JS. Used only to decide whether to call refresh endpoint. */
@@ -55,10 +62,13 @@ let refreshPromise: Promise<string> | null = null
 async function performTokenRefresh(): Promise<string> {
   if (refreshPromise) return refreshPromise
 
+  const version = sessionVersion
   const rotate = async () => {
+    if (version !== sessionVersion) throw new Error('Session changed')
     const { data } = await axios.post(`${sessionBase}/auth/refresh`, {}, { withCredentials: true })
     if (!isValidJWTFormat(data.access_token)) throw new Error('Invalid refresh response')
-    setTokens(data.access_token)
+    if (version !== sessionVersion) throw new Error('Session changed')
+    accessToken = data.access_token
     refreshWarningShown = false
     return data.access_token as string
   }
@@ -153,14 +163,23 @@ export const initializeAuth = async (): Promise<boolean> => {
   if (typeof window === 'undefined') return false
 
   // No valid access token or expired: try refresh via HttpOnly cookie
-  const refreshed = await refreshTokenIfNeeded()
-  if (refreshed) {
-    startTokenRefreshInterval()
+  if (!accessToken || isTokenExpired(accessToken)) {
+    try {
+      await performTokenRefresh()
+    } catch (error) {
+      if (axios.isAxiosError(error) && error.response?.status === 401) {
+        clearTokens()
+        stopTokenRefreshInterval()
+        return false
+      }
+      throw error
+    }
   }
-  return refreshed
+  startTokenRefreshInterval()
+  return true
 }
 
-    // Request interceptor to add access token
+// Request interceptor to add access token
 api.interceptors.request.use(
   (config: InternalAxiosRequestConfig) => {
     if (/^\/(auth|me)(\/|$)/.test(config.url || '')) config.baseURL = sessionBase
@@ -170,6 +189,7 @@ api.interceptors.request.use(
       delete (config.headers as Record<string, unknown>)['Content-Type']
     }
 
+    Object.assign(config, { sessionVersion })
     const token = getAccessToken()
     if (token) {
       config.headers.Authorization = `Bearer ${token}`
@@ -179,30 +199,6 @@ api.interceptors.request.use(
   (error) => Promise.reject(error)
 )
 
-// Response interceptor to handle token refresh
-let isRefreshing = false
-let failedQueue: Array<{
-  resolve: (value?: any) => void
-  reject: (reason?: any) => void
-  request: InternalAxiosRequestConfig & { _retry?: boolean }
-}> = []
-
-const processQueue = (error: AxiosError | null, token: string | null = null) => {
-  failedQueue.forEach(({ resolve, reject, request }) => {
-    if (error) {
-      reject(error)
-    } else if (token) {
-      if (request.headers) {
-        request.headers.Authorization = `Bearer ${token}`
-      }
-      resolve(api(request))
-    } else {
-      reject(new Error('No token available'))
-    }
-  })
-  failedQueue = []
-}
-
 api.interceptors.response.use(
   (response) => {
     if (process.env.NODE_ENV === 'development' && response.config.url?.includes('/auth/refresh')) {
@@ -211,7 +207,7 @@ api.interceptors.response.use(
     return response
   },
   async (error: AxiosError) => {
-    const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean }
+    const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean; sessionVersion?: number }
     
     if (!originalRequest) return Promise.reject(error)
     // Handle email verification required (403 with specific error)
@@ -245,42 +241,28 @@ api.interceptors.response.use(
     const isAuthEndpoint = /^\/(auth\/(login|register-company|logout)|kiosk\/.*|time\/punch(-by-pin)?)($|\?)/.test(originalRequest.url || '')
     if (
       (error.response?.status === 401 || (error.response?.status === 403 && (error.response.data as any)?.detail === 'Not authenticated')) &&
+      originalRequest.sessionVersion === sessionVersion &&
       !originalRequest._retry &&
       !originalRequest.url?.includes('/auth/refresh') &&
       !isAuthEndpoint
     ) {
-      if (isRefreshing) {
-        return new Promise((resolve, reject) => {
-          failedQueue.push({ resolve, reject, request: originalRequest })
-        }).catch((err) => Promise.reject(err))
-      }
-
       originalRequest._retry = true
-      isRefreshing = true
-
+      // A late response can belong to the previous token. Reuse the completed
+      // rotation instead of rotating the single-use refresh cookie again.
+      const sent = originalRequest.headers.Authorization
       try {
-        const access_token = await performTokenRefresh()
-
-        if (originalRequest.headers) {
-          originalRequest.headers.Authorization = `Bearer ${access_token}`
-        }
-
-        processQueue(null, access_token)
+        const token = accessToken && sent !== `Bearer ${accessToken}`
+          ? accessToken
+          : await performTokenRefresh()
+        originalRequest.headers.Authorization = `Bearer ${token}`
         return api(originalRequest)
-      } catch (refreshError: any) {
-        const isExpired =
-          refreshError?.response?.status === 401 ||
-          refreshError?.response?.data?.detail?.includes?.('expired') ||
-          refreshError?.response?.data?.detail?.includes?.('Invalid') ||
-          refreshError?.message === 'Invalid refresh response'
-
-        clearTokens()
-        processQueue(refreshError as AxiosError, null)
-        stopTokenRefreshInterval()
-        redirectToLogin(!!isExpired)
+      } catch (refreshError) {
+        if (originalRequest.sessionVersion === sessionVersion && axios.isAxiosError(refreshError) && refreshError.response?.status === 401) {
+          clearTokens()
+          stopTokenRefreshInterval()
+          redirectToLogin(true)
+        }
         return Promise.reject(refreshError)
-      } finally {
-        isRefreshing = false
       }
     }
 

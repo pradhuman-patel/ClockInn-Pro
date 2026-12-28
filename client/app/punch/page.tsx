@@ -1,5 +1,6 @@
 'use client'
 
+import { showSessionRetry } from '@/components/SessionBoundary'
 import { ButtonSpinner } from '@/components/LoadingSpinner'
 
 import { KeypadSkeleton } from '@/components/ui/Skeleton'
@@ -157,7 +158,7 @@ export default function MyPunchPage() {
           setCurrentStatus('out')
         }
       } catch (error) {
-        router.push('/login')
+        showSessionRetry()
       } finally {
         setLoadingStatus(false)
       }

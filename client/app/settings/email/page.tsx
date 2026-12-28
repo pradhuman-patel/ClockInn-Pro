@@ -1,5 +1,6 @@
 'use client'
 
+import { showSessionRetry } from '@/components/SessionBoundary'
 import { ListRowsSkeleton } from '@/components/ui/Skeleton'
 import { DetailSkeleton } from '@/components/ui/Skeleton'
 
@@ -184,7 +185,7 @@ export default function EmailSettingsPage() {
         }
         router.replace('/dashboard')
       } catch {
-        router.push('/login')
+        showSessionRetry()
       }
     }
     run()

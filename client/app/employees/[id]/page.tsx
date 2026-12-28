@@ -1,5 +1,6 @@
 'use client'
 
+import { showSessionRetry } from '@/components/SessionBoundary'
 import { DetailSkeleton, Skeleton } from '@/components/ui/Skeleton'
 
 import { useEffect, useState, type ReactNode } from 'react'
@@ -212,7 +213,7 @@ export default function EmployeeDetailPage() {
         fetchEmployee()
         fetchEntries()
       } catch {
-        router.push('/login')
+        showSessionRetry()
       }
     }
     checkAdmin()

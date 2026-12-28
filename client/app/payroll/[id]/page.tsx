@@ -1,5 +1,6 @@
 'use client'
 
+import { showSessionRetry } from '@/components/SessionBoundary'
 import { useEffect, useMemo, useState } from 'react'
 import { useRouter, useParams } from 'next/navigation'
 import Link from 'next/link'
@@ -246,7 +247,7 @@ export default function PayrollDetailsPage() {
           action: 'fetchPayrollRun',
           payrollId: params.id,
         })
-        router.push('/login')
+        showSessionRetry()
       }
     }
     checkAdminAndFetch()

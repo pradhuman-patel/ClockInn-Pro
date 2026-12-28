@@ -1,5 +1,6 @@
 'use client'
 
+import { showSessionRetry } from '@/components/SessionBoundary'
 import { WorkspaceSkeleton } from '@/components/ui/Skeleton'
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
@@ -147,7 +148,7 @@ export default function DashboardPage() {
           setCashDrawerEnabled(false)
         }
       } catch {
-        router.push('/login')
+        showSessionRetry()
       } finally {
         setLoading(false)
       }

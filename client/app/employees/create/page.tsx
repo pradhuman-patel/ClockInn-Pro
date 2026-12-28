@@ -1,5 +1,6 @@
 'use client'
 
+import { showSessionRetry } from '@/components/SessionBoundary'
 import { DetailSkeleton } from '@/components/ui/Skeleton'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
@@ -77,7 +78,7 @@ export default function CreateEmployeePage() {
         }
         setReady(true)
       } catch {
-        router.replace('/login')
+        showSessionRetry()
       }
     }
     checkAccess()

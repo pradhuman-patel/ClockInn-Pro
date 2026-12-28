@@ -1,11 +1,12 @@
 'use client'
 
+import { showSessionRetry } from '@/components/SessionBoundary'
 import { WorkspaceSkeleton } from '@/components/ui/Skeleton'
 
 import { useEffect, useState, useMemo } from 'react'
 import { useRouter, usePathname } from 'next/navigation'
 import { getCurrentUser, logout, User } from '@/lib/auth'
-import api, { initializeAuth, startTokenRefreshInterval, stopTokenRefreshInterval } from '@/lib/api'
+import api, { stopTokenRefreshInterval } from '@/lib/api'
 import Link from 'next/link'
 import { usePermissions } from '@/hooks/usePermissions'
 import { isCurrentSection, ROUTE_PERMISSIONS } from '@/config/navigation'
@@ -48,18 +49,6 @@ export default function Layout({ children }: { children: React.ReactNode }) {
 
     const fetchUser = async () => {
       try {
-        const authInitialized = await initializeAuth()
-        if (!authInitialized || !isMounted) {
-          if (isMounted && pathname !== '/login') {
-            setLoading(false)
-            window.location.href = '/login'
-          }
-          return
-        }
-
-        // Start proactive token refresh interval after successful auth initialization
-        startTokenRefreshInterval()
-
         const currentUser = await getCurrentUser(abortController.signal)
         if (isMounted) {
           setUser(currentUser)
@@ -100,19 +89,11 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           return
         }
         
-        // Only redirect if not already on login page and it's an auth error
-        if (error.response?.status === 401 || (error.response?.status === 403 && !error.isVerificationRequired)) {
-          if (isMounted && typeof window !== 'undefined' && window.location.pathname !== '/login') {
-            setLoading(false)
-            // Use window.location.href for hard redirect to stop all execution
-            window.location.href = '/login'
-          }
+        if (error.response?.status === 403) {
+          router.replace('/unauthorized')
           return
         }
-        
-        if (isMounted) {
-          setLoading(false)
-        }
+        showSessionRetry()
       }
     }
     

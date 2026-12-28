@@ -1,5 +1,6 @@
 'use client'
 
+import { showSessionRetry } from '@/components/SessionBoundary'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Layout from '@/components/Layout'
@@ -45,7 +46,7 @@ export default function MyLogsPage() {
         await getCurrentUser()
         fetchEntries()
       } catch (err) {
-        router.push('/login')
+        showSessionRetry()
       }
     }
     checkAuth()
@@ -80,9 +81,6 @@ export default function MyLogsPage() {
     } catch (error: any) {
       logger.error('Failed to fetch time entries', error as Error, { endpoint: '/time/my' })
       setError('Failed to load time entries. Please try again.')
-      if (error.response?.status === 401 || error.response?.status === 403) {
-        router.push('/login')
-      }
     } finally {
       setLoading(false)
     }

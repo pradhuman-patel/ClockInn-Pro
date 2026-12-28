@@ -1,5 +1,6 @@
 'use client'
 
+import { showSessionRetry } from '@/components/SessionBoundary'
 import { useEffect, useState, useCallback, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
 import Layout from '@/components/Layout'
@@ -218,7 +219,7 @@ export default function AdminShiftLogPage() {
         }
         setUser(currentUser)
       } catch (error) {
-        router.push('/login')
+        showSessionRetry()
       } finally {
         setLoading(false)
       }

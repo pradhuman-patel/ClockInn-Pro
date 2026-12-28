@@ -1,5 +1,6 @@
 'use client'
 
+import { showSessionRetry } from '@/components/SessionBoundary'
 import { useVisibleSelection } from '@/hooks/useVisibleSelection'
 import { useEffect, useState, type ReactNode, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -341,7 +342,7 @@ function AdminSettingsPageInner() {
         fetchCompanyInfo(currentUser)
       } catch (err: any) {
         logger.error('Authentication error', err as Error, { action: 'fetchCompanyInfo' })
-        router.push('/login')
+        showSessionRetry()
       }
     }
     checkAdminAndFetch()
