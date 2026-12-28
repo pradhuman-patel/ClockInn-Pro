@@ -334,7 +334,7 @@ export default function MySchedulePage() {
                           }
                         >
                           {dayShifts.length === 0 ? (
-                            <p className="px-1 py-6 text-center text-xs font-medium text-slate-300">Off</p>
+                            <p className="px-1 py-6 text-center text-xs font-medium text-foreground-muted">Off</p>
                           ) : (
                             <div className="space-y-2.5">
                               {dayShifts.map((shift) => {

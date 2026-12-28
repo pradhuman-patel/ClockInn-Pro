@@ -1074,7 +1074,7 @@ export default function EmployeeDetailPage() {
                             ) : entry.clock_out_at ? (
                               format(new Date(entry.clock_out_at), 'HH:mm')
                             ) : (
-                              <span className="px-2 py-1 bg-yellow-100 text-yellow-800 rounded-md text-xs font-semibold">
+                              <span className="px-2 py-1 bg-amber-50 text-amber-800 rounded-md text-xs font-semibold">
                                 Open
                               </span>
                             )}
@@ -1089,9 +1089,9 @@ export default function EmployeeDetailPage() {
                             <span
                               className={`px-2 py-1 rounded-md text-xs font-semibold ${
                                 entry.status === 'closed'
-                                  ? 'bg-green-100 text-green-800'
+                                  ? 'bg-emerald-50 text-emerald-800'
                                   : entry.status === 'open'
-                                    ? 'bg-yellow-100 text-yellow-800'
+                                    ? 'bg-amber-50 text-amber-800'
                                     : 'bg-slate-100 text-slate-800'
                               }`}
                             >

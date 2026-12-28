@@ -72,11 +72,11 @@ function StatCard({
 }) {
   const valueClass =
     tone === 'warning'
-      ? 'text-amber-600'
+      ? 'text-amber-800'
       : tone === 'success'
-        ? 'text-emerald-600'
+        ? 'text-emerald-700'
         : tone === 'danger'
-          ? 'text-red-600'
+          ? 'text-red-700'
           : 'text-slate-900'
   return (
     <div className="min-w-0 px-2 py-3">
@@ -99,8 +99,8 @@ function roomBoardToneLabel(tone: 'green' | 'yellow'): string {
 }
 
 function roomBoardToneClass(tone: 'green' | 'yellow'): string {
-  if (tone === 'yellow') return 'bg-amber-300 text-slate-900'
-  return 'bg-emerald-400 text-slate-900'
+  if (tone === 'yellow') return 'bg-amber-300 text-zinc-950'
+  return 'bg-emerald-400 text-zinc-950'
 }
 
 function roomTypeCode(roomType: string): string {
@@ -173,7 +173,7 @@ function RoomStatusRows({
             </td>
             <td className="bg-surface px-1 py-1.5 text-center">
               <span
-                className={`text-sm font-bold ${clean ? 'text-emerald-600' : 'text-red-500'}`}
+                className={`text-sm font-bold ${clean ? 'text-emerald-700' : 'text-red-700'}`}
                 title={clean ? 'Clean' : 'Dirty'}
               >
                 ✓
@@ -870,10 +870,10 @@ export default function HousekeepingPage() {
                         <span className="h-3 w-3 rounded-sm bg-amber-300" /> Stayover
                       </span>
                       <span className="inline-flex items-center gap-1.5">
-                        <span className="font-semibold text-emerald-600">✓</span> Clean
+                        <span className="font-semibold text-emerald-700">✓</span> Clean
                       </span>
                       <span className="inline-flex items-center gap-1.5">
-                        <span className="font-semibold text-red-500">✓</span> Dirty
+                        <span className="font-semibold text-red-700">✓</span> Dirty
                       </span>
                     </>
                   )}
@@ -932,8 +932,8 @@ export default function HousekeepingPage() {
                           onClick={() => setBulkPendingStatus('departing')}
                           className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${
                             bulkPendingStatus === 'departing'
-                              ? 'bg-emerald-400 text-slate-900 ring-2 ring-slate-900/15'
-                              : 'bg-emerald-400/70 text-slate-900 hover:bg-emerald-400'
+                              ? 'bg-emerald-400 text-zinc-950 ring-2 ring-slate-900/15'
+                              : 'bg-emerald-400/70 text-zinc-950 hover:bg-emerald-400'
                           }`}
                         >
                           Departing
@@ -943,8 +943,8 @@ export default function HousekeepingPage() {
                           onClick={() => setBulkPendingStatus('stayover')}
                           className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${
                             bulkPendingStatus === 'stayover'
-                              ? 'bg-amber-300 text-slate-900 ring-2 ring-slate-900/15'
-                              : 'bg-amber-300/70 text-slate-900 hover:bg-amber-300'
+                              ? 'bg-amber-300 text-zinc-950 ring-2 ring-slate-900/15'
+                              : 'bg-amber-300/70 text-zinc-950 hover:bg-amber-300'
                           }`}
                         >
                           Stayover
@@ -1064,7 +1064,7 @@ export default function HousekeepingPage() {
                     </span>
                     {selectedHkDirtyCount > 0 && (
                       <span className="tabular-nums">
-                        <span className="font-semibold text-red-600">{selectedHkDirtyCount}</span>{' '}
+                        <span className="font-semibold text-red-700">{selectedHkDirtyCount}</span>{' '}
                         dirty
                       </span>
                     )}
@@ -1076,10 +1076,10 @@ export default function HousekeepingPage() {
                       <span className="h-2.5 w-2.5 rounded-sm bg-amber-300" /> Stayover
                     </span>
                     <span className="inline-flex items-center gap-1.5">
-                      <span className="font-semibold text-emerald-600">✓</span> Clean
+                      <span className="font-semibold text-emerald-700">✓</span> Clean
                     </span>
                     <span className="inline-flex items-center gap-1.5">
-                      <span className="font-semibold text-red-500">✓</span> Dirty
+                      <span className="font-semibold text-red-700">✓</span> Dirty
                     </span>
                   </div>
                 </div>
@@ -1365,7 +1365,7 @@ export default function HousekeepingPage() {
                         <button
                           type="button"
                           onClick={() => removeRoom(room)}
-                          className="text-xs font-medium text-red-600 hover:underline"
+                          className="text-xs font-medium text-red-700 hover:underline"
                         >
                           Remove
                         </button>
@@ -1475,7 +1475,7 @@ export default function HousekeepingPage() {
                   <button
                     type="button"
                     onClick={() => void unassignRoom(dialogRoom)}
-                    className="block w-full border-t border-border px-3 py-2.5 text-left text-sm text-red-600 hover:bg-red-50"
+                    className="block w-full border-t border-border px-3 py-2.5 text-left text-sm text-red-700 hover:bg-red-50"
                   >
                     Unassign from housekeeper
                   </button>
@@ -1613,7 +1613,7 @@ export default function HousekeepingPage() {
                             <td className="bg-transparent px-1 py-1.5 text-center">
                               <span
                                 className={`text-sm font-bold ${
-                                  clean ? 'text-emerald-600' : 'text-red-500'
+                                  clean ? 'text-emerald-700' : 'text-red-700'
                                 }`}
                               >
                                 ✓

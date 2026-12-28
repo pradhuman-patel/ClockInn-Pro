@@ -103,10 +103,10 @@ export default function MyLogsPage() {
 
   const getStatusBadge = (status: string) => {
     const statusMap: { [key: string]: { color: string; bg: string } } = {
-      'closed': { color: 'text-green-800', bg: 'bg-green-100' },
-      'open': { color: 'text-yellow-800', bg: 'bg-yellow-100' },
-      'approved': { color: 'text-blue-800', bg: 'bg-blue-100' },
-      'edited': { color: 'text-purple-800', bg: 'bg-purple-100' },
+      'closed': { color: 'text-emerald-800', bg: 'bg-emerald-50' },
+      'open': { color: 'text-amber-800', bg: 'bg-amber-50' },
+      'approved': { color: 'text-blue-800', bg: 'bg-blue-50' },
+      'edited': { color: 'text-slate-800', bg: 'bg-slate-50' },
     }
     const style = statusMap[status.toLowerCase()] || { color: 'text-slate-800', bg: 'bg-slate-100' }
     const capitalizedStatus = status ? status.charAt(0).toUpperCase() + status.slice(1).toLowerCase() : status
@@ -225,7 +225,7 @@ export default function MyLogsPage() {
                             ) : entry.clock_out_at ? (
                               format(new Date(entry.clock_out_at), 'HH:mm')
                             ) : (
-                              <span className="px-2 py-1 bg-yellow-100 text-yellow-800 rounded-md text-xs font-semibold">Open</span>
+                              <span className="px-2 py-1 bg-amber-50 text-amber-800 rounded-md text-xs font-semibold">Open</span>
                             )}
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap text-sm font-semibold text-slate-900">

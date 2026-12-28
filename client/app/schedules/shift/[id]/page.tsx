@@ -111,13 +111,13 @@ export default function ShiftDetailPage() {
   const getStatusColor = (status: string) => {
     switch (status.toUpperCase()) {
       case 'PUBLISHED':
-        return 'bg-blue-100 text-blue-800'
+        return 'bg-blue-50 text-blue-800'
       case 'APPROVED':
-        return 'bg-green-100 text-green-800'
+        return 'bg-emerald-50 text-emerald-800'
       case 'DRAFT':
         return 'bg-slate-100 text-slate-800'
       case 'CANCELLED':
-        return 'bg-red-100 text-red-800'
+        return 'bg-red-50 text-red-800'
       default:
         return 'bg-slate-100 text-slate-800'
     }

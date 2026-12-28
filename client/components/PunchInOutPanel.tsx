@@ -998,7 +998,7 @@ export default function PunchInOutPanel({ user, compact = false }: PunchInOutPan
         <div className="flex min-h-[260px] flex-col overflow-hidden rounded-lg border border-border bg-surface shadow-none">
           <div className="flex items-center justify-between gap-3 border-b border-border-subtle px-4 py-3 sm:px-5">
             <h3 className="text-sm font-semibold text-foreground">Schedule</h3>
-            <Link href="/my-schedule" className="text-xs font-medium text-blue-600 hover:text-blue-700">
+            <Link href="/my-schedule" className="text-xs font-medium text-accent hover:text-accent-hover hover:underline">
               View all
             </Link>
           </div>

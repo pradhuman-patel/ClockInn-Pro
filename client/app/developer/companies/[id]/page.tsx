@@ -751,7 +751,7 @@ export default function DeveloperCompanyPage() {
                       </td>
                       <td className="px-4 py-3">
                         <span className={`px-2 py-1 rounded text-xs font-medium ${
-                          u.status === 'active' ? 'bg-green-100 text-green-800' : 'bg-slate-100 text-slate-800'
+                          u.status === 'active' ? 'bg-emerald-50 text-emerald-800' : 'bg-slate-100 text-slate-800'
                         }`}>
                           {u.status}
                         </span>

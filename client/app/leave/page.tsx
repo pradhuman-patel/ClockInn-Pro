@@ -84,9 +84,9 @@ export default function MyLeavePage() {
 
   const getStatusBadge = (status: string) => {
     const statusMap: { [key: string]: { color: string; bg: string } } = {
-      'approved': { color: 'text-green-800', bg: 'bg-green-100' },
-      'pending': { color: 'text-yellow-800', bg: 'bg-yellow-100' },
-      'rejected': { color: 'text-red-800', bg: 'bg-red-100' },
+      'approved': { color: 'text-emerald-800', bg: 'bg-emerald-50' },
+      'pending': { color: 'text-amber-800', bg: 'bg-amber-50' },
+      'rejected': { color: 'text-red-800', bg: 'bg-red-50' },
     }
     const style = statusMap[status.toLowerCase()] || { color: 'text-slate-800', bg: 'bg-slate-100' }
     return (
