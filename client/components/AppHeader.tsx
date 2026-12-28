@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { isCurrentSection } from '@/config/navigation'
 import { Wordmark } from './Wordmark'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
@@ -213,11 +214,7 @@ export function AppHeader({
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [openDropdown, notifOpen])
 
-  const isActive = (href: string) => {
-    if (href === '/dashboard') return pathname === href
-    if (href === '/developer') return pathname === '/developer' || pathname === '/developer/'
-    return pathname.startsWith(href)
-  }
+  const isActive = (href: string) => isCurrentSection(pathname, href)
 
   const isDropdownActive = (items: NavLink[]) => items.some((item) => isActive(item.href))
 
@@ -225,7 +222,7 @@ export function AppHeader({
     cn(
       'inline-flex h-8 items-center rounded-md px-2.5 text-[13px] font-medium tracking-tight transition-colors duration-150',
       active
-        ? 'bg-surface text-foreground shadow-none ring-1 ring-border/80 dark:bg-surface dark:ring-border'
+        ? 'bg-accent/10 text-accent'
         : 'text-foreground-muted hover:bg-white/70 hover:text-foreground dark:hover:bg-white/5'
     )
 
@@ -280,7 +277,7 @@ export function AppHeader({
                   ? adminNavGroups.map((group, idx) => {
                       if (group.type === 'single') {
                         return group.items.map((item) => (
-                          <Link key={item.href} href={item.href} className={navLinkClass(isActive(item.href))}>
+                          <Link key={item.href} href={item.href} aria-current={isActive(item.href) ? 'page' : undefined} className={navLinkClass(isActive(item.href))}>
                             {item.label}
                           </Link>
                         ))
@@ -299,7 +296,7 @@ export function AppHeader({
                           <button
                             type="button"
                             onClick={() => setOpenDropdown(openDropdown === dropdownId ? null : dropdownId)}
-                            className={navLinkClass(activeGroup || openDropdown === dropdownId)}
+                            className={cn(navLinkClass(activeGroup), !activeGroup && openDropdown === dropdownId && 'bg-border-subtle')}
                             aria-expanded={openDropdown === dropdownId}
                             aria-haspopup="menu"
                           >
@@ -333,7 +330,7 @@ export function AppHeader({
                               {group.items.map((item) => (
                                 <Link
                                   key={item.href}
-                                  href={item.href}
+                                  href={item.href} aria-current={isActive(item.href) ? 'page' : undefined}
                                   role="menuitem"
                                   onClick={() => setOpenDropdown(null)}
                                   className={cn(
@@ -355,7 +352,7 @@ export function AppHeader({
                       )
                     })
                   : tenantLinks.map((link) => (
-                      <Link key={link.href} href={link.href} className={navLinkClass(isActive(link.href))}>
+                      <Link key={link.href} href={link.href} aria-current={isActive(link.href) ? 'page' : undefined} className={navLinkClass(isActive(link.href))}>
                         {link.label}
                       </Link>
                     ))}

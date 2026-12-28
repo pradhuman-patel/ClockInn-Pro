@@ -8,7 +8,7 @@ import { getCurrentUser, logout, User } from '@/lib/auth'
 import api, { initializeAuth, startTokenRefreshInterval, stopTokenRefreshInterval } from '@/lib/api'
 import Link from 'next/link'
 import { usePermissions } from '@/hooks/usePermissions'
-import { ROUTE_PERMISSIONS } from '@/config/navigation'
+import { isCurrentSection, ROUTE_PERMISSIONS } from '@/config/navigation'
 import { AppHeader } from '@/components/AppHeader'
 import { DeveloperChromeProvider } from '@/components/DeveloperChromeContext'
 
@@ -266,11 +266,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       ? []
       : employeeLinks.map(({ href, label }) => ({ href, label }))
 
-  const isActive = (href: string) => {
-    if (href === '/dashboard') return pathname === href
-    if (href === '/developer') return pathname === '/developer' || pathname === '/developer/'
-    return pathname.startsWith(href)
-  }
+  const isActive = (href: string) => isCurrentSection(pathname, href)
 
   const isDropdownActive = (items: Array<{ href: string; label: string }>) =>
     items.some((item) => isActive(item.href))
@@ -343,7 +339,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                     return group.items.map((item) => (
                       <Link
                         key={item.href}
-                        href={item.href}
+                        href={item.href} aria-current={isActive(item.href) ? 'page' : undefined}
                         onClick={() => setSideMenuOpen(false)}
                         className={`block rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
                           isActive(item.href)
@@ -360,9 +356,10 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                       <div key={dropdownId} className="space-y-0.5 pt-2">
                         <button
                           type="button"
+                          aria-expanded={openDropdown === dropdownId}
                           onClick={() => setOpenDropdown(openDropdown === dropdownId ? null : dropdownId)}
                           className={`w-full flex items-center justify-between rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
-                            isDropdownActive(group.items)
+                            isDropdownActive(group.items) && openDropdown !== dropdownId
                               ? 'bg-accent/10 text-accent'
                               : 'text-foreground-muted hover:bg-border-subtle hover:text-foreground'
                           }`}
@@ -381,7 +378,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                           {group.items.map((item) => (
                             <Link
                               key={item.href}
-                              href={item.href}
+                              href={item.href} aria-current={isActive(item.href) ? 'page' : undefined}
                               onClick={() => {
                                 setSideMenuOpen(false)
                                 setOpenDropdown(null)
@@ -404,7 +401,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                 tenantNavLinks.map((link) => (
                   <Link
                     key={link.href}
-                    href={link.href}
+                    href={link.href} aria-current={isActive(link.href) ? 'page' : undefined}
                     onClick={() => setSideMenuOpen(false)}
                     className={`block rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
                       isActive(link.href)

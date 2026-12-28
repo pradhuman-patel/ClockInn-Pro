@@ -766,7 +766,7 @@ export default function EmployeeDetailPage() {
                     <input
                       type="date"
                       {...manualForm.register('clock_in_at')}
-                      className="block w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
+                      className="block w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent sm:text-sm"
                     />
                     {manualForm.formState.errors.clock_in_at && (
                       <p className="mt-1 text-sm text-red-600">
@@ -781,7 +781,7 @@ export default function EmployeeDetailPage() {
                     <input
                       type="time"
                       {...manualForm.register('clock_in_time')}
-                      className="block w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
+                      className="block w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent sm:text-sm"
                     />
                     {manualForm.formState.errors.clock_in_time && (
                       <p className="mt-1 text-sm text-red-600">
@@ -796,7 +796,7 @@ export default function EmployeeDetailPage() {
                     <input
                       type="date"
                       {...manualForm.register('clock_out_at')}
-                      className="block w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
+                      className="block w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent sm:text-sm"
                     />
                   </div>
                   <div>
@@ -806,7 +806,7 @@ export default function EmployeeDetailPage() {
                     <input
                       type="time"
                       {...manualForm.register('clock_out_time')}
-                      className="block w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
+                      className="block w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent sm:text-sm"
                     />
                   </div>
                   <div>
@@ -816,7 +816,7 @@ export default function EmployeeDetailPage() {
                     <input
                       type="number"
                       {...manualForm.register('break_minutes')}
-                      className="block w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
+                      className="block w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent sm:text-sm"
                     />
                   </div>
                   <div>
@@ -826,7 +826,7 @@ export default function EmployeeDetailPage() {
                     <input
                       type="text"
                       {...manualForm.register('note')}
-                      className="block w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
+                      className="block w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent sm:text-sm"
                     />
                   </div>
                 </div>
@@ -882,7 +882,7 @@ export default function EmployeeDetailPage() {
                       <input
                         type="date"
                         {...editForm.register('clock_in_at')}
-                        className="block w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm"
+                        className="block w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-accent focus:border-accent text-sm"
                         disabled={deletingEntry}
                       />
                     </div>
@@ -893,7 +893,7 @@ export default function EmployeeDetailPage() {
                       <input
                         type="time"
                         {...editForm.register('clock_in_time')}
-                        className="block w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm"
+                        className="block w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-accent focus:border-accent text-sm"
                         disabled={deletingEntry}
                       />
                     </div>
@@ -912,7 +912,7 @@ export default function EmployeeDetailPage() {
                       <input
                         type="date"
                         {...editForm.register('clock_out_at')}
-                        className="block w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm"
+                        className="block w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-accent focus:border-accent text-sm"
                         disabled={deletingEntry}
                       />
                     </div>
@@ -923,7 +923,7 @@ export default function EmployeeDetailPage() {
                       <input
                         type="time"
                         {...editForm.register('clock_out_time')}
-                        className="block w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm"
+                        className="block w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-accent focus:border-accent text-sm"
                         disabled={deletingEntry}
                       />
                     </div>
@@ -943,7 +943,7 @@ export default function EmployeeDetailPage() {
                         type="number"
                         {...editForm.register('break_minutes')}
                         min="0"
-                        className="block w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm"
+                        className="block w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-accent focus:border-accent text-sm"
                         disabled={deletingEntry}
                       />
                     </div>
@@ -955,7 +955,7 @@ export default function EmployeeDetailPage() {
                         type="text"
                         {...editForm.register('edit_reason')}
                         placeholder="Enter reason for editing this time entry"
-                        className="block w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm"
+                        className="block w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-accent focus:border-accent text-sm"
                         disabled={deletingEntry}
                       />
                       {editForm.formState.errors.edit_reason && (

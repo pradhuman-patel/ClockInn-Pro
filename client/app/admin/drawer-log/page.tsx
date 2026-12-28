@@ -619,9 +619,10 @@ export default function AdminShiftLogPage() {
                     key={opt.label}
                     type="button"
                     onClick={() => setVerifiedFilter(opt.value)}
+                    aria-pressed={verifiedFilter === opt.value}
                     className={`rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors ${
                       verifiedFilter === opt.value
-                        ? 'bg-slate-900 text-white shadow-none'
+                        ? 'bg-accent/10 text-accent'
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
@@ -678,7 +679,7 @@ export default function AdminShiftLogPage() {
                 <select
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value)}
-                  className="block w-full rounded-lg border border-border bg-surface px-3.5 py-2.5 text-sm text-slate-900 shadow-none focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-300"
+                  className="block w-full rounded-lg border border-border bg-surface px-3.5 py-2.5 text-sm text-slate-900 shadow-none focus:outline-none focus:ring-2 focus:ring-accent focus:border-slate-300"
                 >
                   <option value="">All statuses</option>
                   <option value="OPEN">Open</option>
@@ -1142,7 +1143,7 @@ export default function AdminShiftLogPage() {
                       type="number"
                       step="0.01"
                       {...editForm.register('start_cash_cents')}
-                      className="block w-full rounded-lg border border-border px-3.5 py-2.5 text-sm shadow-none focus:border-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+                      className="block w-full rounded-lg border border-border px-3.5 py-2.5 text-sm shadow-none focus:border-slate-300 focus:outline-none focus:ring-2 focus:ring-accent"
                     />
                   </div>
                   <div>
@@ -1153,7 +1154,7 @@ export default function AdminShiftLogPage() {
                       type="number"
                       step="0.01"
                       {...editForm.register('end_cash_cents')}
-                      className="block w-full rounded-lg border border-border px-3.5 py-2.5 text-sm shadow-none focus:border-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+                      className="block w-full rounded-lg border border-border px-3.5 py-2.5 text-sm shadow-none focus:border-slate-300 focus:outline-none focus:ring-2 focus:ring-accent"
                     />
                   </div>
                   <div>
@@ -1163,7 +1164,7 @@ export default function AdminShiftLogPage() {
                     <textarea
                       {...editForm.register('reason')}
                       rows={3}
-                      className="block w-full rounded-lg border border-border px-3.5 py-2.5 text-sm shadow-none focus:border-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+                      className="block w-full rounded-lg border border-border px-3.5 py-2.5 text-sm shadow-none focus:border-slate-300 focus:outline-none focus:ring-2 focus:ring-accent"
                       placeholder="Enter reason for editing"
                     />
                     {editForm.formState.errors.reason && (
@@ -1368,7 +1369,7 @@ export default function AdminShiftLogPage() {
                       value={verifyNote}
                       onChange={(e) => setVerifyNote(e.target.value)}
                       rows={2}
-                      className="block w-full rounded-lg border border-border px-3.5 py-2.5 text-sm shadow-none focus:border-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+                      className="block w-full rounded-lg border border-border px-3.5 py-2.5 text-sm shadow-none focus:border-slate-300 focus:outline-none focus:ring-2 focus:ring-accent"
                       placeholder="Optional note for this verification"
                     />
                   </div>

@@ -493,7 +493,7 @@ export default function PayrollGenerateReviewModal({
                 value={payrollType}
                 disabled={scheduleLocked && !testMode}
                 onChange={(e) => setPayrollType(e.target.value as 'WEEKLY' | 'BIWEEKLY')}
-                className="block w-full rounded-lg border border-border px-3.5 py-2.5 text-sm shadow-none focus:border-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-900/10 disabled:bg-slate-50 disabled:text-slate-500"
+                className="block w-full rounded-lg border border-border px-3.5 py-2.5 text-sm shadow-none focus:border-slate-300 focus:outline-none focus:ring-2 focus:ring-accent disabled:bg-slate-50 disabled:text-slate-500"
               >
                 <option value="WEEKLY">Weekly</option>
                 <option value="BIWEEKLY">Biweekly</option>
@@ -508,7 +508,7 @@ export default function PayrollGenerateReviewModal({
                 value={startDate}
                 readOnly={scheduleLocked && !testMode}
                 onChange={(e) => setStartDate(e.target.value)}
-                className="block w-full rounded-lg border border-border px-3.5 py-2.5 text-sm shadow-none focus:border-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-900/10 read-only:bg-slate-50 read-only:text-slate-500"
+                className="block w-full rounded-lg border border-border px-3.5 py-2.5 text-sm shadow-none focus:border-slate-300 focus:outline-none focus:ring-2 focus:ring-accent read-only:bg-slate-50 read-only:text-slate-500"
               />
             </div>
             {computedEnd && (
@@ -529,7 +529,7 @@ export default function PayrollGenerateReviewModal({
                 type="checkbox"
                 checked={includeInactive}
                 onChange={(e) => setIncludeInactive(e.target.checked)}
-                className="rounded border-slate-300 text-slate-900 focus:ring-slate-900/20"
+                className="rounded border-slate-300 text-slate-900 focus:ring-accent"
               />
               Include inactive employees
             </label>
@@ -684,7 +684,7 @@ export default function PayrollGenerateReviewModal({
                                       return next
                                     })
                                   }}
-                                  className="w-28 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-sm tabular-nums focus:border-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+                                  className="w-28 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-sm tabular-nums focus:border-slate-300 focus:outline-none focus:ring-2 focus:ring-accent"
                                 />
                                 <p className="text-sm text-slate-600">
                                   × {formatCurrencyFromCents(emp.pay_rate_cents)}/room ={' '}
@@ -751,7 +751,7 @@ export default function PayrollGenerateReviewModal({
                                               return next
                                             })
                                           }}
-                                          className="w-20 rounded-lg border border-border px-2 py-1.5 text-sm tabular-nums focus:border-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+                                          className="w-20 rounded-lg border border-border px-2 py-1.5 text-sm tabular-nums focus:border-slate-300 focus:outline-none focus:ring-2 focus:ring-accent"
                                         />
                                       </td>
                                     </tr>

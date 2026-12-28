@@ -687,7 +687,7 @@ export default function SchedulesPage() {
                       }
                     }
                   }}
-                  className="block w-full rounded-lg border border-border bg-surface px-3.5 py-2.5 text-sm text-slate-900 shadow-none focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-300"
+                  className="block w-full rounded-lg border border-border bg-surface px-3.5 py-2.5 text-sm text-slate-900 shadow-none focus:outline-none focus:ring-2 focus:ring-accent focus:border-slate-300"
                 >
                   <option value="">All Departments</option>
                   <option value="FRONTDESK">Front Desk</option>
@@ -702,7 +702,7 @@ export default function SchedulesPage() {
                 <select
                   value={selectedEmployee}
                   onChange={(e) => setSelectedEmployee(e.target.value)}
-                  className="block w-full rounded-lg border border-border bg-surface px-3.5 py-2.5 text-sm text-slate-900 shadow-none focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-300"
+                  className="block w-full rounded-lg border border-border bg-surface px-3.5 py-2.5 text-sm text-slate-900 shadow-none focus:outline-none focus:ring-2 focus:ring-accent focus:border-slate-300"
                 >
                   <option value="">All Employees</option>
                   {filteredEmployees.map((emp) => (
@@ -769,7 +769,7 @@ export default function SchedulesPage() {
                     clearSelection()
                     setCurrentWeek(new Date())
                   }}
-                  className="w-full rounded-lg border border-border bg-surface px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-none hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-900/10 transition-colors"
+                  className="w-full rounded-lg border border-border bg-surface px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-none hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-accent transition-colors"
                 >
                   This week
                 </button>
@@ -779,9 +779,9 @@ export default function SchedulesPage() {
                 <button
                   type="button"
                   onClick={() => setSelectionModeOn(!selectionMode)}
-                  className={`w-full rounded-lg px-4 py-2.5 text-sm font-semibold shadow-none focus:outline-none focus:ring-2 focus:ring-slate-900/10 transition-colors ${
+                  className={`w-full rounded-lg px-4 py-2.5 text-sm font-semibold shadow-none focus:outline-none focus:ring-2 focus:ring-accent transition-colors ${
                     selectionMode
-                      ? 'bg-slate-900 text-white hover:bg-slate-800'
+                      ? 'bg-accent/10 text-accent hover:bg-accent/15'
                       : 'border border-border bg-surface text-slate-700 hover:bg-slate-50'
                   }`}
                 >
@@ -907,7 +907,7 @@ export default function SchedulesPage() {
                                 `/schedules/week/edit?employee_id=${emp.id}&week_start=${format(weekStart, 'yyyy-MM-dd')}`
                               )
                             }
-                            className="p-1.5 rounded-lg text-foreground-muted hover:bg-slate-100 hover:text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+                            className="p-1.5 rounded-lg text-foreground-muted hover:bg-slate-100 hover:text-slate-700 focus:outline-none focus:ring-2 focus:ring-accent"
                             title="Edit shifts"
                           >
                             <svg
@@ -930,7 +930,7 @@ export default function SchedulesPage() {
                               openSendScheduleDialog(emp.id, emp.name, emp.email)
                             }
                             disabled={sendingEmployeeId === emp.id}
-                            className="p-1.5 rounded-lg text-foreground-muted hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+                            className="p-1.5 rounded-lg text-foreground-muted hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-accent"
                             title="Send schedule"
                           >
                             <svg
@@ -1006,7 +1006,7 @@ export default function SchedulesPage() {
                     <select
                       value={formData.employee_id}
                       onChange={(e) => setFormData({ ...formData, employee_id: e.target.value })}
-                      className="block w-full rounded-lg border border-border bg-surface px-3.5 py-2.5 text-sm text-slate-900 shadow-none focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-300"
+                      className="block w-full rounded-lg border border-border bg-surface px-3.5 py-2.5 text-sm text-slate-900 shadow-none focus:outline-none focus:ring-2 focus:ring-accent focus:border-slate-300"
                       required
                     >
                       <option value="">Select Employee</option>
@@ -1025,7 +1025,7 @@ export default function SchedulesPage() {
                       type="date"
                       value={formData.shift_date}
                       onChange={(e) => setFormData({ ...formData, shift_date: e.target.value })}
-                      className="block w-full rounded-lg border border-border bg-surface px-3.5 py-2.5 text-sm text-slate-900 shadow-none focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-300"
+                      className="block w-full rounded-lg border border-border bg-surface px-3.5 py-2.5 text-sm text-slate-900 shadow-none focus:outline-none focus:ring-2 focus:ring-accent focus:border-slate-300"
                       required
                     />
                   </div>
@@ -1060,7 +1060,7 @@ export default function SchedulesPage() {
                       onChange={(e) =>
                         setFormData({ ...formData, break_minutes: parseInt(e.target.value) || 0 })
                       }
-                      className="block w-full rounded-lg border border-border bg-surface px-3.5 py-2.5 text-sm text-slate-900 shadow-none focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-300"
+                      className="block w-full rounded-lg border border-border bg-surface px-3.5 py-2.5 text-sm text-slate-900 shadow-none focus:outline-none focus:ring-2 focus:ring-accent focus:border-slate-300"
                       min="0"
                       placeholder="0"
                     />
@@ -1070,7 +1070,7 @@ export default function SchedulesPage() {
                     <textarea
                       value={formData.notes}
                       onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-                      className="block w-full rounded-lg border border-border bg-surface px-3.5 py-2.5 text-sm text-slate-900 shadow-none focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-300 resize-none"
+                      className="block w-full rounded-lg border border-border bg-surface px-3.5 py-2.5 text-sm text-slate-900 shadow-none focus:outline-none focus:ring-2 focus:ring-accent focus:border-slate-300 resize-none"
                       rows={3}
                       placeholder="Optional notes for this shift…"
                     />
@@ -1081,14 +1081,14 @@ export default function SchedulesPage() {
                 <button
                   type="button"
                   onClick={() => setShowCreateModal(false)}
-                  className="rounded-lg border border-border bg-surface px-4 py-2.5 text-sm font-medium text-slate-700 shadow-none hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-900/10 transition-colors"
+                  className="rounded-lg border border-border bg-surface px-4 py-2.5 text-sm font-medium text-slate-700 shadow-none hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-accent transition-colors"
                 >
                   Cancel
                 </button>
                 <button
                   type="button"
                   onClick={handleCreateShift}
-                  className="rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-none hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900/20 transition-colors"
+                  className="rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-none hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-accent transition-colors"
                 >
                   Create shift
                 </button>
@@ -1125,7 +1125,7 @@ export default function SchedulesPage() {
                     onChange={(e) =>
                       setBulkEditForm({ ...bulkEditForm, applyStart: e.target.checked })
                     }
-                    className="mt-1 rounded border-slate-300 text-slate-900 focus:ring-slate-900/20"
+                    className="mt-1 rounded border-slate-300 text-slate-900 focus:ring-accent"
                   />
                   <span className="flex-1 min-w-0">
                     <span className="block text-sm font-medium text-slate-700 mb-1.5">
@@ -1147,7 +1147,7 @@ export default function SchedulesPage() {
                     onChange={(e) =>
                       setBulkEditForm({ ...bulkEditForm, applyEnd: e.target.checked })
                     }
-                    className="mt-1 rounded border-slate-300 text-slate-900 focus:ring-slate-900/20"
+                    className="mt-1 rounded border-slate-300 text-slate-900 focus:ring-accent"
                   />
                   <span className="flex-1 min-w-0">
                     <span className="block text-sm font-medium text-slate-700 mb-1.5">
@@ -1169,7 +1169,7 @@ export default function SchedulesPage() {
                     onChange={(e) =>
                       setBulkEditForm({ ...bulkEditForm, applyBreak: e.target.checked })
                     }
-                    className="mt-1 rounded border-slate-300 text-slate-900 focus:ring-slate-900/20"
+                    className="mt-1 rounded border-slate-300 text-slate-900 focus:ring-accent"
                   />
                   <span className="flex-1 min-w-0">
                     <span className="block text-sm font-medium text-slate-700 mb-1.5">
@@ -1183,7 +1183,7 @@ export default function SchedulesPage() {
                       onChange={(e) =>
                         setBulkEditForm({ ...bulkEditForm, break_minutes: e.target.value })
                       }
-                      className="block w-full rounded-lg border border-border bg-surface px-3.5 py-2.5 text-sm text-slate-900 shadow-none focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-300 disabled:bg-slate-50 disabled:text-slate-400"
+                      className="block w-full rounded-lg border border-border bg-surface px-3.5 py-2.5 text-sm text-slate-900 shadow-none focus:outline-none focus:ring-2 focus:ring-accent focus:border-slate-300 disabled:bg-slate-50 disabled:text-slate-400"
                     />
                   </span>
                 </label>
@@ -1196,7 +1196,7 @@ export default function SchedulesPage() {
                     onChange={(e) =>
                       setBulkEditForm({ ...bulkEditForm, status: e.target.value })
                     }
-                    className="block w-full rounded-lg border border-border bg-surface px-3.5 py-2.5 text-sm text-slate-900 shadow-none focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-300"
+                    className="block w-full rounded-lg border border-border bg-surface px-3.5 py-2.5 text-sm text-slate-900 shadow-none focus:outline-none focus:ring-2 focus:ring-accent focus:border-slate-300"
                   >
                     <option value="">Leave unchanged</option>
                     <option value="DRAFT">Draft</option>

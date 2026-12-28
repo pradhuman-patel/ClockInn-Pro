@@ -122,10 +122,11 @@ export function LogsToolbar({
                 if (btn.id === 'ALL') onSelectAllLevels()
                 else onToggleLevel(btn.id as LogLevel)
               }}
+              aria-pressed={active}
               className={cn(
                 'rounded-[4px] px-2 py-1 text-xs font-medium transition-colors',
                 active
-                  ? 'bg-accent text-white'
+                  ? 'bg-accent/10 text-accent'
                   : 'text-foreground-muted hover:text-foreground'
               )}
             >

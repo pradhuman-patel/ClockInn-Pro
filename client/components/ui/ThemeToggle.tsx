@@ -41,7 +41,7 @@ export function ThemeToggle({ className }: ThemeToggleProps) {
               focusRing,
               transitionUi,
               selected
-                ? 'bg-surface text-foreground shadow-subtle'
+                ? 'bg-accent/10 text-accent'
                 : 'text-foreground-muted hover:text-foreground'
             )}
           >

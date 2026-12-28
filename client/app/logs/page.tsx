@@ -146,7 +146,7 @@ export default function MyLogsPage() {
                 type="date"
                 value={fromDate}
                 onChange={(e) => setFromDate(e.target.value)}
-                className="block w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
+                className="block w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent sm:text-sm"
               />
             </div>
             <div>
@@ -155,7 +155,7 @@ export default function MyLogsPage() {
                 type="date"
                 value={toDate}
                 onChange={(e) => setToDate(e.target.value)}
-                className="block w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
+                className="block w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent sm:text-sm"
               />
             </div>
           </div>
@@ -264,7 +264,7 @@ export default function MyLogsPage() {
                         setPageSize(Number(e.target.value))
                         setCurrentPage(1)
                       }}
-                      className="px-3 py-1 border border-slate-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 text-sm"
+                      className="px-3 py-1 border border-slate-300 rounded focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent text-sm"
                     >
                       <option value="10">10</option>
                       <option value="20">20</option>

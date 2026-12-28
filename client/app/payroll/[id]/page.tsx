@@ -652,7 +652,7 @@ export default function PayrollDetailsPage() {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search employee…"
-                className="w-full sm:w-56 rounded-lg border border-border bg-surface px-3.5 py-2 text-sm text-slate-900 shadow-none focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-300"
+                className="w-full sm:w-56 rounded-lg border border-border bg-surface px-3.5 py-2 text-sm text-slate-900 shadow-none focus:outline-none focus:ring-2 focus:ring-accent focus:border-slate-300"
               />
             </div>
 
@@ -915,7 +915,7 @@ export default function PayrollDetailsPage() {
                   onChange={(e) => setVoidReason(e.target.value)}
                   rows={4}
                   placeholder="Reason for voiding…"
-                  className="block w-full rounded-lg border border-border px-3.5 py-2.5 text-sm shadow-none focus:border-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+                  className="block w-full rounded-lg border border-border px-3.5 py-2.5 text-sm shadow-none focus:border-slate-300 focus:outline-none focus:ring-2 focus:ring-accent"
                 />
                 <div className="flex gap-3 border-t border-slate-100 pt-5">
                   <button

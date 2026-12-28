@@ -153,14 +153,14 @@ function RoomStatusRows({
                     : onRoomClick(room)
                 }
                 className={`relative flex w-full items-center justify-center gap-1.5 px-2 py-1.5 text-center text-sm font-bold tabular-nums leading-none ${roomBoardToneClass(tone)} hover:brightness-95 ${
-                  selected ? 'ring-2 ring-inset ring-slate-900' : ''
+                  selected ? 'ring-2 ring-inset ring-accent' : ''
                 }`}
               >
                 {selectMode && (
                   <span
                     className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-sm border text-[10px] leading-none ${
                       selected
-                        ? 'border-slate-900 bg-slate-900 text-white'
+                        ? 'border-accent bg-accent text-white'
                         : 'border-slate-700/50 bg-white/80 text-transparent'
                     }`}
                     aria-hidden
@@ -796,9 +796,10 @@ export default function HousekeepingPage() {
                   if (t.id !== 'board') exitBulkEdit()
                   if (t.id !== 'assign') exitAssignSelect()
                 }}
+                aria-pressed={tab === t.id}
                 className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${
                   tab === t.id
-                    ? 'bg-slate-900 text-white shadow-none'
+                    ? 'bg-accent/10 text-accent'
                     : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:!bg-transparent dark:text-foreground-muted dark:ring-1 dark:ring-inset dark:ring-white/10 dark:hover:!bg-white/[0.04] dark:hover:text-foreground'
                 }`}
               >
@@ -817,9 +818,10 @@ export default function HousekeepingPage() {
                   key={f}
                   type="button"
                   onClick={() => setFilter(f)}
+                  aria-pressed={filter === f}
                   className={`rounded-md px-3 py-1 text-xs font-medium capitalize transition ${
                     filter === f
-                      ? 'bg-slate-900 text-white shadow-none'
+                      ? 'bg-accent/10 text-accent'
                       : 'bg-slate-100 text-slate-600 ring-1 ring-slate-200/80 dark:!bg-transparent dark:text-foreground-muted dark:ring-white/10 dark:hover:!bg-white/[0.04]'
                   }`}
                 >
@@ -992,9 +994,10 @@ export default function HousekeepingPage() {
                                 setAssignHkFilter(hk.id)
                                 exitAssignSelect()
                               }}
+                              aria-pressed={active}
                               className={`inline-flex h-10 items-center gap-2 rounded-lg px-3.5 text-sm font-semibold transition ${
                                 active
-                                  ? 'bg-slate-900 text-white shadow-none'
+                                  ? 'bg-accent/10 text-accent'
                                   : 'bg-slate-100 text-slate-700 ring-1 ring-slate-200/80 hover:bg-slate-200 dark:!bg-transparent dark:text-foreground-muted dark:ring-white/10 dark:hover:!bg-white/[0.04]'
                               }`}
                             >
@@ -1002,7 +1005,7 @@ export default function HousekeepingPage() {
                               <span
                                 className={`rounded px-1.5 py-0.5 text-xs font-semibold tabular-nums ${
                                   active
-                                    ? 'bg-white/15 text-slate-100'
+                                    ? 'bg-accent/10 text-accent'
                                     : 'bg-slate-100 text-slate-500 dark:bg-white/10 dark:text-foreground-subtle'
                                 }`}
                               >
@@ -1590,7 +1593,7 @@ export default function HousekeepingPage() {
                           <tr
                             key={room.id}
                             className={`border-t border-border ${
-                              selected ? 'bg-slate-900/[0.04]' : ''
+                              selected ? 'bg-accent/10' : ''
                             }`}
                           >
                             <td className="p-0">
@@ -1600,7 +1603,7 @@ export default function HousekeepingPage() {
                                 onClick={() => toggleSelect(room.id)}
                                 className={`relative flex w-full items-center justify-center px-2 py-1.5 text-center text-sm font-bold tabular-nums leading-none ${roomBoardToneClass(tone)} hover:brightness-95 ${
                                   selected
-                                    ? 'ring-2 ring-inset ring-slate-900'
+                                    ? 'ring-2 ring-inset ring-accent'
                                     : ''
                                 }`}
                               >

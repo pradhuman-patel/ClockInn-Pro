@@ -282,14 +282,14 @@ export default function MySchedulePage() {
                       key={day.toISOString()}
                       className={
                         isToday
-                          ? 'min-w-[180px] border-t-[3px] border-t-sky-400 bg-sky-50/80 px-3 py-3 text-center'
+                          ? 'min-w-[180px] border-t-[3px] border-t-accent bg-accent/10 px-3 py-3 text-center'
                           : 'min-w-[180px] border-t-[3px] border-t-transparent px-3 py-3 text-center'
                       }
                     >
                       <p
                         className={
                           isToday
-                            ? 'text-[11px] font-semibold uppercase tracking-wider text-sky-600'
+                            ? 'text-[11px] font-semibold uppercase tracking-wider text-accent'
                             : 'text-[11px] font-semibold uppercase tracking-wider text-foreground-muted'
                         }
                       >
@@ -329,7 +329,7 @@ export default function MySchedulePage() {
                           key={day.toISOString()}
                           className={
                             isToday
-                              ? 'min-h-[280px] min-w-[180px] border-r border-sky-100 bg-sky-50/40 p-3 last:border-r-0'
+                              ? 'min-h-[280px] min-w-[180px] border-r border-accent/20 bg-accent/5 p-3 last:border-r-0'
                               : 'min-h-[280px] min-w-[180px] border-r border-slate-100 bg-surface p-3 last:border-r-0'
                           }
                         >

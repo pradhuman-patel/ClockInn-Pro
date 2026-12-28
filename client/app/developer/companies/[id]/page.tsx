@@ -420,7 +420,7 @@ export default function DeveloperCompanyPage() {
                     setSavingEmailVerification(false)
                   }
                 }}
-                className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-md border-2 border-transparent transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:opacity-50 ${
+                className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-md border-2 border-transparent transition-colors focus:outline-none focus:ring-2 focus:ring-accent focus:ring-offset-2 disabled:opacity-50 ${
                   s.email_verification_required !== false ? 'bg-blue-600' : 'bg-slate-200'
                 }`}
               >
@@ -469,7 +469,7 @@ export default function DeveloperCompanyPage() {
                     }
                   }}
                   disabled={savingGeofence}
-                  className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                  className="rounded border-slate-300 text-blue-600 focus:ring-accent"
                 />
                 <span className="text-sm text-slate-700">Enabled</span>
               </label>
@@ -583,7 +583,7 @@ export default function DeveloperCompanyPage() {
                     }).catch((err: any) => logger.error('Update kiosk network failed', err as Error)).finally(() => setSavingKioskNetwork(false))
                   }}
                   disabled={savingKioskNetwork}
-                  className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                  className="rounded border-slate-300 text-blue-600 focus:ring-accent"
                 />
                 <span className="text-sm text-slate-700">Enabled</span>
               </label>

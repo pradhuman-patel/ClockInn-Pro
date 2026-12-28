@@ -322,7 +322,7 @@ export default function AdminTimePage() {
                     type="date"
                     value={fromDate}
                     onChange={(e) => setFromDate(e.target.value)}
-                    className="block w-full rounded-lg border border-border bg-surface px-3.5 py-2.5 text-sm text-slate-900 shadow-none focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-300"
+                    className="block w-full rounded-lg border border-border bg-surface px-3.5 py-2.5 text-sm text-slate-900 shadow-none focus:outline-none focus:ring-2 focus:ring-accent focus:border-slate-300"
                   />
                 </div>
                 <div>
@@ -333,7 +333,7 @@ export default function AdminTimePage() {
                     type="date"
                     value={toDate}
                     onChange={(e) => setToDate(e.target.value)}
-                    className="block w-full rounded-lg border border-border bg-surface px-3.5 py-2.5 text-sm text-slate-900 shadow-none focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-300"
+                    className="block w-full rounded-lg border border-border bg-surface px-3.5 py-2.5 text-sm text-slate-900 shadow-none focus:outline-none focus:ring-2 focus:ring-accent focus:border-slate-300"
                   />
                 </div>
               </div>
@@ -367,7 +367,7 @@ export default function AdminTimePage() {
                     setPageSize(Number(e.target.value))
                     setCurrentPage(1)
                   }}
-                  className="rounded-lg border border-border bg-surface px-2.5 py-1.5 text-sm text-slate-800 shadow-none focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+                  className="rounded-lg border border-border bg-surface px-2.5 py-1.5 text-sm text-slate-800 shadow-none focus:outline-none focus:ring-2 focus:ring-accent"
                 >
                   <option value="10">10</option>
                   <option value="20">20</option>

@@ -910,7 +910,7 @@ export default function KioskSlugPage() {
                         }
                       }}
                       autoFocus
-                      className={`block w-full rounded-lg border-2 py-5 pl-12 pr-5 text-center text-3xl font-semibold tracking-wide text-white transition-all focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-0 focus:ring-offset-slate-900 ${
+                      className={`block w-full rounded-lg border-2 py-5 pl-12 pr-5 text-center text-3xl font-semibold tracking-wide text-white transition-all focus:outline-none focus:ring-2 focus:ring-accent focus:ring-offset-0 focus:ring-offset-slate-900 ${
                         cashError 
                           ? 'border-red-400/50 bg-red-950/30' 
                           : 'border-slate-700 bg-slate-800'
@@ -957,7 +957,7 @@ export default function KioskSlugPage() {
                           setCashError(null)
                         }}
                         autoFocus
-                        className={`block w-full rounded-lg border-2 py-4 pl-10 pr-4 text-base text-white transition-all focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-0 focus:ring-offset-slate-900 ${
+                        className={`block w-full rounded-lg border-2 py-4 pl-10 pr-4 text-base text-white transition-all focus:outline-none focus:ring-2 focus:ring-accent focus:ring-offset-0 focus:ring-offset-slate-900 ${
                           cashError 
                             ? 'border-red-400/50 bg-red-950/30' 
                             : 'border-slate-700 bg-slate-800'
@@ -1007,7 +1007,7 @@ export default function KioskSlugPage() {
                           setDropAmount(v)
                           setCashError(null)
                         }}
-                        className={`block w-full rounded-lg border-2 py-4 pl-10 pr-4 text-base text-white transition-all focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-0 focus:ring-offset-slate-900 ${
+                        className={`block w-full rounded-lg border-2 py-4 pl-10 pr-4 text-base text-white transition-all focus:outline-none focus:ring-2 focus:ring-accent focus:ring-offset-0 focus:ring-offset-slate-900 ${
                           cashError 
                             ? 'border-red-400/50 bg-red-950/30' 
                             : 'border-slate-700 bg-slate-800'

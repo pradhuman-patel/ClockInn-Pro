@@ -1031,7 +1031,7 @@ export default function PunchInOutPanel({ user, compact = false }: PunchInOutPan
                       key={shift.id}
                       className={
                         isToday
-                          ? 'flex items-center justify-between gap-3 border-l-[3px] border-l-sky-400 bg-sky-50/80 px-4 py-3 sm:px-5'
+                          ? 'flex items-center justify-between gap-3 border-l-[3px] border-l-accent bg-accent/10 px-4 py-3 sm:px-5'
                           : 'flex items-center justify-between gap-3 px-4 py-3 sm:px-5'
                       }
                     >
@@ -1039,7 +1039,7 @@ export default function PunchInOutPanel({ user, compact = false }: PunchInOutPan
                         <p
                           className={
                             isToday
-                              ? 'truncate text-sm font-semibold text-sky-900'
+                              ? 'truncate text-sm font-semibold text-foreground'
                               : 'truncate text-sm font-medium text-slate-800'
                           }
                         >
@@ -1048,7 +1048,7 @@ export default function PunchInOutPanel({ user, compact = false }: PunchInOutPan
                         <p
                           className={
                             isToday
-                              ? 'mt-0.5 text-xs tabular-nums text-sky-700/80'
+                              ? 'mt-0.5 text-xs tabular-nums text-foreground-muted'
                               : 'mt-0.5 text-xs tabular-nums text-foreground-muted'
                           }
                         >
@@ -1062,7 +1062,7 @@ export default function PunchInOutPanel({ user, compact = false }: PunchInOutPan
                           <p
                             className={
                               isToday
-                                ? 'text-sm font-medium tabular-nums text-sky-800'
+                                ? 'text-sm font-medium tabular-nums text-accent'
                                 : 'text-sm font-medium tabular-nums text-slate-600'
                             }
                           >
@@ -1072,7 +1072,7 @@ export default function PunchInOutPanel({ user, compact = false }: PunchInOutPan
                         <p
                           className={
                             isToday
-                              ? 'mt-0.5 text-xs font-medium uppercase tracking-wide text-sky-600'
+                              ? 'mt-0.5 text-xs font-medium uppercase tracking-wide text-accent'
                               : 'mt-0.5 text-xs capitalize text-foreground-muted'
                           }
                         >
@@ -1172,7 +1172,7 @@ export default function PunchInOutPanel({ user, compact = false }: PunchInOutPan
                           }}
                           onKeyDown={(e) => e.key === 'Enter' && handleCashDialogSubmit()}
                           autoFocus
-                          className={`block w-full rounded-lg border py-2.5 pl-7 pr-3 text-sm font-semibold tabular-nums text-slate-900 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+                          className={`block w-full rounded-lg border py-2.5 pl-7 pr-3 text-sm font-semibold tabular-nums text-slate-900 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-accent ${
                             cashError || startCashMismatch ? 'border-amber-400' : 'border-slate-200'
                           }`}
                           placeholder="0.00"
@@ -1262,7 +1262,7 @@ export default function PunchInOutPanel({ user, compact = false }: PunchInOutPan
                               field.set(e.target.value)
                               if (field.label !== 'Drop amount') setCashError(null)
                             }}
-                            className={`block w-full rounded-lg border py-2.5 pl-7 pr-3 text-sm tabular-nums text-slate-900 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+                            className={`block w-full rounded-lg border py-2.5 pl-7 pr-3 text-sm tabular-nums text-slate-900 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-accent ${
                               field.readOnly
                                 ? 'cursor-default border-border bg-slate-50 text-slate-700'
                                 : cashError

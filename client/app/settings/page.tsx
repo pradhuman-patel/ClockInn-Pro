@@ -1,5 +1,6 @@
 'use client'
 
+import { useVisibleSelection } from '@/hooks/useVisibleSelection'
 import { useEffect, useState, type ReactNode, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { DetailSkeleton } from '@/components/ui/Skeleton'
@@ -237,6 +238,7 @@ function AdminSettingsPageInner() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [companyInfo, setCompanyInfo] = useState<CompanyInfo | null>(null)
+  const selectedRef = useVisibleSelection()
   const [activeTab, setActiveTab] = useState<SettingsTab>('info')
   const [geofenceGettingLocation, setGeofenceGettingLocation] = useState(false)
   const [gmailHealth, setGmailHealth] = useState<any>(null)
@@ -909,19 +911,21 @@ function AdminSettingsPageInner() {
           )}
 
           {user?.role === 'ADMIN' && (
-            <div className="-mx-1 overflow-x-auto pb-1">
+            <div data-selection-strip className="-mx-1 overflow-x-auto py-1">
               <nav className="flex min-w-max gap-2 px-1">
                 {adminTabs.map((tab) => {
                   const active = activeTab === tab.id
                   return (
                     <button
                       key={tab.id}
+                      ref={active ? selectedRef : undefined}
                       type="button"
                       onClick={() => handleTabChange(tab.id)}
-                      className={`shrink-0 rounded-lg px-4 py-2.5 text-sm font-semibold transition ${
+                      aria-current={active ? 'page' : undefined}
+                      className={`shrink-0 rounded-lg border px-4 py-2.5 text-sm font-semibold transition-colors ${
                         active
-                          ? 'bg-slate-900 text-white shadow-none'
-                          : 'border border-border bg-surface text-slate-600 hover:border-slate-300 hover:text-slate-900'
+                          ? 'border-accent/30 bg-accent/10 text-accent'
+                          : 'border-border bg-surface text-foreground-muted hover:border-slate-300 hover:text-foreground'
                       }`}
                     >
                       {tab.label}
@@ -955,7 +959,7 @@ function AdminSettingsPageInner() {
                     type="text"
                     readOnly
                     value={kioskUrl}
-                    className="flex-1 rounded-lg border border-border bg-slate-50 px-3 py-2.5 text-sm font-mono text-slate-700 outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10"
+                    className="flex-1 rounded-lg border border-border bg-slate-50 px-3 py-2.5 text-sm font-mono text-slate-700 outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-accent"
                     onClick={(e) => (e.target as HTMLInputElement).select()}
                   />
                   <button
@@ -966,7 +970,7 @@ function AdminSettingsPageInner() {
                         toast.success('Kiosk URL copied to clipboard!')
                       }
                     }}
-                    className="shrink-0 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900/20"
+                    className="shrink-0 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-accent"
                   >
                     Copy URL
                   </button>
@@ -992,7 +996,7 @@ function AdminSettingsPageInner() {
                 <input
                   {...registerName('name')}
                   type="text"
-                  className="mt-1.5 block w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-slate-900 shadow-none outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10"
+                  className="mt-1.5 block w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-slate-900 shadow-none outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-accent"
                 />
                 {nameErrors.name && (
                   <p className="mt-1 text-sm text-red-600">{nameErrors.name.message}</p>
@@ -1288,7 +1292,7 @@ function AdminSettingsPageInner() {
                     <textarea
                       name="tokenJson"
                       rows={6}
-                      className="w-full rounded-lg border border-border bg-surface px-3 py-2.5 font-mono text-sm text-slate-900 shadow-none outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10"
+                      className="w-full rounded-lg border border-border bg-surface px-3 py-2.5 font-mono text-sm text-slate-900 shadow-none outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-accent"
                       placeholder='{"refresh_token": "...", "client_id": "...", "client_secret": "...", "token_uri": "https://oauth2.googleapis.com/token", "scopes": ["https://www.googleapis.com/auth/gmail.send"]}'
                     />
                     <p className="mt-1 text-xs text-slate-500">
@@ -1297,7 +1301,7 @@ function AdminSettingsPageInner() {
                   </div>
                   <button
                     type="submit"
-                    className="rounded-lg bg-slate-900 px-4 py-2 text-white hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+                    className="rounded-lg bg-slate-900 px-4 py-2 text-white hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-accent"
                   >
                     Update Token
                   </button>
@@ -1312,7 +1316,7 @@ function AdminSettingsPageInner() {
                 </p>
                 <button
                   onClick={handleTestGmail}
-                  className="rounded-lg bg-slate-900 px-4 py-2 text-white hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+                  className="rounded-lg bg-slate-900 px-4 py-2 text-white hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-accent"
                 >
                   Send Test Email
                 </button>
@@ -1344,7 +1348,7 @@ function AdminSettingsPageInner() {
                   render={({ field }) => (
                     <select
                       {...field}
-                      className="mt-1.5 block w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-slate-900 shadow-none outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10"
+                      className="mt-1.5 block w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-slate-900 shadow-none outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-accent"
                     >
                       {timezones.map((tz) => (
                         <option key={tz} value={tz}>
@@ -1373,7 +1377,7 @@ function AdminSettingsPageInner() {
                       {...field}
                       value={field.value}
                       onChange={(e) => field.onChange(parseInt(e.target.value))}
-                      className="mt-1.5 block w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-slate-900 shadow-none outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10"
+                      className="mt-1.5 block w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-slate-900 shadow-none outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-accent"
                     >
                       {weekDays.map((day) => (
                         <option key={day.value} value={day.value}>
@@ -1403,7 +1407,7 @@ function AdminSettingsPageInner() {
                       value={field.value || ''}
                       onChange={(e) => field.onChange(e.target.value || null)}
                       onBlur={field.onBlur}
-                      className="mt-1.5 block w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-slate-900 shadow-none outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10"
+                      className="mt-1.5 block w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-slate-900 shadow-none outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-accent"
                     />
                   )}
                 />
@@ -1437,7 +1441,7 @@ function AdminSettingsPageInner() {
                           value={field.value || ''}
                           onChange={(e) => field.onChange(e.target.value || null)}
                           onBlur={field.onBlur}
-                          className="mt-1.5 block w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-slate-900 shadow-none outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10"
+                          className="mt-1.5 block w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-slate-900 shadow-none outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-accent"
                         />
                       )}
                     />
@@ -1456,7 +1460,7 @@ function AdminSettingsPageInner() {
                           value={field.value || 'WEEKLY'}
                           onChange={(e) => field.onChange(e.target.value)}
                           onBlur={field.onBlur}
-                          className="mt-1.5 block w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-slate-900 shadow-none outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10"
+                          className="mt-1.5 block w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-slate-900 shadow-none outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-accent"
                         >
                           <option value="WEEKLY">Weekly</option>
                           <option value="BIWEEKLY">Biweekly</option>
@@ -1475,7 +1479,7 @@ function AdminSettingsPageInner() {
                         checked={field.value !== false}
                         onChange={(e) => field.onChange(e.target.checked)}
                         onBlur={field.onBlur}
-                        className="rounded border-slate-300 text-slate-900 focus:ring-slate-900/20"
+                        className="rounded border-slate-300 text-slate-900 focus:ring-accent"
                       />
                       Email admins when generation opens (4 days before payday)
                     </label>
@@ -1494,7 +1498,7 @@ function AdminSettingsPageInner() {
                         checked={field.value}
                         onChange={(e) => field.onChange(e.target.checked)}
                         onBlur={field.onBlur}
-                        className="rounded border-slate-300 text-slate-900 focus:ring-slate-900/20"
+                        className="rounded border-slate-300 text-slate-900 focus:ring-accent"
                       />
                       <span className="ml-1 text-sm text-slate-700">Enable Overtime Calculation</span>
                       <InfoTip
@@ -1523,7 +1527,7 @@ function AdminSettingsPageInner() {
                       max="168"
                       value={field.value}
                       onChange={(e) => field.onChange(parseInt(e.target.value))}
-                      className="mt-1.5 block w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-slate-900 shadow-none outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10"
+                      className="mt-1.5 block w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-slate-900 shadow-none outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-accent"
                     />
                   )}
                 />
@@ -1548,7 +1552,7 @@ function AdminSettingsPageInner() {
                       step="0.1"
                       min="1"
                       max="3"
-                      className="mt-1.5 block w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-slate-900 shadow-none outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10"
+                      className="mt-1.5 block w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-slate-900 shadow-none outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-accent"
                     />
                   )}
                 />
@@ -1569,7 +1573,7 @@ function AdminSettingsPageInner() {
                   render={({ field }) => (
                     <select
                       {...field}
-                      className="mt-1.5 block w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-slate-900 shadow-none outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10"
+                      className="mt-1.5 block w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-slate-900 shadow-none outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-accent"
                     >
                       <option value="none">None</option>
                       <option value="5">5 Minutes</option>
@@ -1596,7 +1600,7 @@ function AdminSettingsPageInner() {
                         checked={field.value}
                         onChange={(e) => field.onChange(e.target.checked)}
                         onBlur={field.onBlur}
-                        className="rounded border-slate-300 text-slate-900 focus:ring-slate-900/20"
+                        className="rounded border-slate-300 text-slate-900 focus:ring-accent"
                       />
                       <span className="ml-1 text-sm text-slate-700">Breaks are Paid</span>
                       <InfoTip
@@ -1631,7 +1635,7 @@ function AdminSettingsPageInner() {
                               }
                             }}
                             onBlur={field.onBlur}
-                            className="rounded border-slate-300 text-slate-900 focus:ring-slate-900/20"
+                            className="rounded border-slate-300 text-slate-900 focus:ring-accent"
                           />
                           <span className="ml-2 text-sm text-slate-700">{role.label}</span>
                         </label>
@@ -1655,7 +1659,7 @@ function AdminSettingsPageInner() {
                         checked={field.value}
                         onChange={(e) => field.onChange(e.target.checked)}
                         onBlur={field.onBlur}
-                        className="rounded border-slate-300 text-slate-900 focus:ring-slate-900/20"
+                        className="rounded border-slate-300 text-slate-900 focus:ring-accent"
                       />
                       <span className="ml-1 text-sm text-slate-700">
                         Enable auto clock-out after scheduled shift end
@@ -1681,7 +1685,7 @@ function AdminSettingsPageInner() {
                         {...field}
                         value={field.value}
                         onChange={(e) => field.onChange(parseInt(e.target.value, 10))}
-                        className="mt-1.5 block w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-slate-900 shadow-none outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10"
+                        className="mt-1.5 block w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-slate-900 shadow-none outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-accent"
                       >
                         <option value={0}>Immediately at scheduled end</option>
                         {[1, 2, 3, 4, 5, 6, 8, 10, 12].map((h) => (
@@ -1714,7 +1718,7 @@ function AdminSettingsPageInner() {
                           {...field}
                           value={field.value}
                           onChange={(e) => field.onChange(parseInt(e.target.value))}
-                          className="mt-1.5 block w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-slate-900 shadow-none outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10"
+                          className="mt-1.5 block w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-slate-900 shadow-none outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-accent"
                         >
                           {scheduleHourOptions.map((opt) => (
                             <option key={opt.value} value={opt.value}>
@@ -1739,7 +1743,7 @@ function AdminSettingsPageInner() {
                           {...field}
                           value={field.value}
                           onChange={(e) => field.onChange(parseInt(e.target.value))}
-                          className="mt-1.5 block w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-slate-900 shadow-none outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10"
+                          className="mt-1.5 block w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-slate-900 shadow-none outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-accent"
                         >
                           {scheduleHourOptions.map((opt) => (
                             <option key={opt.value} value={opt.value}>
@@ -1787,7 +1791,7 @@ function AdminSettingsPageInner() {
                         checked={field.value}
                         onChange={(e) => field.onChange(e.target.checked)}
                         onBlur={field.onBlur}
-                        className="rounded border-slate-300 text-slate-900 focus:ring-slate-900/20"
+                        className="rounded border-slate-300 text-slate-900 focus:ring-accent"
                       />
                       <span className="ml-1 text-sm text-slate-700">Enable Cash Drawer Management</span>
                       <InfoTip
@@ -1811,7 +1815,7 @@ function AdminSettingsPageInner() {
                         onChange={(e) => field.onChange(e.target.checked)}
                         onBlur={field.onBlur}
                         disabled={!cashDrawerEnabled}
-                        className="rounded border-slate-300 text-slate-900 focus:ring-slate-900/20 disabled:opacity-50"
+                        className="rounded border-slate-300 text-slate-900 focus:ring-accent disabled:opacity-50"
                       />
                       <span className="ml-1 text-sm text-slate-700">Require Cash Drawer for All Employees</span>
                       <InfoTip
@@ -1855,7 +1859,7 @@ function AdminSettingsPageInner() {
                             }}
                             onBlur={field.onBlur}
                             disabled={!cashDrawerEnabled || cashDrawerRequiredForAll}
-                            className="rounded border-slate-300 text-slate-900 focus:ring-slate-900/20 disabled:opacity-50"
+                            className="rounded border-slate-300 text-slate-900 focus:ring-accent disabled:opacity-50"
                           />
                           <span className="ml-2 text-sm text-slate-700">{role.label}</span>
                         </label>
@@ -1878,7 +1882,7 @@ function AdminSettingsPageInner() {
                     <select
                       {...field}
                       disabled={!cashDrawerEnabled}
-                      className="mt-1.5 block w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-slate-900 shadow-none outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10 disabled:opacity-50"
+                      className="mt-1.5 block w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-slate-900 shadow-none outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-accent disabled:opacity-50"
                     >
                       <option value="USD">USD - US Dollar</option>
                       <option value="EUR">EUR - Euro</option>
@@ -1911,7 +1915,7 @@ function AdminSettingsPageInner() {
                       value={(field.value || 0) / 100}
                       onChange={(e) => field.onChange(Math.round(parseFloat(e.target.value || '0') * 100))}
                       disabled={!cashDrawerEnabled}
-                      className="mt-1.5 block w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-slate-900 shadow-none outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10 disabled:opacity-50"
+                      className="mt-1.5 block w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-slate-900 shadow-none outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-accent disabled:opacity-50"
                     />
                   )}
                 />
@@ -1938,7 +1942,7 @@ function AdminSettingsPageInner() {
                       value={(field.value || 0) / 100}
                       onChange={(e) => field.onChange(Math.round(parseFloat(e.target.value || '0') * 100))}
                       disabled={!cashDrawerEnabled}
-                      className="mt-1.5 block w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-slate-900 shadow-none outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10 disabled:opacity-50"
+                      className="mt-1.5 block w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-slate-900 shadow-none outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-accent disabled:opacity-50"
                     />
                   )}
                 />
@@ -1959,7 +1963,7 @@ function AdminSettingsPageInner() {
                         onChange={(e) => field.onChange(e.target.checked)}
                         onBlur={field.onBlur}
                         disabled={!cashDrawerEnabled}
-                        className="rounded border-slate-300 text-slate-900 focus:ring-slate-900/20 disabled:opacity-50"
+                        className="rounded border-slate-300 text-slate-900 focus:ring-accent disabled:opacity-50"
                       />
                       <span className="ml-1 text-sm text-slate-700">Allow Editing Cash Drawer Sessions</span>
                       <InfoTip
@@ -1983,7 +1987,7 @@ function AdminSettingsPageInner() {
                         onChange={(e) => field.onChange(e.target.checked)}
                         onBlur={field.onBlur}
                         disabled={!cashDrawerEnabled}
-                        className="rounded border-slate-300 text-slate-900 focus:ring-slate-900/20 disabled:opacity-50"
+                        className="rounded border-slate-300 text-slate-900 focus:ring-accent disabled:opacity-50"
                       />
                       <span className="ml-1 text-sm text-slate-700">Require Manager Review for Variances</span>
                       <InfoTip
@@ -2032,7 +2036,7 @@ function AdminSettingsPageInner() {
                         checked={field.value}
                         onChange={(e) => field.onChange(e.target.checked)}
                         onBlur={field.onBlur}
-                        className="rounded border-slate-300 text-slate-900 focus:ring-slate-900/20"
+                        className="rounded border-slate-300 text-slate-900 focus:ring-accent"
                       />
                       <span className="ml-1 text-sm text-slate-700">Enable Marketplace</span>
                       <InfoTip
@@ -2220,7 +2224,7 @@ function AdminSettingsPageInner() {
                         checked={field.value}
                         onChange={(e) => field.onChange(e.target.checked)}
                         onBlur={field.onBlur}
-                        className="rounded border-slate-300 text-slate-900 focus:ring-slate-900/20"
+                        className="rounded border-slate-300 text-slate-900 focus:ring-accent"
                       />
                       <span className="ml-1 text-sm text-slate-700">Require punch at office location</span>
                       <InfoTip
@@ -2274,7 +2278,7 @@ function AdminSettingsPageInner() {
                         value={field.value ?? ''}
                         onChange={(e) => field.onChange(e.target.value === '' ? undefined : e.target.value)}
                         onBlur={field.onBlur}
-                        className="mt-1.5 block w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-slate-900 shadow-none outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10"
+                        className="mt-1.5 block w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-slate-900 shadow-none outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-accent"
                       />
                     )}
                   />
@@ -2299,7 +2303,7 @@ function AdminSettingsPageInner() {
                         value={field.value ?? ''}
                         onChange={(e) => field.onChange(e.target.value === '' ? undefined : e.target.value)}
                         onBlur={field.onBlur}
-                        className="mt-1.5 block w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-slate-900 shadow-none outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10"
+                        className="mt-1.5 block w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-slate-900 shadow-none outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-accent"
                       />
                     )}
                   />
@@ -2323,7 +2327,7 @@ function AdminSettingsPageInner() {
                       type="number"
                       min={10}
                       max={5000}
-                      className="mt-1.5 block w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-slate-900 shadow-none outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10"
+                      className="mt-1.5 block w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-slate-900 shadow-none outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-accent"
                     />
                   )}
                 />
@@ -2360,7 +2364,7 @@ function AdminSettingsPageInner() {
                     type="checkbox"
                     checked={kioskEnabled}
                     onChange={(e) => setKioskEnabled(e.target.checked)}
-                    className="rounded border-slate-300 text-slate-900 focus:ring-slate-900/20"
+                    className="rounded border-slate-300 text-slate-900 focus:ring-accent"
                   />
                   <span className="text-sm font-medium text-slate-700">Enable company kiosk</span>
                 </label>
@@ -2398,7 +2402,7 @@ function AdminSettingsPageInner() {
                           setKioskAllowedRoles((prev) => prev.filter((r) => r !== role.value))
                         }
                       }}
-                      className="rounded border-slate-300 text-slate-900 focus:ring-slate-900/20"
+                      className="rounded border-slate-300 text-slate-900 focus:ring-accent"
                     />
                     <span className="ml-2 text-sm text-slate-700">{role.label}</span>
                   </label>
@@ -2425,7 +2429,7 @@ function AdminSettingsPageInner() {
                     type="checkbox"
                     checked={kioskNetworkRestrictionEnabled}
                     onChange={(e) => setKioskNetworkRestrictionEnabled(e.target.checked)}
-                    className="rounded border-slate-300 text-slate-900 focus:ring-slate-900/20"
+                    className="rounded border-slate-300 text-slate-900 focus:ring-accent"
                   />
                   <span className="text-sm font-medium text-slate-700">Restrict kiosk to office network only</span>
                   <InfoTip
@@ -2470,7 +2474,7 @@ function AdminSettingsPageInner() {
                     onChange={(e) => setKioskAllowedIpsText(e.target.value)}
                     placeholder={'192.168.1.0/24\n10.0.0.1'}
                     rows={5}
-                    className="mt-1.5 block w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-slate-900 shadow-none outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10 font-mono"
+                    className="mt-1.5 block w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-slate-900 shadow-none outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-accent font-mono"
                   />
                   <p className="mt-1 text-xs text-slate-500">Examples: 192.168.1.0/24 (entire subnet), 10.0.0.1 (single IP). Use “Add my current IP” when at the office to add this device.</p>
                   <p className="mt-1 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-1">If the same IP is added from different networks, configure your reverse proxy to send the real client IP (e.g. nginx: <code className="bg-amber-100 px-1">proxy_set_header X-Real-IP $remote_addr</code>; Cloudflare uses CF-Connecting-IP automatically).</p>

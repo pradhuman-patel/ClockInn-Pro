@@ -298,7 +298,7 @@ export function ShiftTimeline({
                   {format(day, 'EEE')}
                 </span>
                 {isToday ? (
-                  <span className="mt-0.5 inline-flex h-6 w-6 items-center justify-center rounded-md bg-border-subtle text-xs font-semibold text-foreground tabular-nums">
+                  <span className="mt-0.5 inline-flex h-6 w-6 items-center justify-center rounded-md bg-accent text-xs font-semibold text-white tabular-nums">
                     {format(day, 'd')}
                   </span>
                 ) : (
@@ -348,7 +348,7 @@ export function ShiftTimeline({
                       key={`${shift.id}-${seg.dayKey}-${isContinuation ? 'cont' : 'start'}-${idx}`}
                       className={`absolute rounded-md cursor-pointer overflow-hidden px-1.5 py-1 border border-black/5 ${
                         isSelected
-                          ? 'ring-2 ring-slate-900 ring-offset-1 z-20'
+                          ? 'ring-2 ring-accent ring-offset-1 ring-offset-page z-20'
                           : isHovered
                             ? 'ring-1 ring-slate-400 z-20'
                             : 'z-[5]'
@@ -380,7 +380,7 @@ export function ShiftTimeline({
                       }}
                     >
                       {isSelected && (
-                        <span className="absolute top-0.5 right-0.5 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-slate-900 text-white">
+                        <span className="absolute top-0.5 right-0.5 flex h-3.5 w-3.5 items-center justify-center rounded-sm bg-accent text-white">
                           <svg className="h-2.5 w-2.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
                           </svg>

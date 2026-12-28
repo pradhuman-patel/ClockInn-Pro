@@ -31,3 +31,8 @@ export const ROUTE_PERMISSIONS: Record<string, string> = {
   '/settings': 'settings',
   '/housekeeping': 'housekeeping',
 }
+
+export function isCurrentSection(pathname: string, href: string) {
+  if (pathname === href || pathname === `${href}/`) return true
+  return href !== '/developer' && href !== '/dashboard' && pathname.startsWith(`${href}/`)
+}

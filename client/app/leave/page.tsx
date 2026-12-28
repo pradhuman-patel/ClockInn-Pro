@@ -122,7 +122,7 @@ export default function MyLeavePage() {
                 <label className="block text-sm font-medium text-slate-700 mb-2">Leave Type</label>
                 <select
                   {...register('type')}
-                  className="block w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
+                  className="block w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent sm:text-sm"
                 >
                   <option value="vacation">Vacation</option>
                   <option value="sick">Sick Leave</option>
@@ -139,7 +139,7 @@ export default function MyLeavePage() {
                   <input
                     {...register('start_date')}
                     type="date"
-                    className="block w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
+                    className="block w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent sm:text-sm"
                   />
                   {errors.start_date && (
                     <p className="mt-1 text-sm text-red-600">{errors.start_date.message}</p>
@@ -150,7 +150,7 @@ export default function MyLeavePage() {
                   <input
                     {...register('end_date')}
                     type="date"
-                    className="block w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
+                    className="block w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent sm:text-sm"
                   />
                   {errors.end_date && (
                     <p className="mt-1 text-sm text-red-600">{errors.end_date.message}</p>
@@ -162,7 +162,7 @@ export default function MyLeavePage() {
                 <textarea
                   {...register('reason')}
                   rows={4}
-                  className="block w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
+                  className="block w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent sm:text-sm"
                   placeholder="Please provide a reason for your leave request..."
                 />
               </div>

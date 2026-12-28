@@ -108,7 +108,7 @@ function NavLinks({ pathname, onNavigate }: { pathname: string; onNavigate?: () 
         return (
           <Link
             key={item.href}
-            href={item.href}
+            href={item.href} aria-current={active ? 'page' : undefined}
             onClick={onNavigate}
             title={item.label}
             className={cn(

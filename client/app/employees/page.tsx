@@ -232,7 +232,7 @@ export default function AdminEmployeesPage() {
                 placeholder="Search name, email, or title…"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full bg-surface border border-border rounded-lg pl-10 pr-3 py-2.5 text-sm text-slate-900 placeholder:text-foreground-subtle shadow-none focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-300"
+                className="w-full bg-surface border border-border rounded-lg pl-10 pr-3 py-2.5 text-sm text-slate-900 placeholder:text-foreground-subtle shadow-none focus:outline-none focus:ring-2 focus:ring-accent focus:border-slate-300"
                 aria-label="Search employees"
               />
             </div>
@@ -242,9 +242,10 @@ export default function AdminEmployeesPage() {
                   key={f}
                   type="button"
                   onClick={() => setStatusFilter(f)}
+                  aria-pressed={statusFilter === f}
                   className={`px-3.5 py-1.5 rounded-lg text-sm font-medium transition-colors ${
                     statusFilter === f
-                      ? 'bg-slate-900 text-white shadow-none'
+                      ? 'bg-accent/10 text-accent'
                       : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
                   }`}
                 >

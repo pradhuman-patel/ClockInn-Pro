@@ -341,7 +341,7 @@ function BulkWeekShiftContent() {
             <select
               value={selectedEmployeeId}
               onChange={(e) => setSelectedEmployeeId(e.target.value)}
-              className="block w-full md:w-64 px-4 py-2.5 border border-slate-300 rounded-lg bg-surface text-slate-900 shadow-none focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
+              className="block w-full md:w-64 px-4 py-2.5 border border-slate-300 rounded-lg bg-surface text-slate-900 shadow-none focus:outline-none focus:ring-2 focus:ring-accent focus:border-accent transition-colors"
               required
             >
               <option value="">Select Employee</option>
@@ -364,7 +364,7 @@ function BulkWeekShiftContent() {
                   value="same_each_day"
                   checked={mode === 'same_each_day'}
                   onChange={(e) => setMode(e.target.value as any)}
-                  className="text-blue-600 focus:ring-blue-500"
+                  className="text-blue-600 focus:ring-accent"
                 />
                 <span>Same Schedule Each Day</span>
               </label>
@@ -375,7 +375,7 @@ function BulkWeekShiftContent() {
                   value="per_day"
                   checked={mode === 'per_day'}
                   onChange={(e) => setMode(e.target.value as any)}
-                  className="text-blue-600 focus:ring-blue-500"
+                  className="text-blue-600 focus:ring-accent"
                 />
                 <span>Different Schedule Per Day</span>
               </label>

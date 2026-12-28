@@ -290,15 +290,16 @@ export default function AdminReportsPage() {
                             range_type: opt.value,
                           }))
                         }
+                        aria-pressed={active}
                         className={`rounded-lg border px-3 py-3 text-left transition ${
                           active
-                            ? 'border-slate-900 bg-slate-900 text-white shadow-none'
+                            ? 'border-accent/30 bg-accent/10 text-accent'
                             : 'border-border bg-slate-50/80 text-slate-700 hover:border-slate-300 hover:bg-white'
                         }`}
                       >
                         <span className="block text-sm font-semibold">{opt.label}</span>
                         <span
-                          className={`mt-0.5 block text-xs ${active ? 'text-slate-300' : 'text-slate-500'}`}
+                          className={`mt-0.5 block text-xs ${active ? 'text-accent' : 'text-slate-500'}`}
                         >
                           {opt.hint}
                         </span>
@@ -317,7 +318,7 @@ export default function AdminReportsPage() {
                     type="date"
                     value={formData.start_date}
                     onChange={(e) => setFormData({ ...formData, start_date: e.target.value })}
-                    className="mt-1.5 block w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-slate-900 shadow-none outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10"
+                    className="mt-1.5 block w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-slate-900 shadow-none outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-accent"
                   />
                 </div>
                 <div>
@@ -329,7 +330,7 @@ export default function AdminReportsPage() {
                     value={formData.end_date}
                     onChange={(e) => setFormData({ ...formData, end_date: e.target.value })}
                     disabled={formData.range_type !== 'none'}
-                    className={`mt-1.5 block w-full rounded-lg border border-border px-3 py-2.5 text-sm text-slate-900 shadow-none outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10 ${
+                    className={`mt-1.5 block w-full rounded-lg border border-border px-3 py-2.5 text-sm text-slate-900 shadow-none outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-accent ${
                       formData.range_type !== 'none'
                         ? 'cursor-not-allowed bg-slate-100 text-slate-500'
                         : 'bg-surface'
@@ -360,15 +361,16 @@ export default function AdminReportsPage() {
                         key={opt.value}
                         type="button"
                         onClick={() => setFormData((prev) => ({ ...prev, format: opt.value }))}
+                        aria-pressed={active}
                         className={`rounded-lg border px-3 py-3 text-left transition ${
                           active
-                            ? 'border-slate-900 bg-slate-900 text-white shadow-none'
+                            ? 'border-accent/30 bg-accent/10 text-accent'
                             : 'border-border bg-slate-50/80 text-slate-700 hover:border-slate-300 hover:bg-white'
                         }`}
                       >
                         <span className="block text-sm font-semibold">{opt.label}</span>
                         <span
-                          className={`mt-0.5 block text-xs ${active ? 'text-slate-300' : 'text-slate-500'}`}
+                          className={`mt-0.5 block text-xs ${active ? 'text-accent' : 'text-slate-500'}`}
                         >
                           {opt.hint}
                         </span>
@@ -394,7 +396,7 @@ export default function AdminReportsPage() {
                   value={employeeSearch}
                   onChange={(e) => setEmployeeSearch(e.target.value)}
                   placeholder="Search name or email…"
-                  className="w-full rounded-lg border border-border bg-slate-50/80 px-3 py-2 text-sm text-slate-900 outline-none transition placeholder:text-foreground-subtle focus:border-slate-400 focus:bg-white focus:ring-2 focus:ring-slate-900/10 sm:w-56"
+                  className="w-full rounded-lg border border-border bg-slate-50/80 px-3 py-2 text-sm text-slate-900 outline-none transition placeholder:text-foreground-subtle focus:border-slate-400 focus:bg-white focus:ring-2 focus:ring-accent sm:w-56"
                 />
                 <button
                   type="button"
@@ -430,7 +432,7 @@ export default function AdminReportsPage() {
                             type="checkbox"
                             checked={checked}
                             onChange={() => toggleEmployee(employee.id)}
-                            className="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-900/20"
+                            className="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-accent"
                           />
                           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-900 text-[11px] font-semibold text-white">
                             {employee.name

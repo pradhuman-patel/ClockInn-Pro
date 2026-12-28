@@ -1,5 +1,6 @@
 'use client'
 
+import { useVisibleSelection } from '@/hooks/useVisibleSelection'
 import React from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
@@ -71,6 +72,7 @@ function ProfileHeader() {
 function ProfileNav({ mobile }: { mobile?: boolean }) {
   const pathname = usePathname()
 
+  const selectedRef = useVisibleSelection()
   const linkClass = (active: boolean) =>
     cn(
       'flex min-h-11 items-center gap-2 rounded-control px-3 py-2 text-sm font-medium transition-colors',
@@ -84,9 +86,10 @@ function ProfileNav({ mobile }: { mobile?: boolean }) {
     <nav
       className={cn(
         mobile
-          ? 'flex gap-1 overflow-x-auto border-b border-border pb-0 -mx-1 px-1 scrollbar-thin'
+          ? 'flex gap-1 overflow-x-auto border-b border-border py-1 -mx-1 px-1 scrollbar-thin'
           : 'flex flex-col gap-1'
       )}
+      data-selection-strip
       aria-label="Profile sections"
     >
       {NAV.map((item) => {
@@ -94,7 +97,7 @@ function ProfileNav({ mobile }: { mobile?: boolean }) {
         const exact = 'exact' in item ? item.exact : false
         const active = navActive(pathname, href, exact)
         return (
-          <Link key={href} href={href} className={linkClass(active)} aria-current={active ? 'page' : undefined}>
+          <Link key={href} ref={mobile && active ? selectedRef : undefined} href={href} className={linkClass(active)} aria-current={active ? 'page' : undefined}>
             <Icon className="h-4 w-4 shrink-0 opacity-80" aria-hidden />
             {label}
           </Link>

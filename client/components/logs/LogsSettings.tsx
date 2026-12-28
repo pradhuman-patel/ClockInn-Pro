@@ -73,10 +73,11 @@ export function LogsSettings({
                   key={mode}
                   type="button"
                   onClick={() => toggle('timestampFormat', mode)}
+                  aria-pressed={settings.timestampFormat === mode}
                   className={cn(
                     'rounded-control px-2 py-1 text-xs',
                     settings.timestampFormat === mode
-                      ? 'bg-accent text-white'
+                      ? 'bg-accent/10 text-accent'
                       : 'bg-border-subtle text-foreground-muted'
                   )}
                 >
@@ -93,10 +94,11 @@ export function LogsSettings({
                   key={size}
                   type="button"
                   onClick={() => toggle('fontSize', size)}
+                  aria-pressed={settings.fontSize === size}
                   className={cn(
                     'rounded-control px-2 py-1 text-xs',
                     settings.fontSize === size
-                      ? 'bg-accent text-white'
+                      ? 'bg-accent/10 text-accent'
                       : 'bg-border-subtle text-foreground-muted'
                   )}
                 >

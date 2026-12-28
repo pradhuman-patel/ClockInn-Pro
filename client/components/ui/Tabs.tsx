@@ -41,7 +41,7 @@ export function Tabs({ tabs, value, onChange, className, variant = 'underline' }
                 focusRing,
                 transitionUi,
                 selected
-                  ? 'bg-surface text-foreground shadow-subtle'
+                  ? 'bg-accent/10 text-accent'
                   : 'text-foreground-muted hover:text-foreground',
                 tab.disabled && 'opacity-50 cursor-not-allowed'
               )}

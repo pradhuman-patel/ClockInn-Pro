@@ -635,7 +635,7 @@ export default function MyPunchPage() {
                             }
                           }}
                           autoFocus
-                          className={`block w-full rounded-lg border-2 py-5 pl-12 pr-5 text-center text-3xl font-semibold tracking-wide text-slate-900 transition-all focus:border-transparent focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+                          className={`block w-full rounded-lg border-2 py-5 pl-12 pr-5 text-center text-3xl font-semibold tracking-wide text-slate-900 transition-all focus:border-transparent focus:outline-none focus:ring-2 focus:ring-accent ${
                             cashError
                               ? 'border-red-300 bg-red-50'
                               : 'border-border bg-surface'
@@ -670,7 +670,7 @@ export default function MyPunchPage() {
                             value={currentCashAmount}
                             onChange={(e) => { setCurrentCashAmount(e.target.value); setCashError(null) }}
                             autoFocus
-                            className={`block w-full rounded-lg border py-3 pl-8 pr-4 text-sm text-slate-900 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-blue-500 ${cashError ? 'border-red-300 bg-red-50' : 'border-border bg-surface'}`}
+                            className={`block w-full rounded-lg border py-3 pl-8 pr-4 text-sm text-slate-900 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-accent ${cashError ? 'border-red-300 bg-red-50' : 'border-border bg-surface'}`}
                             placeholder="0.00"
                             disabled={loading}
                           />
@@ -708,7 +708,7 @@ export default function MyPunchPage() {
                               setDropAmount(v)
                               setCashError(null)
                             }}
-                            className={`block w-full rounded-lg border py-3 pl-8 pr-4 text-sm text-slate-900 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-blue-500 ${cashError ? 'border-red-300 bg-red-50' : 'border-border bg-surface'}`}
+                            className={`block w-full rounded-lg border py-3 pl-8 pr-4 text-sm text-slate-900 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-accent ${cashError ? 'border-red-300 bg-red-50' : 'border-border bg-surface'}`}
                             placeholder="0.00"
                             disabled={loading}
                           />

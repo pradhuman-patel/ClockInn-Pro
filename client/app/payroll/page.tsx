@@ -615,7 +615,7 @@ export default function AdminPayrollPage() {
                 <select
                   value={filters.year}
                   onChange={(e) => applyYearMonthFilter(e.target.value, filters.month)}
-                  className="block w-full rounded-lg border border-border bg-surface px-3.5 py-2.5 text-sm text-slate-900 shadow-none focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-300"
+                  className="block w-full rounded-lg border border-border bg-surface px-3.5 py-2.5 text-sm text-slate-900 shadow-none focus:outline-none focus:ring-2 focus:ring-accent focus:border-slate-300"
                 >
                   <option value="">All years</option>
                   {yearOptions.map((y) => (
@@ -637,7 +637,7 @@ export default function AdminPayrollPage() {
                       e.target.value
                     )
                   }
-                  className="block w-full rounded-lg border border-border bg-surface px-3.5 py-2.5 text-sm text-slate-900 shadow-none focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-300"
+                  className="block w-full rounded-lg border border-border bg-surface px-3.5 py-2.5 text-sm text-slate-900 shadow-none focus:outline-none focus:ring-2 focus:ring-accent focus:border-slate-300"
                 >
                   <option value="">All months</option>
                   {monthOptions.map((m) => (
@@ -654,7 +654,7 @@ export default function AdminPayrollPage() {
                 <select
                   value={filters.status}
                   onChange={(e) => setFilters({ ...filters, status: e.target.value })}
-                  className="block w-full rounded-lg border border-border bg-surface px-3.5 py-2.5 text-sm text-slate-900 shadow-none focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-300"
+                  className="block w-full rounded-lg border border-border bg-surface px-3.5 py-2.5 text-sm text-slate-900 shadow-none focus:outline-none focus:ring-2 focus:ring-accent focus:border-slate-300"
                 >
                   <option value="">All</option>
                   <option value="DRAFT">Draft</option>
@@ -669,7 +669,7 @@ export default function AdminPayrollPage() {
                 <select
                   value={filters.payroll_type}
                   onChange={(e) => setFilters({ ...filters, payroll_type: e.target.value })}
-                  className="block w-full rounded-lg border border-border bg-surface px-3.5 py-2.5 text-sm text-slate-900 shadow-none focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-300"
+                  className="block w-full rounded-lg border border-border bg-surface px-3.5 py-2.5 text-sm text-slate-900 shadow-none focus:outline-none focus:ring-2 focus:ring-accent focus:border-slate-300"
                 >
                   <option value="">All</option>
                   <option value="WEEKLY">Weekly</option>

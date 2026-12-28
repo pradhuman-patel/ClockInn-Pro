@@ -1,5 +1,6 @@
 'use client'
 
+import { useVisibleSelection } from '@/hooks/useVisibleSelection'
 import { useEffect, useState } from 'react'
 import api from '@/lib/api'
 import { useToast } from '@/components/Toast'
@@ -52,6 +53,7 @@ export default function RolesPermissionsTab() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [permissions, setPermissions] = useState<PermissionCategory[]>([])
+  const selectedRef = useVisibleSelection()
   const [selectedRole, setSelectedRole] = useState<string>('FRONTDESK')
   const [rolePermissions, setRolePermissions] = useState<RolePermission | null>(null)
   const [selectedPermissions, setSelectedPermissions] = useState<Set<string>>(new Set())
@@ -157,16 +159,18 @@ export default function RolesPermissionsTab() {
 
   return (
     <div className="space-y-4">
-      <div className="-mx-1 overflow-x-auto pb-1">
+      <div data-selection-strip className="-mx-1 overflow-x-auto py-1">
         <div className="flex min-w-max flex-wrap items-center gap-2 px-1">
           {ROLES.map((role) => (
             <button
               key={role.value}
+              ref={selectedRole === role.value ? selectedRef : undefined}
               type="button"
               onClick={() => setSelectedRole(role.value)}
+              aria-pressed={selectedRole === role.value}
               className={`shrink-0 rounded-lg px-4 py-2.5 text-sm font-semibold transition ${
                 selectedRole === role.value
-                  ? 'bg-slate-900 text-white shadow-none'
+                  ? 'bg-accent/10 text-accent'
                   : 'border border-border bg-surface text-slate-600 hover:border-slate-300 hover:text-slate-900'
               }`}
             >
@@ -232,7 +236,7 @@ export default function RolesPermissionsTab() {
                         type="checkbox"
                         checked={isFullySelected}
                         onChange={(e) => handleCategoryToggle(category.category, e.target.checked)}
-                        className="h-5 w-5 rounded border-slate-300 text-slate-900 focus:ring-slate-900/20"
+                        className="h-5 w-5 rounded border-slate-300 text-slate-900 focus:ring-accent"
                         ref={(input) => {
                           if (input) {
                             input.indeterminate = isPartiallySelected
@@ -258,7 +262,7 @@ export default function RolesPermissionsTab() {
                           type="checkbox"
                           checked={selectedPermissions.has(permission.id)}
                           onChange={() => handlePermissionToggle(permission.id)}
-                          className="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-900/20"
+                          className="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-accent"
                         />
                         <span className="text-sm text-slate-700">{permission.display_name}</span>
                       </label>

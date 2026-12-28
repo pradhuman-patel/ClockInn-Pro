@@ -212,7 +212,7 @@ export default function EditShiftPage() {
                 type="date"
                 value={formData.shift_date}
                 onChange={(e) => setFormData({ ...formData, shift_date: e.target.value })}
-                className={`block w-full px-4 py-2.5 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${fieldErrors.shift_date ? 'border-red-500 bg-red-50' : 'border-slate-300'}`}
+                className={`block w-full px-4 py-2.5 border rounded-lg focus:ring-2 focus:ring-accent focus:border-accent ${fieldErrors.shift_date ? 'border-red-500 bg-red-50' : 'border-slate-300'}`}
                 required
               />
               {fieldErrors.shift_date && <p className="mt-1 text-sm text-red-600">{fieldErrors.shift_date}</p>}
@@ -247,7 +247,7 @@ export default function EditShiftPage() {
                 min={0}
                 value={formData.break_minutes}
                 onChange={(e) => setFormData({ ...formData, break_minutes: parseInt(e.target.value, 10) || 0 })}
-                className={`block w-full px-4 py-2.5 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${fieldErrors.break_minutes ? 'border-red-500 bg-red-50' : 'border-slate-300'}`}
+                className={`block w-full px-4 py-2.5 border rounded-lg focus:ring-2 focus:ring-accent focus:border-accent ${fieldErrors.break_minutes ? 'border-red-500 bg-red-50' : 'border-slate-300'}`}
               />
               {fieldErrors.break_minutes && <p className="mt-1 text-sm text-red-600">{fieldErrors.break_minutes}</p>}
             </div>
@@ -257,7 +257,7 @@ export default function EditShiftPage() {
               <select
                 value={formData.status}
                 onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-                className={`block w-full px-4 py-2.5 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${fieldErrors.status ? 'border-red-500 bg-red-50' : 'border-slate-300'}`}
+                className={`block w-full px-4 py-2.5 border rounded-lg focus:ring-2 focus:ring-accent focus:border-accent ${fieldErrors.status ? 'border-red-500 bg-red-50' : 'border-slate-300'}`}
               >
                 <option value="DRAFT">Draft</option>
                 <option value="PUBLISHED">Published</option>
@@ -273,7 +273,7 @@ export default function EditShiftPage() {
                   type="checkbox"
                   checked={formData.requires_approval}
                   onChange={(e) => setFormData({ ...formData, requires_approval: e.target.checked })}
-                  className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                  className="rounded border-slate-300 text-blue-600 focus:ring-accent"
                 />
                 <span className="text-sm font-semibold text-slate-700">Requires approval</span>
               </label>
@@ -285,7 +285,7 @@ export default function EditShiftPage() {
                 type="text"
                 value={formData.job_role}
                 onChange={(e) => setFormData({ ...formData, job_role: e.target.value })}
-                className="block w-full px-4 py-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                className="block w-full px-4 py-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-accent focus:border-accent"
                 placeholder="Optional"
               />
             </div>
@@ -296,7 +296,7 @@ export default function EditShiftPage() {
                 value={formData.notes}
                 onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
                 rows={3}
-                className="block w-full px-4 py-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 resize-none"
+                className="block w-full px-4 py-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-accent focus:border-accent resize-none"
                 placeholder="Optional notes"
               />
             </div>
