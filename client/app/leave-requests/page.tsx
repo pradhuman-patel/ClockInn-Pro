@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import Layout from '@/components/Layout'
 import PageAtmosphere from '@/components/PageAtmosphere'
@@ -106,11 +106,7 @@ export default function AdminLeavePage() {
   const [rejectTarget, setRejectTarget] = useState<LeaveRequest | null>(null)
   const [rejectComment, setRejectComment] = useState('')
 
-  useEffect(() => {
-    fetchRequests()
-  }, [])
-
-  const fetchRequests = async () => {
+  const fetchRequests = useCallback(async () => {
     setLoading(true)
     try {
       const response = await api.get('/leave/admin/leave')
@@ -123,7 +119,11 @@ export default function AdminLeavePage() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [toast])
+
+  useEffect(() => {
+    void fetchRequests()
+  }, [fetchRequests])
 
   const handleApprove = async (id: string) => {
     setProcessing(id)

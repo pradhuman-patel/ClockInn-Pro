@@ -26,8 +26,12 @@ interface TimeEntry {
   user_agent?: string | null
   clock_out_ip_address?: string | null
   clock_out_user_agent?: string | null
+  clock_in_accuracy?: number | null
+  clock_in_captured_at?: string | null
   clock_in_latitude?: string | null
   clock_in_longitude?: string | null
+  clock_out_accuracy?: number | null
+  clock_out_captured_at?: string | null
   clock_out_latitude?: string | null
   clock_out_longitude?: string | null
   edited_by_name?: string | null
@@ -721,6 +725,13 @@ export default function AdminTimePage() {
                           selectedEntry.clock_in_longitude
                         )}
                       </a>
+                      {selectedEntry.clock_in_accuracy != null && (
+                        <p className="text-xs text-slate-600">
+                          GPS accuracy ±{Math.ceil(selectedEntry.clock_in_accuracy)} m
+                          {selectedEntry.clock_in_accuracy > 100 && <strong className="text-amber-700"> · Low precision</strong>}
+                          {selectedEntry.clock_in_captured_at && ' · ' + new Date(selectedEntry.clock_in_captured_at).toLocaleString()}
+                        </p>
+                      )}
                     </div>
                   )}
                   {formatLocation(
@@ -747,6 +758,13 @@ export default function AdminTimePage() {
                           selectedEntry.clock_out_longitude
                         )}
                       </a>
+                      {selectedEntry.clock_out_accuracy != null && (
+                        <p className="text-xs text-slate-600">
+                          GPS accuracy ±{Math.ceil(selectedEntry.clock_out_accuracy)} m
+                          {selectedEntry.clock_out_accuracy > 100 && <strong className="text-amber-700"> · Low precision</strong>}
+                          {selectedEntry.clock_out_captured_at && ' · ' + new Date(selectedEntry.clock_out_captured_at).toLocaleString()}
+                        </p>
+                      )}
                     </div>
                   )}
                   {selectedEntry.note && (

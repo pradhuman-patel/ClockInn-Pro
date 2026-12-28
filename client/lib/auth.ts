@@ -28,6 +28,7 @@ export interface User {
     | 'SECURITY'
   status: 'active' | 'inactive'
   company_name: string
+  verification_resend_after?: number
   email_verified: boolean
   verification_required: boolean
   permissions: string[]

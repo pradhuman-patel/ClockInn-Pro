@@ -14,7 +14,7 @@ from app.models.company import Company
 from app.models.user import User, UserRole, UserStatus
 from app.models.time_entry import TimeEntry, TimeEntrySource, TimeEntryStatus
 from app.services.time_entry_service import punch
-from app.schemas.time_entry import TimeEntryResponse
+from app.schemas.time_entry import TimeEntryResponse, PunchContext
 from app.core.security import verify_pin
 from datetime import datetime
 from uuid import UUID
@@ -325,7 +325,7 @@ async def check_kiosk_pin(
     )
 
 
-class KioskClockRequest(BaseModel):
+class KioskClockRequest(PunchContext):
     company_slug: str = Field(..., min_length=1, max_length=50)
     pin: str = Field(..., min_length=4, max_length=4, pattern="^[0-9]{4}$")
     cash_start_cents: Optional[int] = Field(None, ge=0, description="Starting cash in cents (required on clock-in if cash drawer enabled)")
@@ -334,8 +334,6 @@ class KioskClockRequest(BaseModel):
     collected_cash_cents: Optional[int] = Field(None, ge=0, description="Legacy; unused by current clock-out UI")
     drop_amount_cents: Optional[int] = Field(None, ge=0, description="Cash dropped from drawer during shift (for punch-out)")
     beverages_cash_cents: Optional[int] = Field(None, ge=0, description="Marketplace sales total in cents (for punch-out)")
-    latitude: Optional[str] = Field(None, description="GPS latitude coordinate")
-    longitude: Optional[str] = Field(None, description="GPS longitude coordinate")
 
 
 @router.post("/clock", response_model=TimeEntryResponse, status_code=status.HTTP_201_CREATED)
@@ -447,6 +445,10 @@ async def kiosk_clock(
         beverages_cash_cents=data.beverages_cash_cents,
         ip_address=client_ip,
         user_agent=user_agent,
+        action=data.action,
+        request_id=data.request_id,
+        accuracy=data.accuracy,
+        captured_at=data.captured_at,
         latitude=data.latitude,
         longitude=data.longitude,
     )

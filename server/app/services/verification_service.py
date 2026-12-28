@@ -149,7 +149,11 @@ async def send_verification_pin(
         return False, "Failed to generate verification code. Please try again."
     
     # Send email
-    email_sent = await email_service.send_verification_email(user.email, pin)
+    try:
+        email_sent = await email_service.send_verification_email(user.email, pin)
+    except Exception:
+        logger.exception("Verification email provider raised an exception")
+        email_sent = False
     
     if not email_sent:
         logger.error(
@@ -165,6 +169,7 @@ async def send_verification_pin(
         user.verification_pin_hash = None
         user.verification_expires_at = None
         user.verification_attempts = 0
+        user.last_verification_sent_at = None
         try:
             db.add(user)
             await db.commit()

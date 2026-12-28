@@ -513,7 +513,7 @@ async def _clock_out_open_time_entry_for_admin_drawer_close(
                 TimeEntry.id == session.time_entry_id,
                 TimeEntry.clock_out_at.is_(None),
             )
-        )
+        ).with_for_update()
     )
     entry = result.scalar_one_or_none()
     if not entry:
@@ -526,6 +526,8 @@ async def _clock_out_open_time_entry_for_admin_drawer_close(
         if not entry.note
         else f"{entry.note} | {ADMIN_FORCE_CLOSE_PUNCH_NOTE}"[:500]
     )
+    from app.services.punch_queue import enqueue
+    await enqueue(db, entry, closed=True)
     return True
 
 

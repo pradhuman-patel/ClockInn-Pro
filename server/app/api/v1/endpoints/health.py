@@ -269,6 +269,7 @@ async def readiness_check(db: Optional[AsyncSession] = Depends(get_db)):
         content={
             "status": "ready",
             "service": "ClockInn API",
+            "revision": os.getenv("RENDER_GIT_COMMIT", "")[:12] or None,
         },
     )
 

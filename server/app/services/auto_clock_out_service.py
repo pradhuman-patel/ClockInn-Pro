@@ -161,6 +161,12 @@ async def run_auto_clock_outs(db: AsyncSession) -> Dict[str, Any]:
                 summary["skipped_not_due"] += 1
                 continue
 
+            # Manual clock-out may have completed while matching the schedule.
+            locked = await db.scalar(select(TimeEntry.id).where(
+                TimeEntry.id == entry.id, TimeEntry.clock_out_at.is_(None)
+            ).with_for_update(skip_locked=True))
+            if not locked:
+                continue
             cash_session = (
                 await db.execute(
                     select(CashDrawerSession).where(
@@ -190,6 +196,8 @@ async def run_auto_clock_outs(db: AsyncSession) -> Dict[str, Any]:
             if entry.shift_id is None:
                 entry.shift_id = shift.id
 
+            from app.services.punch_queue import enqueue
+            await enqueue(db, entry, closed=True)
             await db.commit()
             await db.refresh(entry)
             if cash_session:
@@ -218,23 +226,6 @@ async def run_auto_clock_outs(db: AsyncSession) -> Dict[str, Any]:
                     "Auto clock-out email failed for %s: %s",
                     employee.email,
                     email_err,
-                )
-
-            # Best-effort admin shift summary (same as manual clock-out)
-            try:
-                from app.services.time_entry_service import _send_clock_out_shift_summary_email
-
-                await _send_clock_out_shift_summary_email(
-                    db,
-                    company=company,
-                    employee=employee,
-                    entry=entry,
-                    cash_session=cash_session,
-                )
-            except Exception as admin_email_err:
-                logger.warning(
-                    "Admin shift summary after auto clock-out failed: %s",
-                    admin_email_err,
                 )
 
             logger.info(

@@ -127,7 +127,7 @@ export default function KioskSlugPage() {
   }, [])
 
   // Helper to get current location as a promise
-  const getCurrentLocation = useCallback((): Promise<{ latitude: string; longitude: string } | null> => {
+  const getCurrentLocation = useCallback((): Promise<{ latitude: string; longitude: string; accuracy: number; captured_at: string } | null> => {
     return new Promise((resolve) => {
       if (!navigator.geolocation) {
         resolve(null)
@@ -136,6 +136,8 @@ export default function KioskSlugPage() {
       navigator.geolocation.getCurrentPosition(
         (position) => {
           resolve({
+            accuracy: position.coords.accuracy,
+            captured_at: new Date(position.timestamp).toISOString(),
             latitude: position.coords.latitude.toString(),
             longitude: position.coords.longitude.toString(),
           })
@@ -143,7 +145,7 @@ export default function KioskSlugPage() {
         () => {
           resolve(null)
         },
-        { enableHighAccuracy: true, timeout: 5000, maximumAge: 30000 }
+        { enableHighAccuracy: true, timeout: 5000, maximumAge: 0 }
       )
     })
   }, [])
@@ -168,11 +170,8 @@ export default function KioskSlugPage() {
     
     try {
       // When geofence is on, location is required (same as in-site punching)
-      let currentLocation = location
-      if (!currentLocation) {
-        currentLocation = await getCurrentLocation()
-        if (currentLocation) setLocation(currentLocation)
-      }
+      const currentLocation = await getCurrentLocation()
+      setLocation(currentLocation)
       if (companyInfo?.geofence_enabled && !currentLocation) {
         setMessage('Location is required to punch at the office. Please enable location access and try again.')
         setSuccess(false)
@@ -187,6 +186,10 @@ export default function KioskSlugPage() {
         cash_end_cents: cashEndCents,
         current_cash_cents: currentCashCents,
         drop_amount_cents: dropAmountCents,
+        action: isClockIn ? 'in' : 'out',
+        request_id: globalThis.crypto?.randomUUID?.(),
+        accuracy: currentLocation?.accuracy,
+        captured_at: currentLocation?.captured_at,
         latitude: currentLocation?.latitude,
         longitude: currentLocation?.longitude,
       })
@@ -287,7 +290,7 @@ export default function KioskSlugPage() {
     } finally {
       setLoading(false)
     }
-  }, [slug, location, companyInfo?.geofence_enabled, getCurrentLocation])
+  }, [slug, isClockIn, companyInfo?.geofence_enabled, getCurrentLocation])
 
   const checkPin = useCallback(async (pin: string) => {
     if (!slug || pin.length !== 4) {

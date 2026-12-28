@@ -30,20 +30,26 @@ export default function EmailVerificationModal({
     setSending(true)
     setError(null)
     try {
-      await api.post('/auth/send-verification-pin', { email })
+      const response = await api.post<{ message: string }>('/auth/send-verification-pin')
+      if (response.data.message.includes('already verified')) {
+        onVerified()
+        return
+      }
       setResendCooldown(60)
       logger.info('Verification PIN sent')
     } catch (err: any) {
       logger.error('Failed to send verification PIN', err as Error)
-      // Don't show error - generic message already returned
+      setError(err.response?.data?.detail || 'Failed to send verification code. Please try again.')
     } finally {
       setSending(false)
     }
-  }, [email, resendCooldown])
+  }, [onVerified, resendCooldown])
 
-  // Auto-send verification PIN on open
+  const requestedEmail = useRef<string | null>(null)
   useEffect(() => {
-    if (isOpen && email) {
+    if (!isOpen) requestedEmail.current = null
+    if (isOpen && email && requestedEmail.current !== email) {
+      requestedEmail.current = email
       handleSendPin()
     }
   }, [isOpen, email, handleSendPin])
@@ -141,7 +147,7 @@ export default function EmailVerificationModal({
       <div className="bg-white rounded-lg shadow-xl max-w-md w-full p-6">
         <h2 className="text-2xl font-bold text-slate-900 mb-2">Verify Your Email</h2>
         <p className="text-slate-600 mb-6">
-          For your security, please verify your email to continue. A 6-digit code has been sent to <strong>{email}</strong>.
+          For your security, please verify your email to continue. Enter the 6-digit code for <strong>{email}</strong>.
         </p>
 
         {error && (

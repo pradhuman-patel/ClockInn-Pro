@@ -1,0 +1,100 @@
+from datetime import date, datetime, timedelta, timezone
+from types import SimpleNamespace
+
+import pytest
+
+from app.models.time_entry import TimeEntryStatus
+from app.services.payroll_service import compute_weekly_overtime_blocks, get_company_settings
+from app.schemas.time_entry import TimeEntryPunchByPin
+
+UTC = timezone.utc
+MON = date(2026, 12, 28)
+SETTINGS = get_company_settings(SimpleNamespace(settings_json={"timezone": "UTC", "payroll_week_start_day": 0}))
+
+
+def entry(start, hours, breaks=0):
+    return SimpleNamespace(id=1, clock_in_at=start, clock_out_at=start + timedelta(hours=hours),
+                           break_minutes=breaks, status=TimeEntryStatus.CLOSED)
+
+
+def test_pay_period_boundary():
+    shift = entry(datetime(2026, 12, 27, 22, tzinfo=UTC), 8)
+    for monday, expected in [(MON - timedelta(days=7), 120), (MON, 360)]:
+        result = compute_weekly_overtime_blocks([shift], monday, monday + timedelta(days=6), SETTINGS)
+        assert result[:2] == (expected, 0)
+
+
+@pytest.mark.parametrize("policy", ["none", "5", "6", "10", "15", "30"])
+def test_minutes_conserved(policy):
+    shift = entry(datetime(2026, 12, 27, 22, tzinfo=UTC), 8, 31)
+    settings = {**SETTINGS, "rounding_policy": policy}
+    sun = MON - timedelta(days=1)
+    first = compute_weekly_overtime_blocks([shift], sun, sun, settings)
+    second = compute_weekly_overtime_blocks([shift], MON, MON, settings)
+    both = compute_weekly_overtime_blocks([shift], sun, MON, settings)
+    assert first[0] + second[0] == both[0]
+    assert len(both[2]["time_entry_ids"]) == 1
+    assert both[0] == (449 if policy == "none" else 450)
+
+
+def test_week_boundary_overtime_and_override():
+    shift = entry(datetime(2026, 12, 27, 22, tzinfo=UTC), 8)
+    prior = entry(datetime(2026, 12, 27, 14, tzinfo=UTC), 8)
+    prior.id = 2
+    settings = {**SETTINGS, "overtime_threshold_hours_per_week": 8}
+    both = compute_weekly_overtime_blocks([prior, shift], MON - timedelta(days=1), MON, settings)
+    assert both[:2] == (840, 120)
+    assert compute_weekly_overtime_blocks([shift], MON, MON, settings, {"1": 330})[:2] == (330, 0)
+
+
+@pytest.mark.parametrize("month,day,utc_hour,hours", [(3, 8, 8, 23), (11, 1, 7, 25)])
+def test_dst_local_midnight(month, day, utc_hour, hours):
+    start = datetime(2026, month, day, utc_hour, tzinfo=UTC)
+    shift = entry(start, 26)
+    settings = {**SETTINGS, "timezone": "America/Los_Angeles"}
+    assert compute_weekly_overtime_blocks([shift], start.date(), start.date(), settings)[0] == hours * 60
+
+
+def test_pin_gps():
+    assert TimeEntryPunchByPin(pin="1234", latitude="0", longitude="-120", accuracy=8).accuracy == 8
+    with pytest.raises(ValueError):
+        TimeEntryPunchByPin(pin="1234", latitude="nan")
+
+
+def test_overnight_conflict_and_auto_clock_out():
+    from datetime import time
+    import pytz
+    from app.services.shift_service import check_shift_overlap
+    from app.services.auto_clock_out_service import find_matching_shift
+
+    sunday = MON - timedelta(days=1)
+    assert check_shift_overlap(sunday, time(22), time(6), MON, time(5), time(9))
+    assert check_shift_overlap(MON, time(5), time(9), sunday, time(22), time(6))
+    assert not check_shift_overlap(sunday, time(22), time(6), MON, time(6), time(9))
+    shift = SimpleNamespace(shift_date=sunday, start_time=time(22), end_time=time(6))
+    matched = find_matching_shift([shift], datetime(2026, 12, 27, 22, tzinfo=UTC), pytz.UTC)
+    assert matched[2] == datetime(2026, 12, 28, 6, tzinfo=UTC)
+
+
+def test_cash_drawer_drop():
+    from app.services.cash_drawer_service import expected_balance_cents
+    drawer = SimpleNamespace(current_cash_cents=37500, drop_amount_cents=7500)
+    assert expected_balance_cents(drawer) == 30000
+    assert expected_balance_cents(drawer, current_cash_cents=10000, drop_amount_cents=0) == 10000
+
+
+async def test_invalid_leave_range():
+    from fastapi import HTTPException
+    from app.services.leave_service import create_leave_request
+    with pytest.raises(HTTPException) as error:
+        await create_leave_request(None, None, None, SimpleNamespace(start_date=MON, end_date=MON - timedelta(days=1)))
+    assert error.value.status_code == 400
+
+
+def test_partial_workweek_counts_prior_hours_only_toward_threshold():
+    friday = MON + timedelta(days=4)
+    shift = entry(datetime(2027, 1, 1, 8, tzinfo=UTC), 8)
+    regular, overtime, *_ = compute_weekly_overtime_blocks(
+        [shift], friday, friday, SETTINGS, prior_week_minutes=38 * 60
+    )
+    assert (regular, overtime) == (120, 360)

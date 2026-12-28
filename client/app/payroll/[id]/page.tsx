@@ -375,7 +375,7 @@ export default function PayrollDetailsPage() {
     }
   }
 
-  const lineItems = payrollRun?.line_items || []
+  const lineItems = useMemo(() => payrollRun?.line_items || [], [payrollRun?.line_items])
 
   const filteredItems = useMemo(() => {
     const q = search.trim().toLowerCase()

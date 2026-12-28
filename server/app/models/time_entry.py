@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, ForeignKey, DateTime, Integer, Enum, Index
+from sqlalchemy import Column, String, ForeignKey, DateTime, Integer, Enum, Index, Float, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
@@ -46,6 +46,13 @@ class TimeEntry(Base):
     clock_out_latitude = Column(String(20), nullable=True)
     clock_out_longitude = Column(String(20), nullable=True)
     
+    clock_in_accuracy = Column(Float)
+    clock_out_accuracy = Column(Float)
+    clock_in_captured_at = Column(DateTime(timezone=True))
+    clock_out_captured_at = Column(DateTime(timezone=True))
+    clock_in_request = Column(UUID(as_uuid=True))
+    clock_out_request = Column(UUID(as_uuid=True))
+
     # Shift reference (optional - links time entry to a scheduled shift)
     # Note: This column is added by migration 008. If migration not run, this will cause errors.
     shift_id = Column(UUID(as_uuid=True), ForeignKey("shifts.id", ondelete="SET NULL"), nullable=True, index=True)
@@ -60,6 +67,8 @@ class TimeEntry(Base):
     shift = relationship("Shift", foreign_keys=[shift_id], lazy="select", viewonly=False)
 
     __table_args__ = (
+        Index("uq_open_employee_shift", "company_id", "employee_id", unique=True,
+              postgresql_where=text("clock_out_at IS NULL")),
         Index("idx_time_entries_employee_company", "employee_id", "company_id"),
         Index("idx_time_entries_clock_in", "clock_in_at"),
         Index("idx_time_entries_company_employee_clock_in", "company_id", "employee_id", "clock_in_at"),

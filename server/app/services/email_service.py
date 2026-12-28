@@ -6,7 +6,11 @@ root) only — no user input. Any future file paths must be derived from config/
 and validated (e.g. resolved to a real path and checked against an allowed base to
 prevent path traversal).
 """
+import asyncio
 import base64
+from email.mime.image import MIMEImage
+from email.mime.multipart import MIMEMultipart
+from app.services.punch_map import render_map
 import json
 import logging
 from datetime import date, timedelta
@@ -153,6 +157,38 @@ _STYLE = {
 }
 
 
+PunchLocation = tuple[Optional[str], Optional[str]]
+
+
+def _coordinates(location: PunchLocation) -> Optional[tuple[float, float]]:
+    try:
+        lat, lon = map(float, location)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    if -90 <= lat <= 90 and -180 <= lon <= 180:
+        return lat, lon
+    return None
+
+
+def _punch_location_html(location: PunchLocation, closed=False, inline=False) -> str:
+    label = "Clock-out location" if closed else "Clock-in location"
+    coords = _coordinates(location)
+    if coords is None:
+        return f'<p style="color:#64748b;">{label}: Location unavailable</p>'
+    lat, lon = coords
+    url = f"https://www.google.com/maps/search/?api=1&amp;query={lat:.6f}%2C{lon:.6f}"
+    preview = ""
+    if inline:
+        preview = f"""
+        <a href="{url}"><img src="cid:punch-map@clockinn" alt="{label} map"
+          width="470" style="display:block;width:100%;height:auto;border-radius:8px;"></a>
+        <a href="https://www.openstreetmap.org/copyright" style="color:#475569;font-size:12px;">© OpenStreetMap contributors</a>"""
+    return f"""
+        <p style="font-size:14px;font-weight:600;color:#0f172a;">{label}</p>
+        {preview}
+        <p><a href="{url}" style="color:#0369a1;">View on Google Maps</a></p>"""
+
+
 def _build_shift_summary_email_html(
     *,
     company_name: str,
@@ -160,14 +196,17 @@ def _build_shift_summary_email_html(
     employee_email: Optional[str],
     employee_role: Optional[str],
     clock_in_at: str,
-    clock_out_at: str,
-    duration_label: str,
+    clock_out_at: Optional[str],
+    duration_label: Optional[str],
+    clock_in_location: PunchLocation = (None, None),
+    clock_out_location: PunchLocation = (None, None),
+    inline_map: bool = False,
     source: Optional[str],
     cash_drawer: Optional[Dict[str, Any]],
     marketplace_sales: Optional[List[Dict[str, Any]]],
     marketplace_total_label: Optional[str],
 ) -> str:
-    """Simple HTML shift-end summary for company admins."""
+    """HTML punch notification for company admins."""
 
     def safe(value: Optional[Any], default: str = "—") -> str:
         if value is None:
@@ -179,6 +218,19 @@ def _build_shift_summary_email_html(
     cin = safe(clock_in_at)
     cout = safe(clock_out_at)
     dur = safe(duration_label)
+    closed = clock_out_at is not None
+    heading = "Shift complete" if closed else "Shift started"
+    action = "clocked out" if closed else "clocked in"
+    closing_rows = f"""
+                <tr>
+                  <td style="padding:8px 0; color:#64748b; font-size:14px; border-top:1px solid #f1f5f9;">Clock out</td>
+                  <td style="padding:8px 0; text-align:right; color:#0f172a; font-size:14px; font-weight:600; border-top:1px solid #f1f5f9;">{cout}</td>
+                </tr>
+                <tr>
+                  <td style="padding:8px 0; color:#64748b; font-size:14px; border-top:1px solid #f1f5f9;">Duration</td>
+                  <td style="padding:8px 0; text-align:right; color:#0f172a; font-size:14px; font-weight:600; border-top:1px solid #f1f5f9;">{dur}</td>
+                </tr>
+    """ if closed else ""
 
     cash_html = ""
     if cash_drawer:
@@ -246,7 +298,7 @@ def _build_shift_summary_email_html(
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Shift summary</title>
+  <title>{heading}</title>
 </head>
 <body style="margin:0; padding:0; background-color:#f1f5f9; font-family:Arial,Helvetica,sans-serif;">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#f1f5f9; padding:24px 12px;">
@@ -256,8 +308,8 @@ def _build_shift_summary_email_html(
           <tr>
             <td style="padding:20px 24px; border-bottom:1px solid #e2e8f0;">
               <p style="margin:0; font-size:12px; color:#64748b;">ClockInn Pro</p>
-              <h1 style="margin:6px 0 0 0; font-size:20px; color:#0f172a; font-weight:700;">Shift complete</h1>
-              <p style="margin:6px 0 0 0; font-size:14px; color:#475569;">{emp} clocked out</p>
+              <h1 style="margin:6px 0 0 0; font-size:20px; color:#0f172a; font-weight:700;">{heading}</h1>
+              <p style="margin:6px 0 0 0; font-size:14px; color:#475569;">{emp} {action}</p>
             </td>
           </tr>
           <tr>
@@ -267,15 +319,9 @@ def _build_shift_summary_email_html(
                   <td style="padding:8px 0; color:#64748b; font-size:14px;">Clock in</td>
                   <td style="padding:8px 0; text-align:right; color:#0f172a; font-size:14px; font-weight:600;">{cin}</td>
                 </tr>
-                <tr>
-                  <td style="padding:8px 0; color:#64748b; font-size:14px; border-top:1px solid #f1f5f9;">Clock out</td>
-                  <td style="padding:8px 0; text-align:right; color:#0f172a; font-size:14px; font-weight:600; border-top:1px solid #f1f5f9;">{cout}</td>
-                </tr>
-                <tr>
-                  <td style="padding:8px 0; color:#64748b; font-size:14px; border-top:1px solid #f1f5f9;">Duration</td>
-                  <td style="padding:8px 0; text-align:right; color:#0f172a; font-size:14px; font-weight:600; border-top:1px solid #f1f5f9;">{dur}</td>
-                </tr>
+                {closing_rows}
               </table>
+              {_punch_location_html(clock_out_location if closed else clock_in_location, closed, inline_map)}
             </td>
           </tr>
           {cash_html}
@@ -434,7 +480,8 @@ def _build_single_schedule_data(shifts: List[Any]) -> tuple:
 class EmailService:
     """Service for sending emails via Gmail API."""
     
-    def __init__(self):
+    def __init__(self, *, background=False):
+        self.background = background
         self.service = None
         self.creds = None
         self._sender_email_cache: Optional[str] = None
@@ -442,24 +489,14 @@ class EmailService:
 
     def get_sender_email(self) -> Optional[str]:
         """
-        Actual From address used by Gmail (authenticated account).
-        Falls back to GMAIL_SENDER_EMAIL config when profile cannot be read.
+        Sender configured for the authenticated Gmail account.
         """
         if self._sender_email_cache:
             return self._sender_email_cache
 
         configured = (getattr(settings, "GMAIL_SENDER_EMAIL", None) or "").strip() or None
 
-        try:
-            if self.service and self._refresh_token_if_needed():
-                profile = self.service.users().getProfile(userId="me").execute()
-                address = (profile.get("emailAddress") or "").strip()
-                if address:
-                    self._sender_email_cache = address
-                    return address
-        except Exception as e:
-            logger.warning("Could not read Gmail profile sender email: %s", e)
-
+        # The send-only Gmail scope cannot read the account profile.
         return configured
     
     def _refresh_token_if_needed(self):
@@ -615,9 +652,17 @@ class EmailService:
             logger.error(f"Failed to initialize Gmail API service: {e}")
             self.service = None
     
-    def _create_message(self, to: str, subject: str, body: str, subtype: str = "plain") -> dict:
+    def _create_message(self, to: str, subject: str, body: str, subtype: str = "plain", *, map_png: Optional[bytes] = None) -> dict:
         """Create a message for an email. subtype: 'plain' or 'html'."""
         message = MIMEText(body, subtype, "utf-8")
+        if map_png:
+            related = MIMEMultipart("related")
+            related.attach(message)
+            image = MIMEImage(map_png, _subtype="png")
+            image.add_header("Content-ID", "<punch-map@clockinn>")
+            image.add_header("Content-Disposition", "inline")
+            related.attach(image)
+            message = related
         message['to'] = to
         sender = self.get_sender_email() or settings.GMAIL_SENDER_EMAIL
         message['from'] = formataddr(("ClockInn Pro", sender))
@@ -664,7 +709,7 @@ class EmailService:
                 message = self._create_message(to_email, subject, body_html, subtype="html")
             else:
                 message = self._create_message(to_email, subject, body_text or "", subtype="plain")
-            result = self.service.users().messages().send(userId="me", body=message).execute()
+            result = await self._send_message(message)
             logger.info("Raw email sent to %s. Message ID: %s", to_email, result.get("id"))
             await self._record_delivery(
                 to_email=to_email,
@@ -901,6 +946,12 @@ ClockInn Pro"""
             from_email=from_email if from_email is not None else self.get_sender_email(),
         )
 
+    async def _send_message(self, message):
+        send = self.service.users().messages().send(userId="me", body=message)
+        if self.background:
+            return await asyncio.to_thread(send.execute)
+        return send.execute()
+
     async def _dispatch_gmail(
         self,
         to_email: str,
@@ -908,6 +959,7 @@ ClockInn Pro"""
         body: str,
         subtype: str = "plain",
         *,
+        map_png: Optional[bytes] = None,
         template_key: Optional[str] = None,
         kind: str = "transactional",
     ) -> bool:
@@ -923,9 +975,9 @@ ClockInn Pro"""
             )
             return False
 
-        message = self._create_message(to_email, subject, body, subtype=subtype)
+        message = self._create_message(to_email, subject, body, subtype=subtype, map_png=map_png)
         try:
-            result = self.service.users().messages().send(userId="me", body=message).execute()
+            result = await self._send_message(message)
             logger.info("Email sent to %s. Message ID: %s", to_email, result.get("id"))
             await self._record_delivery(
                 to_email=to_email,
@@ -940,7 +992,7 @@ ClockInn Pro"""
             error_details = error.error_details if hasattr(error, "error_details") else str(error)
             if error.resp.status == 401 and self._refresh_token_if_needed():
                 try:
-                    result = self.service.users().messages().send(userId="me", body=message).execute()
+                    result = await self._send_message(message)
                     logger.info(
                         "Email sent to %s after token refresh. Message ID: %s",
                         to_email,
@@ -1282,29 +1334,44 @@ ClockInn Pro"""
         employee_email: Optional[str] = None,
         employee_role: Optional[str] = None,
         clock_in_at: str,
-        clock_out_at: str,
-        duration_label: str,
+        clock_out_at: Optional[str],
+        duration_label: Optional[str],
+        clock_in_location: PunchLocation = (None, None),
+        clock_out_location: PunchLocation = (None, None),
         source: Optional[str] = None,
         cash_drawer: Optional[Dict[str, Any]] = None,
         marketplace_sales: Optional[List[Dict[str, Any]]] = None,
         marketplace_total_label: Optional[str] = None,
     ) -> bool:
         """
-        Notify company admins when an employee clocks out (HTML summary).
+        Notify company admins when an employee clocks in or out.
         Always includes time info; cash drawer + marketplace sections are optional.
         """
         if not to_emails:
             logger.debug("send_shift_summary_to_admins: no recipients, skipping")
             return True
 
-        subject = f"Shift summary — {employee_name}  —  ClockInn Pro"
+        closed = clock_out_at is not None
+        template_key = "shift_summary" if closed else "clock_in"
+        title = "Shift summary" if closed else "Clock-in"
+        subject = f"{title} — {employee_name} — ClockInn Pro"
+        coords = _coordinates(clock_out_location if closed else clock_in_location)
+        map_png = None
+        if coords:
+            try:
+                map_png = await asyncio.wait_for(render_map(*coords), timeout=3)
+            except Exception:
+                logger.warning("Map preview unavailable, using Google Maps link")
         body = _build_shift_summary_email_html(
+            inline_map=bool(map_png),
             company_name=company_name,
             employee_name=employee_name,
             employee_email=employee_email,
             employee_role=employee_role,
             clock_in_at=clock_in_at,
             clock_out_at=clock_out_at,
+            clock_in_location=clock_in_location,
+            clock_out_location=clock_out_location,
             duration_label=duration_label,
             source=source,
             cash_drawer=cash_drawer,
@@ -1314,14 +1381,14 @@ ClockInn Pro"""
 
         if not self._refresh_token_if_needed() or not self.service:
             logger.warning(
-                "Gmail not configured or unavailable; skipping shift summary email."
+                "Gmail not configured or unavailable; skipping punch notification."
             )
             for to_email in to_emails:
                 if to_email and to_email.strip():
                     await self._record_delivery(
                         to_email=to_email.strip(),
                         subject=subject,
-                        template_key="shift_summary",
+                        template_key=template_key,
                         kind="notification",
                         status="failed",
                         error_message="Gmail not configured or unavailable",
@@ -1337,11 +1404,12 @@ ClockInn Pro"""
                 subject,
                 body,
                 subtype="html",
-                template_key="shift_summary",
+                map_png=map_png,
+                template_key=template_key,
                 kind="notification",
             )
             if ok:
-                logger.info("Shift summary sent to %s", to_email)
+                logger.info("%s sent to %s", title, to_email)
                 sent = True
         return sent
 

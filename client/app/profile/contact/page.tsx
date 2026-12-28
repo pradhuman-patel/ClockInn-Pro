@@ -20,6 +20,15 @@ export default function ProfileContactPage() {
   const [emailOpen, setEmailOpen] = useState(false)
   const [newEmail, setNewEmail] = useState('')
   const [emailPassword, setEmailPassword] = useState('')
+  const [awaitingCode, setAwaitingCode] = useState(false)
+  const [code, setCode] = useState('')
+  const closeEmail = () => {
+    setEmailOpen(false)
+    setAwaitingCode(false)
+    setCode('')
+    setEmailPassword('')
+    setNewEmail('')
+  }
   const [emailBusy, setEmailBusy] = useState(false)
 
   const onSaved = useCallback(
@@ -43,14 +52,17 @@ export default function ProfileContactPage() {
     e.preventDefault()
     setEmailBusy(true)
     try {
-      const res = await api.post<{ message: string }>('/me/change-email', {
+      const res = await api.post<{ message: string; verified: boolean }>('/me/change-email', {
+        code: awaitingCode ? code : undefined,
         new_email: newEmail.trim(),
         current_password: emailPassword,
       })
-      toast.success(res.data.message || 'Check your inbox to verify the new email.')
-      setEmailOpen(false)
-      setNewEmail('')
-      setEmailPassword('')
+      toast.success(res.data.message)
+      if (!res.data.verified) {
+        setAwaitingCode(true)
+        return
+      }
+      closeEmail()
       await refresh()
     } catch (err) {
       toast.error(apiErrorMessage(err, 'Could not change email'))
@@ -95,16 +107,16 @@ export default function ProfileContactPage() {
 
       <Modal
         open={emailOpen}
-        onClose={() => !emailBusy && setEmailOpen(false)}
+        onClose={() => !emailBusy && closeEmail()}
         title="Change email"
         size="md"
         footer={
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="secondary" disabled={emailBusy} onClick={() => setEmailOpen(false)}>
+            <Button type="button" variant="secondary" disabled={emailBusy} onClick={closeEmail}>
               Cancel
             </Button>
             <Button type="submit" form="change-email-form" loading={emailBusy}>
-              Send verification
+              {awaitingCode ? 'Verify and update' : 'Send verification'}
             </Button>
           </div>
         }
@@ -116,10 +128,19 @@ export default function ProfileContactPage() {
               type="email"
               autoComplete="email"
               required
+              readOnly={awaitingCode}
               value={newEmail}
               onChange={(e) => setNewEmail(e.target.value)}
             />
           </FormField>
+          {awaitingCode && (
+            <FormField label="6-digit verification code" htmlFor="email-code" required>
+              <Input id="email-code" required inputMode="numeric" autoComplete="one-time-code"
+                pattern="[0-9]{6}" maxLength={6} value={code} onChange={(e) => setCode(e.target.value)} />
+              <Button type="button" variant="secondary" disabled={emailBusy}
+                onClick={() => { setCode(''); setAwaitingCode(false) }}>Request another code</Button>
+            </FormField>
+          )}
           <FormField label="Current password" htmlFor="email-current-password" required>
             <Input
               id="email-current-password"

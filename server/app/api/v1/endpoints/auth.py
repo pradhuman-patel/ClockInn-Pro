@@ -179,7 +179,10 @@ async def send_verification_pin_endpoint(
 
     success, error_msg = await send_verification_pin(db, current_user)
     if not success:
-        return {"message": "If the email exists, a verification code has been sent."}
+        raise HTTPException(
+            status_code=429 if error_msg and error_msg.startswith("Please wait") else 400,
+            detail=error_msg or "Verification code could not be sent. Please try again.",
+        )
     return {"message": "Verification code sent to your email."}
 
 

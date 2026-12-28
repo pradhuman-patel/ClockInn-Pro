@@ -244,7 +244,7 @@ export default function MyPunchPage() {
   }
 
   // Helper to get current location as a promise
-  const getCurrentLocation = (): Promise<{ latitude: string; longitude: string } | null> => {
+  const getCurrentLocation = (): Promise<{ latitude: string; longitude: string; accuracy: number; captured_at: string } | null> => {
     return new Promise((resolve) => {
       if (!navigator.geolocation) {
         resolve(null)
@@ -253,6 +253,8 @@ export default function MyPunchPage() {
       navigator.geolocation.getCurrentPosition(
         (position) => {
           resolve({
+            accuracy: position.coords.accuracy,
+            captured_at: new Date(position.timestamp).toISOString(),
             latitude: position.coords.latitude.toString(),
             longitude: position.coords.longitude.toString(),
           })
@@ -260,7 +262,7 @@ export default function MyPunchPage() {
         () => {
           resolve(null)
         },
-        { enableHighAccuracy: true, timeout: 5000, maximumAge: 30000 }
+        { enableHighAccuracy: true, timeout: 5000, maximumAge: 0 }
       )
     })
   }
@@ -271,14 +273,8 @@ export default function MyPunchPage() {
     setShowCashDialog(false)
     
     try {
-      // Try to get fresh location if not already available
-      let currentLocation = location
-      if (!currentLocation) {
-        currentLocation = await getCurrentLocation()
-        if (currentLocation) {
-          setLocation(currentLocation)
-        }
-      }
+      const currentLocation = await getCurrentLocation()
+      setLocation(currentLocation)
 
       const cashStartCents =
         includeCashOnPunch && cashDrawerRequired && currentStatus === 'out'
@@ -297,7 +293,6 @@ export default function MyPunchPage() {
           ? Math.round(parseFloat(dropAmount || '0') * 100)
           : undefined
 
-      console.log('Punching with location:', currentLocation)
 
       const response = await api.post('/time/punch-me', {
         pin: pinDisplay,
@@ -305,6 +300,10 @@ export default function MyPunchPage() {
         cash_end_cents: cashEndCents,
         current_cash_cents: currentCashCents,
         drop_amount_cents: dropAmountCents,
+        action: currentStatus === 'in' ? 'out' : 'in',
+        request_id: globalThis.crypto?.randomUUID?.(),
+        accuracy: currentLocation?.accuracy,
+        captured_at: currentLocation?.captured_at,
         latitude: currentLocation?.latitude,
         longitude: currentLocation?.longitude,
       })

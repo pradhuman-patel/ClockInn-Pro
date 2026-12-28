@@ -145,7 +145,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     return () => {
       cancelled = true
     }
-  }, [user?.id, user?.role, user?.company_id])
+  }, [user])
 
   // Stop token refresh interval when component unmounts (e.g., on logout)
   useEffect(() => {

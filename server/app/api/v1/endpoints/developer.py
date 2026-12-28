@@ -390,6 +390,7 @@ async def developer_logs_stream(
     level: Optional[str] = Query(None),
     q: Optional[str] = Query(None),
     current_user: User = Depends(get_current_developer),
+    db: AsyncSession = Depends(get_db),
 ):
     """
     Server-Sent Events stream of new log lines.
@@ -402,6 +403,8 @@ async def developer_logs_stream(
     from fastapi.responses import StreamingResponse
     from app.core.log_buffer import log_buffer, parse_levels_param
 
+    # Release the authentication transaction before opening a long-lived stream.
+    await db.close()
     levels = parse_levels_param(level)
 
     async def event_gen():

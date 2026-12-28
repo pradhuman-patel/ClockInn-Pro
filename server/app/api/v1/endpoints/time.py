@@ -91,6 +91,10 @@ async def build_time_entry_response(
         user_agent=entry.user_agent,
         clock_out_ip_address=entry.clock_out_ip_address,
         clock_out_user_agent=entry.clock_out_user_agent,
+        clock_in_accuracy=entry.clock_in_accuracy,
+        clock_out_accuracy=entry.clock_out_accuracy,
+        clock_in_captured_at=entry.clock_in_captured_at,
+        clock_out_captured_at=entry.clock_out_captured_at,
         clock_in_latitude=entry.clock_in_latitude,
         clock_in_longitude=entry.clock_in_longitude,
         clock_out_latitude=entry.clock_out_latitude,
@@ -179,6 +183,10 @@ async def punch_endpoint(
         beverages_cash_cents=data.beverages_cash_cents,
         ip_address=client_ip,
         user_agent=user_agent,
+        action=data.action,
+        request_id=data.request_id,
+        accuracy=data.accuracy,
+        captured_at=data.captured_at,
         latitude=data.latitude,
         longitude=data.longitude,
     )
@@ -261,6 +269,12 @@ async def punch_by_pin_endpoint(
         skip_pin_verification=True,  # PIN already verified
         ip_address=client_ip,
         user_agent=user_agent,
+        action=data.action,
+        request_id=data.request_id,
+        accuracy=data.accuracy,
+        captured_at=data.captured_at,
+        latitude=data.latitude,
+        longitude=data.longitude,
     )
     
     # Calculate rounded hours
@@ -286,6 +300,10 @@ async def punch_by_pin_endpoint(
         user_agent=entry.user_agent,
         clock_out_ip_address=entry.clock_out_ip_address,
         clock_out_user_agent=entry.clock_out_user_agent,
+        clock_in_accuracy=entry.clock_in_accuracy,
+        clock_out_accuracy=entry.clock_out_accuracy,
+        clock_in_captured_at=entry.clock_in_captured_at,
+        clock_out_captured_at=entry.clock_out_captured_at,
         clock_in_latitude=entry.clock_in_latitude,
         clock_in_longitude=entry.clock_in_longitude,
         clock_out_latitude=entry.clock_out_latitude,
@@ -341,6 +359,10 @@ async def punch_me_endpoint(
         beverages_cash_cents=data.beverages_cash_cents,
         ip_address=client_ip,
         user_agent=user_agent,
+        action=data.action,
+        request_id=data.request_id,
+        accuracy=data.accuracy,
+        captured_at=data.captured_at,
         latitude=data.latitude,
         longitude=data.longitude,
     )
@@ -376,6 +398,10 @@ async def punch_me_endpoint(
         user_agent=entry.user_agent,
         clock_out_ip_address=entry.clock_out_ip_address,
         clock_out_user_agent=entry.clock_out_user_agent,
+        clock_in_accuracy=entry.clock_in_accuracy,
+        clock_out_accuracy=entry.clock_out_accuracy,
+        clock_in_captured_at=entry.clock_in_captured_at,
+        clock_out_captured_at=entry.clock_out_captured_at,
         clock_in_latitude=entry.clock_in_latitude,
         clock_in_longitude=entry.clock_in_longitude,
         clock_out_latitude=entry.clock_out_latitude,
@@ -428,6 +454,10 @@ async def punch_me_simple_endpoint(
         beverages_cash_cents=data.beverages_cash_cents,
         ip_address=client_ip,
         user_agent=user_agent,
+        action=data.action,
+        request_id=data.request_id,
+        accuracy=data.accuracy,
+        captured_at=data.captured_at,
         latitude=data.latitude,
         longitude=data.longitude,
     )
@@ -460,6 +490,10 @@ async def punch_me_simple_endpoint(
         user_agent=entry.user_agent,
         clock_out_ip_address=entry.clock_out_ip_address,
         clock_out_user_agent=entry.clock_out_user_agent,
+        clock_in_accuracy=entry.clock_in_accuracy,
+        clock_out_accuracy=entry.clock_out_accuracy,
+        clock_in_captured_at=entry.clock_in_captured_at,
+        clock_out_captured_at=entry.clock_out_captured_at,
         clock_in_latitude=entry.clock_in_latitude,
         clock_in_longitude=entry.clock_in_longitude,
         clock_out_latitude=entry.clock_out_latitude,
@@ -526,6 +560,10 @@ async def get_my_time_entries_endpoint(
                 user_agent=entry.user_agent,
                 clock_out_ip_address=entry.clock_out_ip_address,
                 clock_out_user_agent=entry.clock_out_user_agent,
+                clock_in_accuracy=entry.clock_in_accuracy,
+                clock_out_accuracy=entry.clock_out_accuracy,
+                clock_in_captured_at=entry.clock_in_captured_at,
+                clock_out_captured_at=entry.clock_out_captured_at,
                 clock_in_latitude=entry.clock_in_latitude,
                 clock_in_longitude=entry.clock_in_longitude,
                 clock_out_latitude=entry.clock_out_latitude,
@@ -610,6 +648,10 @@ async def get_admin_time_entries_endpoint(
                 user_agent=entry.user_agent,
                 clock_out_ip_address=entry.clock_out_ip_address,
                 clock_out_user_agent=entry.clock_out_user_agent,
+                clock_in_accuracy=entry.clock_in_accuracy,
+                clock_out_accuracy=entry.clock_out_accuracy,
+                clock_in_captured_at=entry.clock_in_captured_at,
+                clock_out_captured_at=entry.clock_out_captured_at,
                 clock_in_latitude=entry.clock_in_latitude,
                 clock_in_longitude=entry.clock_in_longitude,
                 clock_out_latitude=entry.clock_out_latitude,
@@ -660,6 +702,15 @@ async def create_manual_time_entry_endpoint(
             detail="Employee not found",
         )
     
+    if data.clock_out_at is None:
+        await db.execute(select(User.id).where(User.id == employee.id).with_for_update())
+        if await db.scalar(select(TimeEntry.id).where(
+            TimeEntry.employee_id == employee.id,
+            TimeEntry.company_id == current_user.company_id,
+            TimeEntry.clock_out_at.is_(None),
+        )):
+            raise HTTPException(409, "This employee already has an open shift.")
+
     # Create manual time entry
     entry = TimeEntry(
         id=uuid.uuid4(),
@@ -708,6 +759,10 @@ async def create_manual_time_entry_endpoint(
         user_agent=entry.user_agent,
         clock_out_ip_address=entry.clock_out_ip_address,
         clock_out_user_agent=entry.clock_out_user_agent,
+        clock_in_accuracy=entry.clock_in_accuracy,
+        clock_out_accuracy=entry.clock_out_accuracy,
+        clock_in_captured_at=entry.clock_in_captured_at,
+        clock_out_captured_at=entry.clock_out_captured_at,
         clock_in_latitude=entry.clock_in_latitude,
         clock_in_longitude=entry.clock_in_longitude,
         clock_out_latitude=entry.clock_out_latitude,
@@ -749,6 +804,10 @@ async def edit_time_entry_endpoint(
         user_agent=entry.user_agent,
         clock_out_ip_address=entry.clock_out_ip_address,
         clock_out_user_agent=entry.clock_out_user_agent,
+        clock_in_accuracy=entry.clock_in_accuracy,
+        clock_out_accuracy=entry.clock_out_accuracy,
+        clock_in_captured_at=entry.clock_in_captured_at,
+        clock_out_captured_at=entry.clock_out_captured_at,
         clock_in_latitude=entry.clock_in_latitude,
         clock_in_longitude=entry.clock_in_longitude,
         clock_out_latitude=entry.clock_out_latitude,

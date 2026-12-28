@@ -175,12 +175,58 @@ def split_into_weeks(
     return weeks
 
 
+def allocate_minutes(total, start, end, window_start, window_end):
+    """Difference of cumulative shares preserves the rounded total across boundaries."""
+    span = (end - start).total_seconds()
+    if span <= 0:
+        return 0
+
+    def through(boundary):
+        elapsed = (min(end, max(start, boundary)) - start).total_seconds()
+        return round(total * elapsed / span)
+
+    return through(window_end) - through(window_start)
+
+
+def paid_days(entry, start, end, settings, override=None):
+    """Allocate rounded paid minutes in elapsed UTC time between local midnights.
+
+    Breaks have no timestamps, so spread them proportionally. Review overrides
+    already refer to this period and only need splitting within it.
+    """
+    zone = settings["timezone"]
+    first, last = period_bounds_utc(start, end, zone)
+    stop = last + timedelta(microseconds=1)
+    begin, finish = entry.clock_in_at, entry.clock_out_at
+    if finish is None:
+        return {max(start, begin.astimezone(pytz.timezone(zone)).date()): override or 0}
+    if finish <= first or begin >= stop:
+        return {}
+    if override is None:
+        total = compute_minutes_with_rounding_and_breaks(
+            begin, finish, entry.break_minutes or 0, settings["rounding_policy"], settings["breaks_paid"]
+        )
+    else:
+        total = override
+        begin, finish = max(first, begin), min(stop, finish)
+    day = max(start, begin.astimezone(pytz.timezone(zone)).date())
+    result = {}
+    while day <= end:
+        lower, upper = period_bounds_utc(day, day, zone)
+        if lower >= finish:
+            break
+        result[day] = allocate_minutes(total, begin, finish, lower, upper + timedelta(microseconds=1))
+        day += timedelta(days=1)
+    return result
+
+
 def compute_weekly_overtime_blocks(
     time_entries: List[TimeEntry],
     period_start: date,
     period_end: date,
     company_settings: Dict,
     entry_minutes_overrides: Optional[Dict[str, int]] = None,
+    prior_week_minutes: int = 0,
 ) -> Tuple[int, int, Dict, int]:
     """
     Compute regular and overtime minutes for a period using weekly overtime calculation.
@@ -203,31 +249,24 @@ def compute_weekly_overtime_blocks(
     total_overtime = 0
     week_blocks = []
     daily_breakdown = {}
-    time_entry_ids = []
+    time_entry_ids = {}
     exceptions_count = 0
     exceptions: List[Dict] = []
     
+    allocated = {
+        str(e.id): paid_days(e, period_start, period_end, company_settings, overrides.get(str(e.id)))
+        for e in time_entries
+    }
     for week_start, week_end in weeks:
         week_minutes = 0
         week_entries = []
-        
         for entry in time_entries:
-            # Convert UTC to company timezone
-            clock_in_local = entry.clock_in_at.astimezone(tz)
-            clock_in_date = clock_in_local.date()
-
-            # Punches can overlap the period (clock-in before start / after end).
-            # Attribute them to a day inside the pay period so hours are not dropped.
-            if clock_in_date < period_start:
-                clock_in_date = period_start
-            elif clock_in_date > period_end:
-                clock_in_date = period_end
-            
-            # Check if entry overlaps with this week
-            if clock_in_date < week_start or clock_in_date > week_end:
-                continue
-            
             entry_key = str(entry.id)
+            days = {day: n for day, n in allocated[entry_key].items() if week_start <= day <= week_end}
+            if not days:
+                continue
+            clock_in_date = min(days)
+            clock_in_local = entry.clock_in_at.astimezone(tz)
             has_override = entry_key in overrides
             clock_out_local = (
                 entry.clock_out_at.astimezone(tz) if entry.clock_out_at is not None else None
@@ -248,7 +287,7 @@ def compute_weekly_overtime_blocks(
                 )
                 continue
             
-            if entry.status == TimeEntryStatus.EDITED:
+            if entry.status == TimeEntryStatus.EDITED and entry_key not in time_entry_ids:
                 exceptions_count += 1
                 exceptions.append(
                     {
@@ -268,37 +307,21 @@ def compute_weekly_overtime_blocks(
                     }
                 )
             
-            # Calculate minutes for this entry
-            if has_override:
-                minutes = max(0, int(overrides[entry_key]))
-            else:
-                minutes = compute_minutes_with_rounding_and_breaks(
-                    entry.clock_in_at,
-                    entry.clock_out_at,
-                    entry.break_minutes,
-                    rounding_policy,
-                    company_settings["breaks_paid"],
-                )
-            
-            week_minutes += minutes
-            week_entries.append({
-                "entry_id": str(entry.id),
-                "date": clock_in_date.isoformat(),
-                "minutes": minutes,
-                "hours_overridden": has_override,
-            })
-            
-            # Daily breakdown
-            date_key = clock_in_date.isoformat()
-            if date_key not in daily_breakdown:
-                daily_breakdown[date_key] = 0
-            daily_breakdown[date_key] += minutes
-            
-            time_entry_ids.append(str(entry.id))
-        
+            for day, minutes in days.items():
+                week_minutes += minutes
+                date_key = day.isoformat()
+                week_entries.append({
+                    "entry_id": entry_key, "date": date_key,
+                    "minutes": minutes, "hours_overridden": has_override,
+                })
+                daily_breakdown[date_key] = daily_breakdown.get(date_key, 0) + minutes
+            time_entry_ids[entry_key] = None
+
         # Calculate overtime for this week
         if company_settings["overtime_enabled"]:
-            overtime_minutes = max(0, week_minutes - overtime_threshold_minutes)
+            prior = prior_week_minutes if week_start == period_start else 0
+            remaining = max(0, overtime_threshold_minutes - prior)
+            overtime_minutes = max(0, week_minutes - remaining)
             regular_minutes = week_minutes - overtime_minutes
         else:
             overtime_minutes = 0
@@ -319,7 +342,7 @@ def compute_weekly_overtime_blocks(
     details = {
         "days": daily_breakdown,
         "week_blocks": week_blocks,
-        "time_entry_ids": time_entry_ids,
+        "time_entry_ids": list(time_entry_ids),
         "exceptions": exceptions,
     }
     
@@ -478,13 +501,24 @@ async def fetch_time_entries_scoped(
                 TimeEntry.clock_in_at <= period_end_utc,
                 or_(
                     TimeEntry.clock_out_at.is_(None),
-                    TimeEntry.clock_out_at >= period_start_utc,
+                    TimeEntry.clock_out_at > period_start_utc,
                 ),
             )
         ).order_by(TimeEntry.clock_in_at)
     )
     
     return list(result.scalars().all())
+
+
+async def earlier_workweek_minutes(db, company_id, employee_id, start, settings):
+    """Already worked time reduces the first partial week's remaining regular hours."""
+    offset = (start.weekday() - settings["payroll_week_start_day"]) % 7
+    if not offset or not settings["overtime_enabled"]:
+        return 0
+    first = start - timedelta(days=offset)
+    last = start - timedelta(days=1)
+    previous = await fetch_time_entries_scoped(db, company_id, employee_id, first, last, settings["timezone"])
+    return sum(sum(paid_days(e, first, last, settings).values()) for e in previous if e.clock_out_at)
 
 
 async def generate_payroll_run(
@@ -758,6 +792,9 @@ async def generate_payroll_run(
             period_end,
             company_settings,
             entry_minutes_overrides=entry_minutes_overrides if entry_minutes_overrides else None,
+            prior_week_minutes=await earlier_workweek_minutes(
+                db, company_id, employee.id, period_start, company_settings
+            ),
         )
         if entry_minutes_overrides:
             details = {

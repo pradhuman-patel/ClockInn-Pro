@@ -1,6 +1,6 @@
 from typing import Optional, List, Tuple
 from uuid import UUID
-from datetime import datetime, date
+from datetime import datetime, date, timezone
 import logging
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -10,7 +10,7 @@ from fastapi import HTTPException, status
 from app.core.error_handling import client_error_detail
 from app.models.time_entry import TimeEntry, TimeEntryStatus, TimeEntrySource
 from app.models.user import User, UserRole, UserStatus
-from app.core.query_builder import get_paginated_results, build_employee_company_filtered_query, build_company_filtered_query, filter_by_date_range, filter_by_status
+from app.core.query_builder import get_paginated_results, build_employee_company_filtered_query, build_company_filtered_query, filter_by_status
 from app.core.security import verify_pin, normalize_email
 from app.schemas.time_entry import TimeEntryEdit
 from app.services.rounding_service import (
@@ -40,6 +40,10 @@ async def punch(
     user_agent: Optional[str] = None,
     latitude: Optional[str] = None,
     longitude: Optional[str] = None,
+    accuracy: Optional[float] = None,
+    captured_at: Optional[datetime] = None,
+    request_id: Optional[UUID] = None,
+    action: Optional[str] = None,
 ) -> TimeEntry:
     """Handle clock in/out punch."""
     # Find employee (any role except ADMIN/DEVELOPER)
@@ -196,20 +200,29 @@ async def punch(
                 detail="You must be at the office to punch in/out. You are currently outside the allowed area.",
             )
     
-    # Check for open entry
-    result = await db.execute(
-        select(TimeEntry).where(
-            and_(
-                TimeEntry.employee_id == employee.id,
-                TimeEntry.company_id == company_id,
-                TimeEntry.clock_out_at.is_(None),
-            )
-        ).order_by(TimeEntry.clock_in_at.desc())
-    )
-    open_entry = result.scalar_one_or_none()
-    
-    now = datetime.utcnow()
-    
+    from app.services.punch_queue import enqueue
+    # Serialize even the first punch, when there is no time entry to lock.
+    await db.execute(select(User.id).where(User.id == employee.id).with_for_update())
+    scope = (TimeEntry.employee_id == employee.id, TimeEntry.company_id == company_id)
+    if request_id:
+        prior = await db.scalar(select(TimeEntry).where(
+            *scope, or_(TimeEntry.clock_in_request == request_id, TimeEntry.clock_out_request == request_id)
+        ))
+        if prior:
+            return prior
+    open_entry = await db.scalar(select(TimeEntry).where(
+        *scope, TimeEntry.clock_out_at.is_(None)
+    ).with_for_update().execution_options(populate_existing=True))
+    now = datetime.now(timezone.utc)
+    expected = "out" if open_entry else "in"
+    if action and action != expected:
+        raise HTTPException(409, "Your punch status has changed. Refresh before punching again.")
+    if not action:
+        # Older clients still toggle. Don't reverse an immediately repeated punch.
+        latest = await db.scalar(select(TimeEntry).where(*scope).order_by(TimeEntry.clock_in_at.desc()).limit(1))
+        if latest and (now - (latest.clock_out_at or latest.clock_in_at)).total_seconds() < 10:
+            raise HTTPException(409, "Punch already recorded. Refresh your status.")
+
     try:
         if open_entry:
             # Clock out
@@ -257,34 +270,12 @@ async def punch(
             open_entry.clock_out_user_agent = user_agent
             open_entry.clock_out_latitude = latitude
             open_entry.clock_out_longitude = longitude
+            open_entry.clock_out_request = request_id
+            open_entry.clock_out_accuracy = accuracy
+            open_entry.clock_out_captured_at = captured_at
+            await enqueue(db, open_entry, closed=True)
             await db.commit()
             await db.refresh(open_entry)
-
-            # Notify admins with shift summary (non-blocking for punch success)
-            try:
-                # Re-load cash session after close so amounts/status are current
-                closed_cash = None
-                if cash_session:
-                    closed_cash = (
-                        await db.execute(
-                            select(CashDrawerSession).where(
-                                CashDrawerSession.time_entry_id == open_entry.id
-                            )
-                        )
-                    ).scalar_one_or_none()
-                await _send_clock_out_shift_summary_email(
-                    db,
-                    company=company,
-                    employee=employee,
-                    entry=open_entry,
-                    cash_session=closed_cash,
-                )
-            except Exception as email_err:
-                logger.warning(
-                    "Clock-out succeeded but shift summary email failed: %s",
-                    email_err,
-                    exc_info=True,
-                )
 
             return open_entry
         else:
@@ -309,6 +300,9 @@ async def punch(
                 status=TimeEntryStatus.OPEN,
                 ip_address=ip_address,
                 user_agent=user_agent,
+                clock_in_request=request_id,
+                clock_in_accuracy=accuracy,
+                clock_in_captured_at=captured_at,
                 clock_in_latitude=latitude,
                 clock_in_longitude=longitude,
             )
@@ -326,6 +320,7 @@ async def punch(
                     CashCountSource.KIOSK if source == TimeEntrySource.KIOSK else CashCountSource.WEB,
                 )
             
+            await enqueue(db, new_entry, closed=False)
             await db.commit()
             await db.refresh(new_entry)
             return new_entry
@@ -350,15 +345,18 @@ def _format_cents(cents: Optional[int]) -> str:
     return f"${cents / 100:.2f}"
 
 
-async def _send_clock_out_shift_summary_email(
+async def _send_punch_email(
     db: AsyncSession,
     *,
     company,
     employee: User,
     entry: TimeEntry,
     cash_session=None,
-) -> None:
-    """Email company admins a clock-out shift summary. Never raises to callers."""
+    recipient=None,
+    mailer=None,
+    closed=None,
+) -> bool:
+    """Notify admins after a saved punch, including totals only for closed shifts."""
     from app.services.company_service import get_company_admin_emails
     from app.services.email_service import email_service
     from app.services.timezone_service import (
@@ -367,10 +365,10 @@ async def _send_clock_out_shift_summary_email(
     )
     from app.services.marketplace_service import marketplace_total_cents, normalize_sales
 
-    admin_emails = await get_company_admin_emails(db, company.id)
+    admin_emails = [recipient] if recipient else await get_company_admin_emails(db, company.id)
     if not admin_emails:
         logger.warning(
-            "Clock-out shift summary: no admin emails for company_id=%s",
+            "Punch notification: no admin emails for company_id=%s",
             company.id,
         )
         return
@@ -381,24 +379,25 @@ async def _send_clock_out_shift_summary_email(
         if entry.clock_in_at
         else "N/A"
     )
-    clock_out_label = (
-        format_datetime_for_company(entry.clock_out_at, timezone_str, "%b %d, %Y · %I:%M %p")
-        if entry.clock_out_at
-        else "N/A"
-    )
+    clock_out_label = None
+    duration_label = None
+    if entry.clock_out_at and closed is not False:
+        clock_out_label = (
+            format_datetime_for_company(entry.clock_out_at, timezone_str, "%b %d, %Y · %I:%M %p")
+        )
 
-    rounded_hours, rounded_minutes = await calculate_rounded_hours(db, entry, company.id)
-    if rounded_hours is not None and rounded_minutes is not None:
-        hrs = int(rounded_minutes) // 60
-        mins = int(rounded_minutes) % 60
-        duration_label = f"{hrs}h {mins:02d}m ({rounded_hours:.2f} hrs rounded)"
-    elif entry.clock_in_at and entry.clock_out_at:
-        raw_secs = (entry.clock_out_at - entry.clock_in_at).total_seconds()
-        hrs = int(raw_secs // 3600)
-        mins = int((raw_secs % 3600) // 60)
-        duration_label = f"{hrs}h {mins:02d}m"
-    else:
-        duration_label = "N/A"
+        rounded_hours, rounded_minutes = await calculate_rounded_hours(db, entry, company.id)
+        if rounded_hours is not None and rounded_minutes is not None:
+            hrs = int(rounded_minutes) // 60
+            mins = int(rounded_minutes) % 60
+            duration_label = f"{hrs}h {mins:02d}m ({rounded_hours:.2f} hrs rounded)"
+        elif entry.clock_in_at and entry.clock_out_at:
+            raw_secs = (entry.clock_out_at - entry.clock_in_at).total_seconds()
+            hrs = int(raw_secs // 3600)
+            mins = int((raw_secs % 3600) // 60)
+            duration_label = f"{hrs}h {mins:02d}m"
+        else:
+            duration_label = "N/A"
 
     role_str = (
         employee.role.value if hasattr(employee.role, "value") else str(employee.role)
@@ -449,13 +448,15 @@ async def _send_clock_out_shift_summary_email(
             )
             marketplace_total_label = _format_cents(total_cents)
 
-    await email_service.send_shift_summary_to_admins(
+    return await (mailer or email_service).send_shift_summary_to_admins(
         admin_emails,
         company_name=company.name or "Company",
         employee_name=employee.name or "Employee",
         employee_email=employee.email,
         employee_role=role_str,
         clock_in_at=clock_in_label,
+        clock_in_location=(entry.clock_in_latitude, entry.clock_in_longitude),
+        clock_out_location=(entry.clock_out_latitude, entry.clock_out_longitude),
         clock_out_at=clock_out_label,
         duration_label=duration_label,
         source=source_str,
@@ -463,6 +464,17 @@ async def _send_clock_out_shift_summary_email(
         marketplace_sales=marketplace_rows,
         marketplace_total_label=marketplace_total_label,
     )
+
+
+async def _local_range(db, query, company_id, start, end):
+    from app.services.timezone_service import get_company_timezone, get_utc_range_for_company_date_range
+    zone = await get_company_timezone(db, company_id)
+    lower, upper = get_utc_range_for_company_date_range(zone, start or end, end or start)
+    if start:
+        query = query.where(TimeEntry.clock_in_at >= lower)
+    if end:
+        query = query.where(TimeEntry.clock_in_at <= upper)
+    return query
 
 
 async def get_my_time_entries(
@@ -479,7 +491,7 @@ async def get_my_time_entries(
     
     # Apply date range filter
     if from_date or to_date:
-        query = filter_by_date_range(query, TimeEntry, "clock_in_at", from_date, to_date)
+        query = await _local_range(db, query, company_id, from_date, to_date)
     
     return await get_paginated_results(
         db,
@@ -509,7 +521,7 @@ async def get_admin_time_entries(
     
     # Apply date range filter
     if from_date or to_date:
-        query = filter_by_date_range(query, TimeEntry, "clock_in_at", from_date, to_date)
+        query = await _local_range(db, query, company_id, from_date, to_date)
     
     # Apply status filter
     if status_filter:

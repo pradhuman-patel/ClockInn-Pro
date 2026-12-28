@@ -136,10 +136,14 @@ async def lifespan(app: FastAPI):
     payroll_reminder_task = asyncio.create_task(_payroll_reminder_loop())
     logger.info("Payroll reminder background task started")
 
+    from app.services.punch_queue import run_worker
+    punch_task = asyncio.create_task(run_worker())
     logger.info("ClockInn API server started successfully")
     yield
     # Shutdown
     logger.info("Shutting down ClockInn API server...")
+    punch_task.cancel()
+    await asyncio.gather(punch_task, return_exceptions=True)
     auto_clock_out_task.cancel()
     payroll_reminder_task.cancel()
     try:

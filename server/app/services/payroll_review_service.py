@@ -23,7 +23,8 @@ from app.services.payroll_schedule_service import (
     parse_payroll_type,
 )
 from app.services.payroll_service import (
-    compute_minutes_with_rounding_and_breaks,
+    paid_days,
+    earlier_workweek_minutes,
     compute_pay_period,
     compute_per_room_pay_cents,
     compute_weekly_overtime_blocks,
@@ -172,6 +173,9 @@ async def build_payroll_review_preview(
             period_start,
             period_end,
             company_settings,
+            prior_week_minutes=await earlier_workweek_minutes(
+                db, company.id, employee.id, period_start, company_settings
+            ),
         )
         total_minutes = regular_minutes + overtime_minutes
 
@@ -184,13 +188,7 @@ async def build_payroll_review_preview(
             clock_out_local = entry.clock_out_at.astimezone(tz) if entry.clock_out_at else None
             minutes = 0
             if entry.clock_in_at and entry.clock_out_at:
-                minutes = compute_minutes_with_rounding_and_breaks(
-                    entry.clock_in_at,
-                    entry.clock_out_at,
-                    entry.break_minutes or 0,
-                    company_settings["rounding_policy"],
-                    company_settings["breaks_paid"],
-                )
+                minutes = sum(paid_days(entry, period_start, period_end, company_settings).values())
             entry_rows.append(
                 {
                     "id": str(entry.id),

@@ -1,12 +1,12 @@
 'use client'
 
-import { useState, useEffect, Suspense } from 'react'
+import { useState, useEffect, useMemo, useCallback, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Layout from '@/components/Layout'
 import api from '@/lib/api'
 import { useToast } from '@/components/Toast'
 import logger from '@/lib/logger'
-import { format, startOfWeek, endOfWeek } from 'date-fns'
+import { parseISO, format, startOfWeek, endOfWeek } from 'date-fns'
 import BackButton from '@/components/BackButton'
 import ConfirmationDialog from '@/components/ConfirmationDialog'
 
@@ -36,10 +36,10 @@ function EditWeekShiftsContent() {
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [shiftToDelete, setShiftToDelete] = useState<Shift | null>(null)
 
-  const weekStart = weekStartStr ? startOfWeek(new Date(weekStartStr), { weekStartsOn: 1 }) : startOfWeek(new Date(), { weekStartsOn: 1 })
-  const weekEnd = endOfWeek(weekStart, { weekStartsOn: 1 })
+  const weekStart = useMemo(() => startOfWeek(weekStartStr ? parseISO(weekStartStr) : new Date(), { weekStartsOn: 1 }), [weekStartStr])
+  const weekEnd = useMemo(() => endOfWeek(weekStart, { weekStartsOn: 1 }), [weekStart])
 
-  const refetchShifts = async () => {
+  const refetchShifts = useCallback(async () => {
     if (!employeeId || !weekStartStr) return
     const start = format(weekStart, 'yyyy-MM-dd')
     const end = format(weekEnd, 'yyyy-MM-dd')
@@ -66,7 +66,7 @@ function EditWeekShiftsContent() {
       logger.error('Failed to fetch shifts', err as Error)
       toast.error('Failed to load shifts')
     }
-  }
+  }, [employeeId, weekStartStr, weekStart, weekEnd, toast])
 
   useEffect(() => {
     if (!employeeId || !weekStartStr) {
@@ -84,7 +84,7 @@ function EditWeekShiftsContent() {
     run()
     return () => { isMounted = false }
     // Refetch only when URL params change; omit router/toast to avoid extra fetches from reference changes
-  }, [employeeId, weekStartStr])
+  }, [employeeId, weekStartStr, refetchShifts, router, toast])
 
   const formatTime = (t: string) => {
     if (!t) return '—'

@@ -9,7 +9,7 @@ import io
 import logging
 import re
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from typing import List, Optional
 
 from fastapi import (
@@ -40,6 +40,7 @@ from app.core.security import (
     jwt_company_id_claim,
     normalize_email,
     verify_password,
+    verify_pin,
 )
 from app.models.audit_log import AuditLog
 from app.models.session import Session, UserAvatar
@@ -275,29 +276,58 @@ async def change_me_email(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    user = await _load_user(db, current_user.id)
-    if not verify_password(body.current_password, user.password_hash):
-        raise HTTPException(status_code=400, detail="Current password is incorrect")
+    from app.services.email_service import email_service
+    from app.services.verification_service import (
+        generate_verification_pin, MAX_VERIFICATION_ATTEMPTS, VERIFICATION_PIN_EXPIRY_MINUTES,
+        VERIFICATION_RESEND_COOLDOWN_SECONDS,
+    )
+
+    user = await db.scalar(select(User).where(User.id == current_user.id)
+                           .with_for_update().execution_options(populate_existing=True))
+    if not user or not verify_password(body.current_password, user.password_hash):
+        raise HTTPException(400, "Current password is incorrect")
     new_email = normalize_email(str(body.new_email))
     if new_email == user.email:
-        raise HTTPException(status_code=400, detail="New email must be different from current email")
-    existing = await db.execute(select(User).where(User.email == new_email).limit(1))
-    if existing.scalar_one_or_none():
-        raise HTTPException(status_code=409, detail="Email already in use on the platform.")
-    user.email = new_email
-    user.email_verified = False
-    user.verification_required = True
-    user.last_verified_at = None
-    db.add(user)
+        raise HTTPException(400, "New email must be different from current email")
+    if await db.scalar(select(User.id).where(User.email == new_email).limit(1)):
+        raise HTTPException(409, "Email already in use on the platform.")
+    now = datetime.now(timezone.utc)
+    lifetime = timedelta(minutes=VERIFICATION_PIN_EXPIRY_MINUTES)
+    if body.code:
+        if (user.pending_email != new_email or not user.pending_email_hash
+                or not user.pending_email_expires or user.pending_email_expires <= now
+                or (user.pending_email_attempts or 0) >= MAX_VERIFICATION_ATTEMPTS):
+            raise HTTPException(400, "Request a new verification code.")
+        if not verify_pin(body.code, user.pending_email_hash):
+            user.pending_email_attempts = (user.pending_email_attempts or 0) + 1
+            await db.commit()
+            raise HTTPException(400, "Invalid verification code.")
+        user.email = new_email
+        user.email_verified = True
+        user.verification_required = False
+        user.last_verified_at = now
+        user.pending_email = user.pending_email_hash = user.pending_email_expires = None
+        user.pending_email_attempts = 0
+        user.verification_pin_hash = user.verification_expires_at = None
+        user.password_reset_otp_hash = user.password_reset_otp_expires_at = None
+        user.verification_attempts = user.password_reset_attempts = 0
+        await db.commit()
+        return {"verified": True, "message": "Email address updated."}
+
+    if user.pending_email_expires and now - (user.pending_email_expires - lifetime) < timedelta(
+            seconds=VERIFICATION_RESEND_COOLDOWN_SECONDS):
+        raise HTTPException(429, "Wait a minute before requesting another code.")
+    code = generate_verification_pin()
+    user.pending_email = new_email
+    user.pending_email_hash = get_pin_hash(code)
+    user.pending_email_expires = now + lifetime
+    user.pending_email_attempts = 0
+    await db.flush()
+    if not await email_service.send_verification_email(new_email, code):
+        await db.rollback()
+        raise HTTPException(503, "Could not send a code. Your email has not changed.")
     await db.commit()
-    try:
-        from app.services.verification_service import send_verification_pin
-        await send_verification_pin(db, user)
-    except Exception as e:
-        logger.error("Failed to send verification after email change: %s", e)
-    return {
-        "message": f"Verification email sent to {new_email}. Click the link in the email to complete the change.",
-    }
+    return {"verified": False, "message": f"Verification code sent to {new_email}."}
 
 
 @router.post("/change-password")

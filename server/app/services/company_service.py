@@ -614,6 +614,7 @@ async def get_company_admin_emails(db: AsyncSession, company_id: UUID) -> List[s
         select(User.email).where(
             User.company_id == company_id,
             User.role == UserRole.ADMIN,
+            User.status == UserStatus.ACTIVE,
             User.email.isnot(None),
         )
     )

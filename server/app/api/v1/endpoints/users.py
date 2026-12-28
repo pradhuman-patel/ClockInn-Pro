@@ -78,7 +78,15 @@ async def get_me(
     effective = await get_effective_feature_permissions(db, user)
     can_punch = bool(user.company) and await employee_may_punch(db, settings, user)
 
+    from datetime import datetime as dt, timezone as tz
+    from math import ceil
+    from app.services.verification_service import VERIFICATION_RESEND_COOLDOWN_SECONDS
+    wait = 0
+    if user.last_verification_sent_at and user.verification_pin_hash:
+        elapsed = (dt.now(tz.utc) - user.last_verification_sent_at).total_seconds()
+        wait = max(0, ceil(VERIFICATION_RESEND_COOLDOWN_SECONDS - elapsed))
     return UserMeResponse(
+        verification_resend_after=wait,
         id=user.id,
         company_id=user.company_id,
         name=user.name,

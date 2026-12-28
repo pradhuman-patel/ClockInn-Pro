@@ -1,0 +1,13 @@
+.env
+.env.*
+**/.env*
+gmail*.json
+**/*credentials*.json
+**/*token*.json
+**/*.pem
+**/*.key
+**/__pycache__
+logs
+.venv
+venv
+.pytest_cache

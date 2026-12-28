@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import Layout from '@/components/Layout'
 import PageAtmosphere from '@/components/PageAtmosphere'
 import api from '@/lib/api'
@@ -64,10 +64,6 @@ export default function AdminReportsPage() {
   })
 
   useEffect(() => {
-    fetchEmployees()
-  }, [])
-
-  useEffect(() => {
     if (formData.range_type !== 'none' && formData.start_date) {
       const startDate = new Date(formData.start_date)
       const endDate = new Date(startDate)
@@ -92,7 +88,7 @@ export default function AdminReportsPage() {
     }
   }, [formData.range_type, formData.start_date])
 
-  const fetchEmployees = async () => {
+  const fetchEmployees = useCallback(async () => {
     setLoading(true)
     try {
       const response = await api.get('/users/admin/employees')
@@ -103,7 +99,11 @@ export default function AdminReportsPage() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [toast])
+
+  useEffect(() => {
+    void fetchEmployees()
+  }, [fetchEmployees])
 
   const handleExport = async () => {
     if (!formData.start_date || !formData.end_date) {

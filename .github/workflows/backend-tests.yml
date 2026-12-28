@@ -25,7 +25,7 @@ jobs:
           --health-retries 10
 
     env:
-      DATABASE_URL: postgresql://clockinn:clockinn@127.0.0.1:5432/clockinn
+      DATABASE_URL: postgresql://clockinn:clockinn@127.0.0.1:5432/clockinn_test
       SECRET_KEY: ci-test-secret-not-for-production-min-32-chars
 
     steps:
@@ -46,6 +46,10 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y postgresql-client
           PGPASSWORD=clockinn psql -h 127.0.0.1 -U clockinn -d postgres -c "CREATE DATABASE clockinn_test;"
+
+      - name: Verify clean migration
+        run: alembic upgrade head
+        working-directory: server
 
       - name: Run pytest
         run: python -m pytest -q

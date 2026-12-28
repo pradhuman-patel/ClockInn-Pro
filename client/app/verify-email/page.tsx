@@ -32,9 +32,6 @@ function VerifyEmailContent() {
     setError(null)
     try {
       const response = await api.post<{ message?: string }>('/auth/send-verification-pin')
-      setResendCooldown(60)
-      resendCooldownRef.current = 60
-      logger.info('Verification PIN sent')
       if (response.data?.message?.includes('already verified')) {
         setError('Email is already verified. Redirecting...')
         setTimeout(async () => {
@@ -49,7 +46,11 @@ function VerifyEmailContent() {
             router.push('/dashboard')
           }
         }, 2000)
+        return
       }
+      setResendCooldown(60)
+      resendCooldownRef.current = 60
+      logger.info('Verification PIN sent')
     } catch (err: any) {
       logger.error('Failed to send verification PIN', err as Error)
       
@@ -57,7 +58,6 @@ function VerifyEmailContent() {
       if (!err.response) {
         setError('Network error. Please check your connection and try again.')
       } else {
-        // Don't show error if it's the generic "email sent" message (security)
         const errorMsg = err.response?.data?.detail || err.response?.data?.message
         if (errorMsg && !errorMsg.includes('already verified')) {
           // Check for specific error types
@@ -83,7 +83,8 @@ function VerifyEmailContent() {
   // Get email from logged-in user only (registered email); no changing email
   useEffect(() => {
     const checkUserAndEmail = async () => {
-      if (initializationRef.current === 'done') return
+      if (initializationRef.current) return
+      initializationRef.current = 'loading'
 
       try {
         let user = null
@@ -107,7 +108,12 @@ function VerifyEmailContent() {
         setEmail(user.email)
         setCheckingUser(false)
         initializationRef.current = 'done'
-        handleSendPin()
+        if (user.verification_resend_after) {
+          resendCooldownRef.current = user.verification_resend_after
+          setResendCooldown(user.verification_resend_after)
+        } else {
+          void handleSendPin()
+        }
       } catch {
         router.push('/login')
       }
@@ -305,7 +311,7 @@ function VerifyEmailContent() {
             </p>
             {email && (
               <p className="text-sm text-slate-500 mt-1">
-                A 6-digit code has been sent to <strong className="text-slate-700">{email}</strong>
+                Enter the 6-digit code for <strong className="text-slate-700">{email}</strong>
               </p>
             )}
           </div>

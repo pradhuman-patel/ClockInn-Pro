@@ -46,13 +46,6 @@ def check_shift_overlap(
     if dt2_end <= dt2_start:
         dt2_end += timedelta(days=1)
     
-    # Normalize shift2 relative to shift1's start date for cross-day comparison
-    # If shift2_date is different from shift1_date, adjust its datetimes
-    if shift2_date != shift1_date:
-        date_diff = (shift2_date - shift1_date).days
-        dt2_start += timedelta(days=date_diff)
-        dt2_end += timedelta(days=date_diff)
-    
     # Check for overlap: shifts overlap if one starts before the other ends
     return dt1_start < dt2_end and dt2_start < dt1_end
 

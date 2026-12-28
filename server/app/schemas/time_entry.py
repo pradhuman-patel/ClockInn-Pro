@@ -1,5 +1,5 @@
-from pydantic import BaseModel, Field, field_validator
-from typing import Optional
+from pydantic import AwareDatetime, BaseModel, Field, field_validator
+from typing import Optional, Literal
 from datetime import datetime
 from uuid import UUID
 from app.models.time_entry import TimeEntrySource, TimeEntryStatus
@@ -12,7 +12,24 @@ class TimeEntryBase(BaseModel):
     note: Optional[str] = Field(None, max_length=500)
 
 
-class TimeEntryCreate(BaseModel):
+class PunchContext(BaseModel):
+    request_id: Optional[UUID] = None
+    action: Optional[Literal["in", "out"]] = None
+    latitude: Optional[str] = Field(None, max_length=20)
+    longitude: Optional[str] = Field(None, max_length=20)
+    accuracy: Optional[float] = Field(None, ge=0, allow_inf_nan=False)
+    captured_at: Optional[AwareDatetime] = None
+
+    @field_validator("latitude", "longitude")
+    @classmethod
+    def validate_coordinate(cls, value, info):
+        limit = 90 if info.field_name == "latitude" else 180
+        if value is not None and not -limit <= float(value) <= limit:
+            raise ValueError("Invalid GPS coordinate")
+        return value
+
+
+class TimeEntryCreate(PunchContext):
     employee_email: Optional[str] = None
     employee_id: Optional[UUID] = None
     pin: str = Field(..., min_length=4, max_length=4, pattern="^[0-9]{4}$")
@@ -23,11 +40,9 @@ class TimeEntryCreate(BaseModel):
     collected_cash_cents: Optional[int] = Field(None, ge=0, description="Legacy; unused by current clock-out UI")
     drop_amount_cents: Optional[int] = Field(None, ge=0, description="Cash dropped from drawer during shift (for punch-out)")
     beverages_cash_cents: Optional[int] = Field(None, ge=0, description="Marketplace sales total in cents (for punch-out)")
-    latitude: Optional[str] = Field(None, description="GPS latitude coordinate")
-    longitude: Optional[str] = Field(None, description="GPS longitude coordinate")
 
 
-class TimeEntryPunchMe(BaseModel):
+class TimeEntryPunchMe(PunchContext):
     pin: str = Field(..., min_length=4, max_length=4, pattern="^[0-9]{4}$")
     cash_start_cents: Optional[int] = Field(None, ge=0, description="Starting cash in cents (required on clock-in if cash drawer enabled)")
     cash_end_cents: Optional[int] = Field(None, ge=0, description="Cash in drawer after drop (clock-out)")
@@ -35,15 +50,13 @@ class TimeEntryPunchMe(BaseModel):
     collected_cash_cents: Optional[int] = Field(None, ge=0, description="Legacy; unused by current clock-out UI")
     drop_amount_cents: Optional[int] = Field(None, ge=0, description="Cash dropped from drawer during shift (for punch-out)")
     beverages_cash_cents: Optional[int] = Field(None, ge=0, description="Marketplace sales total in cents (for punch-out)")
-    latitude: Optional[str] = Field(None, description="GPS latitude coordinate")
-    longitude: Optional[str] = Field(None, description="GPS longitude coordinate")
 
 
-class TimeEntryPunchByPin(BaseModel):
+class TimeEntryPunchByPin(PunchContext):
     pin: str = Field(..., min_length=4, max_length=4, pattern="^[0-9]{4}$")
 
 
-class TimeEntryPunchMeSimple(BaseModel):
+class TimeEntryPunchMeSimple(PunchContext):
     """Punch in/out for authenticated user without PIN (one-tap)."""
     cash_start_cents: Optional[int] = Field(None, ge=0)
     cash_end_cents: Optional[int] = Field(None, ge=0)
@@ -51,8 +64,6 @@ class TimeEntryPunchMeSimple(BaseModel):
     collected_cash_cents: Optional[int] = Field(None, ge=0)
     drop_amount_cents: Optional[int] = Field(None, ge=0)
     beverages_cash_cents: Optional[int] = Field(None, ge=0)
-    latitude: Optional[str] = None
-    longitude: Optional[str] = None
 
 
 class TimeEntryManualCreate(BaseModel):
@@ -71,6 +82,10 @@ class TimeEntryEdit(BaseModel):
 
 
 class TimeEntryResponse(BaseModel):
+    clock_in_accuracy: Optional[float] = None
+    clock_out_accuracy: Optional[float] = None
+    clock_in_captured_at: Optional[datetime] = None
+    clock_out_captured_at: Optional[datetime] = None
     id: UUID
     employee_id: UUID
     employee_name: str

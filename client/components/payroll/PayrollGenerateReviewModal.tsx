@@ -152,8 +152,6 @@ function applyDraftHoursToEmployee(
     entries,
     total_minutes,
     total_hours: Math.round((total_minutes / 60) * 100) / 100,
-    regular_minutes: total_minutes,
-    overtime_minutes: 0,
     open_entry_count: 0,
   }
 }
@@ -184,7 +182,7 @@ export default function PayrollGenerateReviewModal({
   const [roomsDraft, setRoomsDraft] = useState<Record<string, string>>({})
   const [savingEntryId, setSavingEntryId] = useState<string | null>(null)
   const [verifying, setVerifying] = useState(false)
-  const hourOverridesRef = useRef<Record<string, number>>({})
+  const originalHours = useRef<Record<string, number>>({})
 
   useEffect(() => {
     if (!open) return
@@ -197,7 +195,7 @@ export default function PayrollGenerateReviewModal({
     setVerifiedIds(new Set())
     setHoursDraft({})
     setRoomsDraft({})
-    hourOverridesRef.current = {}
+    originalHours.current = {}
   }, [open, initialValues])
 
   const selectedEmployee = useMemo(
@@ -221,20 +219,20 @@ export default function PayrollGenerateReviewModal({
       const days = payrollType === 'BIWEEKLY' ? 13 : 6
       const end = new Date(start)
       end.setDate(end.getDate() + days)
-      return end.toISOString().slice(0, 10)
+      return format(end, 'yyyy-MM-dd')
     } catch {
       return ''
     }
   }, [startDate, payrollType])
 
   const syncOverridesFromDrafts = (drafts: Record<string, string>, employees: ReviewEmployee[]) => {
-    const next = { ...hourOverridesRef.current }
+    const next: Record<string, number> = {}
     employees.forEach((emp) => {
       emp.entries.forEach((entry) => {
-        next[entry.id] = entryDisplayHours(entry, drafts)
+        const hours = entryDisplayHours(entry, drafts)
+        if (hours !== originalHours.current[entry.id]) next[entry.id] = hours
       })
     })
-    hourOverridesRef.current = next
     return next
   }
 
@@ -262,6 +260,7 @@ export default function PayrollGenerateReviewModal({
       const roomDrafts: Record<string, string> = {}
       data.employees.forEach((emp) => {
         emp.entries.forEach((entry) => {
+          if (!entry.is_open) originalHours.current[entry.id] = entry.hours
           drafts[entry.id] = entry.is_open ? '' : String(entry.hours)
         })
         if (isPerRoomEmployee(emp)) {
@@ -270,7 +269,6 @@ export default function PayrollGenerateReviewModal({
       })
       setHoursDraft(drafts)
       setRoomsDraft(roomDrafts)
-      syncOverridesFromDrafts(drafts, data.employees)
       setStep('review')
       if (!data.employees.length) {
         onError('No employees with pay rates found for this period')
@@ -291,7 +289,6 @@ export default function PayrollGenerateReviewModal({
       break_minutes: entry.break_minutes,
       edit_reason: 'Payroll review hours adjustment',
     })
-    hourOverridesRef.current[entry.id] = hours
   }
 
   const saveEmployeeHours = async (employee: ReviewEmployee, drafts: Record<string, string>) => {
@@ -305,8 +302,12 @@ export default function PayrollGenerateReviewModal({
       if (entry.is_open && (drafts[entry.id] === undefined || drafts[entry.id] === '')) {
         throw new Error(`Set hours for open punch for ${employee.employee_name}`)
       }
-      setSavingEntryId(entry.id)
-      await persistEntryHours(entry, hours)
+      // Closed-shift hours may represent only a slice of an overnight shift.
+      // Use payroll overrides for those edits, never rewrite the clock-out.
+      if (entry.is_open) {
+        setSavingEntryId(entry.id)
+        await persistEntryHours(entry, hours)
+      }
     }
     // Update local preview so totals/hours match what was typed
     setPreview((prev) => {
@@ -561,7 +562,7 @@ export default function PayrollGenerateReviewModal({
           <>
             <div className="min-h-0 flex-1 overflow-y-auto p-4">
               <p className="mb-3 text-xs text-slate-500">
-                Expand one employee at a time, review hours or rooms cleaned, then verify —
+                Closed shift adjustments apply only to this payroll. Entering hours for an open punch closes it when you verify.
                 Generate stays locked until everyone is verified.
               </p>
               <div className="overflow-hidden rounded-xl border border-slate-200">
@@ -743,10 +744,6 @@ export default function PayrollGenerateReviewModal({
                                               ...prev,
                                               [entry.id]: value,
                                             }))
-                                            const parsed = parseFloat(value)
-                                            if (Number.isFinite(parsed) && parsed >= 0) {
-                                              hourOverridesRef.current[entry.id] = parsed
-                                            }
                                             setVerifiedIds((prev) => {
                                               if (!prev.has(emp.employee_id)) return prev
                                               const next = new Set(prev)

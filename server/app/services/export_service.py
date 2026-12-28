@@ -3,7 +3,8 @@ from uuid import UUID
 from datetime import datetime, date, timedelta
 from io import BytesIO
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, and_, func
+from sqlalchemy import select, and_, or_, func
+from app.services.payroll_service import allocate_minutes, paid_days, compute_weekly_overtime_blocks, earlier_workweek_minutes
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import letter, landscape
 from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer, PageBreak, Image
@@ -49,10 +50,6 @@ async def generate_pdf_report(
     from app.pdf_templates.time_attendance_report import generate_time_attendance_report_pdf
     from app.models.company import Company
     from app.models.time_entry import TimeEntry, TimeEntryStatus
-    from app.services.rounding_service import (
-        compute_minutes_with_rounding_and_breaks,
-        get_company_rounding_policy,
-    )
     from app.services.company_service import get_company_settings
     
     # Get company information
@@ -63,13 +60,10 @@ async def generate_pdf_report(
     # Get company settings for rounding and timezone
     if company:
         company_settings = get_company_settings(company)
-        rounding_policy = company_settings["rounding_policy"]
-        breaks_paid = company_settings["breaks_paid"]
         timezone_str = company_settings.get("timezone", "America/Chicago")
     else:
-        rounding_policy = await get_company_rounding_policy(db, company_id)
-        breaks_paid = False
         timezone_str = "America/Chicago"
+        company_settings = get_company_settings(Company(settings_json={}))
     
     # Import timezone conversion functions
     from app.services.timezone_service import convert_to_company_timezone, get_utc_range_for_company_date_range
@@ -98,7 +92,8 @@ async def generate_pdf_report(
                 and_(
                     TimeEntry.employee_id == employee.id,
                     TimeEntry.company_id == company_id,
-                    TimeEntry.clock_in_at >= start_utc,
+                    or_(TimeEntry.clock_out_at > start_utc,
+                        and_(TimeEntry.clock_out_at.is_(None), TimeEntry.clock_in_at >= start_utc)),
                     TimeEntry.clock_in_at <= end_utc,
                 )
             ).order_by(TimeEntry.clock_in_at)
@@ -122,26 +117,24 @@ async def generate_pdf_report(
             clock_out = clock_out_local.strftime("%I:%M %p") if clock_out_local else "Open"
             
             if entry.clock_out_at:
-                rounded_minutes = compute_minutes_with_rounding_and_breaks(
-                    entry.clock_in_at,
-                    entry.clock_out_at,
-                    entry.break_minutes,
-                    rounding_policy,
-                    breaks_paid,
-                )
+                rounded_minutes = sum(paid_days(entry, start_date, end_date, company_settings).values())
                 hours = rounded_minutes / 60.0
                 total_hours += hours
             else:
                 hours = 0.0
             
-            total_break_minutes += entry.break_minutes
+            breaks = allocate_minutes(
+                entry.break_minutes or 0, entry.clock_in_at, entry.clock_out_at,
+                start_utc, end_utc + timedelta(microseconds=1)
+            ) if entry.clock_out_at else 0
+            total_break_minutes += breaks
             
             entry_list.append({
                 'date': date_str,
                 'clock_in': clock_in,
                 'clock_out': clock_out,
                 'hours': hours,
-                'break_minutes': entry.break_minutes,
+                'break_minutes': breaks,
                 'status': entry.status.value.title(),
             })
         
@@ -194,6 +187,7 @@ async def generate_excel_report(
         timezone_str = company_settings.get("timezone", "America/Chicago")
     else:
         timezone_str = "America/Chicago"
+        company_settings = get_company_settings(Company(settings_json={}))
 
     # UTC bounds for the date range in company timezone
     start_utc, end_utc = get_utc_range_for_company_date_range(timezone_str, start_date, end_date)
@@ -246,7 +240,8 @@ async def generate_excel_report(
                 and_(
                     TimeEntry.employee_id == employee.id,
                     TimeEntry.company_id == company_id,
-                    TimeEntry.clock_in_at >= start_utc,
+                    or_(TimeEntry.clock_out_at > start_utc,
+                        and_(TimeEntry.clock_out_at.is_(None), TimeEntry.clock_in_at >= start_utc)),
                     TimeEntry.clock_in_at <= end_utc,
                 )
             ).order_by(TimeEntry.clock_in_at)
@@ -262,37 +257,14 @@ async def generate_excel_report(
         
         for entry in entries:
             if entry.clock_out_at:
-                # Use rounding service for consistent calculation
-                from app.services.rounding_service import (
-                    compute_minutes_with_rounding_and_breaks,
-                    get_company_rounding_policy,
-                )
-                from app.services.company_service import get_company_settings
-                from app.models.company import Company
-                
-                # Get company settings
-                result = await db.execute(
-                    select(Company).where(Company.id == company_id)
-                )
-                company = result.scalar_one_or_none()
-                if company:
-                    company_settings = get_company_settings(company)
-                    rounding_policy = company_settings["rounding_policy"]
-                    breaks_paid = company_settings["breaks_paid"]
-                else:
-                    rounding_policy = await get_company_rounding_policy(db, company_id)
-                    breaks_paid = False
-                
-                rounded_minutes = compute_minutes_with_rounding_and_breaks(
-                    entry.clock_in_at,
-                    entry.clock_out_at,
-                    entry.break_minutes,
-                    rounding_policy,
-                    breaks_paid,
-                )
+                rounded_minutes = sum(paid_days(entry, start_date, end_date, company_settings).values())
                 hours = rounded_minutes / 60.0
                 total_hours += hours
-            total_break_minutes += entry.break_minutes
+            breaks = allocate_minutes(
+                entry.break_minutes or 0, entry.clock_in_at, entry.clock_out_at,
+                start_utc, end_utc + timedelta(microseconds=1)
+            ) if entry.clock_out_at else 0
+            total_break_minutes += breaks
             
             # Convert UTC times to company timezone for display
             clock_in_local = convert_to_company_timezone(entry.clock_in_at, timezone_str)
@@ -305,13 +277,17 @@ async def generate_excel_report(
                 clock_in_local.strftime("%H:%M"),
                 clock_out_local.strftime("%H:%M") if clock_out_local else "Open",
                 f"{hours:.2f}" if entry.clock_out_at else "0.00",
-                entry.break_minutes,
+                breaks,
                 entry.status.value,
             ])
         
-        # Calculate regular vs overtime (assuming 40 hours/week)
-        regular_hours = min(total_hours, 40.0)
-        overtime_hours = max(0, total_hours - 40.0)
+        regular, overtime, _, _ = compute_weekly_overtime_blocks(
+            entries, start_date, end_date, company_settings,
+            prior_week_minutes=await earlier_workweek_minutes(
+                db, company_id, employee.id, start_date, company_settings
+            ),
+        )
+        regular_hours, overtime_hours = regular / 60, overtime / 60
         
         # Add to summary sheet
         summary_ws.append([

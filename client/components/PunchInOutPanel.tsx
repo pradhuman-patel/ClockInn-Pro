@@ -343,7 +343,7 @@ export default function PunchInOutPanel({ user, compact = false }: PunchInOutPan
     void load()
   }, [user.role, applyCompanySettings, fetchStatusAndEntries, fetchUpcomingShifts])
 
-  const getCurrentLocation = (): Promise<{ latitude: string; longitude: string } | null> => {
+  const getCurrentLocation = (): Promise<{ latitude: string; longitude: string; accuracy: number; captured_at: string } | null> => {
     return new Promise((resolve) => {
       if (!navigator.geolocation) {
         resolve(null)
@@ -352,12 +352,14 @@ export default function PunchInOutPanel({ user, compact = false }: PunchInOutPan
       navigator.geolocation.getCurrentPosition(
         (position) => {
           resolve({
+            accuracy: position.coords.accuracy,
+            captured_at: new Date(position.timestamp).toISOString(),
             latitude: position.coords.latitude.toString(),
             longitude: position.coords.longitude.toString(),
           })
         },
         () => resolve(null),
-        { enableHighAccuracy: true, timeout: 5000, maximumAge: 30000 },
+        { enableHighAccuracy: true, timeout: 5000, maximumAge: 0 },
       )
     })
   }
@@ -440,11 +442,8 @@ export default function PunchInOutPanel({ user, compact = false }: PunchInOutPan
     setLoading(true)
     setShowCashDialog(false)
     try {
-      let currentLocation = location
-      if (!currentLocation) {
-        currentLocation = await getCurrentLocation()
-        if (currentLocation) setLocation(currentLocation)
-      }
+      const currentLocation = await getCurrentLocation()
+      setLocation(currentLocation)
       if (geofenceRequired && !currentLocation) {
         setError('Location is required to punch at the office. Please enable location access and try again.')
         setLoading(false)
@@ -479,6 +478,10 @@ export default function PunchInOutPanel({ user, compact = false }: PunchInOutPan
         current_cash_cents: currentCashCents,
         drop_amount_cents: dropAmountCents,
         beverages_cash_cents: marketplaceSalesCents,
+        action: currentStatus === 'in' ? 'out' : 'in',
+        request_id: globalThis.crypto?.randomUUID?.(),
+        accuracy: currentLocation?.accuracy,
+        captured_at: currentLocation?.captured_at,
         latitude: currentLocation?.latitude,
         longitude: currentLocation?.longitude,
       })
@@ -547,7 +550,6 @@ export default function PunchInOutPanel({ user, compact = false }: PunchInOutPan
       setLoading(false)
     }
   }, [
-    location,
     geofenceRequired,
     cashDrawerRequired,
     includeCashOnPunch,
@@ -558,7 +560,6 @@ export default function PunchInOutPanel({ user, compact = false }: PunchInOutPan
     dropAmount,
     marketplaceConfigured,
     marketplaceTotalCents,
-    marketplaceCashCents,
     fetchStatusAndEntries,
   ])
 

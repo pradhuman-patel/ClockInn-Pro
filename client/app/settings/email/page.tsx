@@ -141,7 +141,7 @@ export default function EmailSettingsPage() {
     } finally {
       setCheckingGmail(false)
     }
-  }, [toast.error])
+  }, [toast])
 
   const loadDeliveryLogs = useCallback(async () => {
     setDeliveryLoading(true)
@@ -162,7 +162,7 @@ export default function EmailSettingsPage() {
     } finally {
       setDeliveryLoading(false)
     }
-  }, [deliveryStatusFilter, deliveryQuery, toast.error])
+  }, [deliveryStatusFilter, deliveryQuery, toast])
 
   useEffect(() => {
     let cancelled = false
@@ -198,7 +198,7 @@ export default function EmailSettingsPage() {
       void loadDeliveryLogs()
     }, debounceMs)
     return () => clearTimeout(t)
-  }, [authReady, tab, loadDeliveryLogs])
+  }, [authReady, tab, deliveryQuery, loadDeliveryLogs])
 
   const handleUpdateGmailToken = async (tokenJson: string) => {
     try {

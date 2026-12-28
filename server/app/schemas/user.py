@@ -161,6 +161,7 @@ class UserResponse(BaseModel):
 
 
 class UserMeResponse(BaseModel):
+    verification_resend_after: int = 0
     id: UUID
     company_id: Optional[UUID] = None
     name: str
@@ -201,6 +202,7 @@ class MeUpdate(BaseModel):
 
 
 class ChangeEmailRequest(BaseModel):
+    code: Optional[str] = Field(None, pattern=r"^[0-9]{6}$")
     new_email: EmailStr
     current_password: str = Field(..., min_length=1)
 

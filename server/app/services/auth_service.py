@@ -110,8 +110,9 @@ async def register_company(
     # Send verification PIN after registration
     try:
         from app.services.verification_service import send_verification_pin
-        await send_verification_pin(db, user)
-        logger.info(f"Verification PIN sent to {user.email} after registration")
+        sent, reason = await send_verification_pin(db, user)
+        if not sent:
+            logger.warning("Verification PIN not sent after registration: %s", reason)
     except Exception as e:
         logger.error(f"Failed to send verification PIN after registration: {e}")
         # Don't fail registration if email sending fails
