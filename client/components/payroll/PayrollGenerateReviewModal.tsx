@@ -438,11 +438,11 @@ export default function PayrollGenerateReviewModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
-      <div className="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+      <div className="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-lg border border-border bg-surface shadow-none">
         <div className="border-b border-slate-800/10 bg-slate-900 px-5 py-4 text-white">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-foreground-muted">
                 {testMode
                   ? 'Development only'
                   : step === 'setup'
@@ -462,7 +462,7 @@ export default function PayrollGenerateReviewModal({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white"
+              className="rounded-lg p-1.5 text-foreground-muted hover:bg-white/10 hover:text-white"
               aria-label="Close"
             >
               <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -475,32 +475,32 @@ export default function PayrollGenerateReviewModal({
         {step === 'setup' ? (
           <div className="space-y-4 overflow-y-auto p-5">
             {testMode && (
-              <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+              <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
                 Development mode — pay-schedule window is bypassed so you can test any period.
               </p>
             )}
             {scheduleLocked && !testMode && (
-              <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+              <p className="rounded-lg border border-border bg-slate-50 px-3 py-2 text-xs text-slate-600">
                 Period is locked from your pay schedule
                 {nextPayDate ? ` (payday ${nextPayDate})` : ''}.
               </p>
             )}
             <div>
-              <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+              <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.08em] text-foreground-muted">
                 Payroll type
               </label>
               <select
                 value={payrollType}
                 disabled={scheduleLocked && !testMode}
                 onChange={(e) => setPayrollType(e.target.value as 'WEEKLY' | 'BIWEEKLY')}
-                className="block w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm shadow-sm focus:border-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-900/10 disabled:bg-slate-50 disabled:text-slate-500"
+                className="block w-full rounded-lg border border-border px-3.5 py-2.5 text-sm shadow-none focus:border-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-900/10 disabled:bg-slate-50 disabled:text-slate-500"
               >
                 <option value="WEEKLY">Weekly</option>
                 <option value="BIWEEKLY">Biweekly</option>
               </select>
             </div>
             <div>
-              <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+              <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.08em] text-foreground-muted">
                 Period start
               </label>
               <input
@@ -508,19 +508,19 @@ export default function PayrollGenerateReviewModal({
                 value={startDate}
                 readOnly={scheduleLocked && !testMode}
                 onChange={(e) => setStartDate(e.target.value)}
-                className="block w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm shadow-sm focus:border-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-900/10 read-only:bg-slate-50 read-only:text-slate-500"
+                className="block w-full rounded-lg border border-border px-3.5 py-2.5 text-sm shadow-none focus:border-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-900/10 read-only:bg-slate-50 read-only:text-slate-500"
               />
             </div>
             {computedEnd && (
               <div>
-                <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+                <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.08em] text-foreground-muted">
                   Period end
                 </label>
                 <input
                   type="date"
                   value={computedEnd}
                   disabled
-                  className="block w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-500"
+                  className="block w-full rounded-lg border border-border bg-slate-50 px-3.5 py-2.5 text-sm text-slate-500"
                 />
               </div>
             )}
@@ -538,7 +538,7 @@ export default function PayrollGenerateReviewModal({
                 type="button"
                 disabled={loadingPreview || !startDate}
                 onClick={loadPreview}
-                className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+                className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
               >
                 {loadingPreview ? (
                   <>
@@ -552,7 +552,7 @@ export default function PayrollGenerateReviewModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                className="rounded-lg border border-border px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
               >
                 Cancel
               </button>
@@ -565,7 +565,7 @@ export default function PayrollGenerateReviewModal({
                 Closed shift adjustments apply only to this payroll. Entering hours for an open punch closes it when you verify.
                 Generate stays locked until everyone is verified.
               </p>
-              <div className="overflow-hidden rounded-xl border border-slate-200">
+              <div className="overflow-hidden rounded-lg border border-slate-200">
                 {preview?.employees.map((emp, index) => {
                   const verified = verifiedIds.has(emp.employee_id)
                   const expanded = emp.employee_id === selectedEmployeeId
@@ -582,12 +582,12 @@ export default function PayrollGenerateReviewModal({
                           )
                         }
                         className={`flex w-full items-center gap-3 px-4 py-3.5 text-left transition ${
-                          expanded ? 'bg-slate-50' : 'bg-white hover:bg-slate-50/80'
+                          expanded ? 'bg-slate-50' : 'bg-surface hover:bg-slate-50/80'
                         } ${verified ? 'border-l-4 border-l-emerald-600' : 'border-l-4 border-l-transparent'}`}
                         aria-expanded={expanded}
                       >
                         <svg
-                          className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${
+                          className={`h-4 w-4 shrink-0 text-foreground-muted transition-transform ${
                             expanded ? 'rotate-90' : ''
                           }`}
                           fill="none"
@@ -618,9 +618,9 @@ export default function PayrollGenerateReviewModal({
                           </span>
                         </span>
                         <span
-                          className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide ${
+                          className={`inline-flex shrink-0 items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide ${
                             verified
-                              ? 'bg-emerald-600 text-white shadow-sm'
+                              ? 'bg-emerald-600 text-white shadow-none'
                               : 'bg-slate-200 text-slate-700'
                           }`}
                         >
@@ -638,7 +638,7 @@ export default function PayrollGenerateReviewModal({
                       </button>
 
                       {expanded && (
-                        <div className="space-y-3 border-t border-slate-100 bg-white px-4 py-4">
+                        <div className="space-y-3 border-t border-slate-100 bg-surface px-4 py-4">
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <p className="text-sm text-slate-600">
                               {employeeSummaryLabel(emp, hoursDraft, roomsDraft)}
@@ -650,7 +650,7 @@ export default function PayrollGenerateReviewModal({
                               type="button"
                               disabled={verifying || verified || savingEntryId !== null}
                               onClick={verifySelectedEmployee}
-                              className="rounded-xl bg-emerald-700 px-3.5 py-2 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
+                              className="rounded-lg bg-emerald-700 px-3.5 py-2 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
                             >
                               {verified
                                 ? 'Verified'
@@ -663,8 +663,8 @@ export default function PayrollGenerateReviewModal({
                           </div>
 
                           {isPerRoomEmployee(emp) ? (
-                            <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-4">
-                              <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+                            <div className="rounded-lg border border-border bg-slate-50 px-4 py-4">
+                              <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.08em] text-foreground-muted">
                                 Rooms cleaned
                               </label>
                               <div className="flex flex-wrap items-center gap-3">
@@ -684,7 +684,7 @@ export default function PayrollGenerateReviewModal({
                                       return next
                                     })
                                   }}
-                                  className="w-28 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-sm tabular-nums focus:border-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+                                  className="w-28 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-sm tabular-nums focus:border-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
                                 />
                                 <p className="text-sm text-slate-600">
                                   × {formatCurrencyFromCents(emp.pay_rate_cents)}/room ={' '}
@@ -701,13 +701,13 @@ export default function PayrollGenerateReviewModal({
                               </p>
                             </div>
                           ) : emp.entries.length === 0 ? (
-                            <p className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm text-slate-500">
+                            <p className="rounded-lg border border-dashed border-border bg-slate-50 px-4 py-6 text-center text-sm text-slate-500">
                               No time entries in this period. Verify if zero hours is correct.
                             </p>
                           ) : (
-                            <div className="overflow-x-auto rounded-xl border border-slate-200">
+                            <div className="overflow-x-auto rounded-lg border border-slate-200">
                               <table className="min-w-full text-sm">
-                                <thead className="bg-slate-50 text-left text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-400">
+                                <thead className="bg-slate-50 text-left text-[11px] font-semibold uppercase tracking-[0.06em] text-foreground-muted">
                                   <tr>
                                     <th className="px-3 py-2.5">Clock in</th>
                                     <th className="px-3 py-2.5">Clock out</th>
@@ -717,7 +717,7 @@ export default function PayrollGenerateReviewModal({
                                 </thead>
                                 <tbody className="divide-y divide-slate-100">
                                   {emp.entries.map((entry) => (
-                                    <tr key={entry.id} className="bg-white">
+                                    <tr key={entry.id} className="bg-surface">
                                       <td className="whitespace-nowrap px-3 py-2.5 tabular-nums text-slate-700">
                                         {entry.clock_in_local || '—'}
                                       </td>
@@ -751,7 +751,7 @@ export default function PayrollGenerateReviewModal({
                                               return next
                                             })
                                           }}
-                                          className="w-20 rounded-lg border border-slate-200 px-2 py-1.5 text-sm tabular-nums focus:border-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+                                          className="w-20 rounded-lg border border-border px-2 py-1.5 text-sm tabular-nums focus:border-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
                                         />
                                       </td>
                                     </tr>
@@ -768,11 +768,11 @@ export default function PayrollGenerateReviewModal({
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-white px-5 py-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-surface px-5 py-4">
               <button
                 type="button"
                 onClick={() => setStep('setup')}
-                className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                className="rounded-lg border border-border px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
               >
                 Back
               </button>
@@ -780,7 +780,7 @@ export default function PayrollGenerateReviewModal({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                  className="rounded-lg border border-border px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
                 >
                   Cancel
                 </button>
@@ -788,7 +788,7 @@ export default function PayrollGenerateReviewModal({
                   type="button"
                   disabled={!allVerified || generating}
                   onClick={handleGenerate}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
                 >
                   {generating ? (
                     <>

@@ -132,19 +132,13 @@ export default function DeveloperShell({ children }: { children: React.ReactNode
   const [mobileOpen, setMobileOpen] = useState(false)
 
   return (
-    <div className="flex min-h-[calc(100vh-4rem)] flex-col md:flex-row">
+    <div className="flex flex-col gap-6 md:flex-row md:gap-8">
       <aside
         className={cn(
-          'hidden shrink-0 flex-col border-r border-border bg-surface md:flex',
-          'w-16 lg:w-[240px]',
+          'hidden shrink-0 flex-col self-start rounded-lg border border-border bg-surface md:sticky md:top-20 md:flex md:max-h-[calc(100dvh-6rem)] md:overflow-y-auto',
+          'w-16 lg:w-56',
         )}
       >
-        <div className="border-b border-border px-3 py-4 lg:px-4">
-          <p className="text-xs font-semibold uppercase tracking-wide text-accent md:sr-only lg:not-sr-only">
-            Developer
-          </p>
-          <p className="mt-0.5 text-sm font-semibold text-foreground md:sr-only lg:not-sr-only">Portal</p>
-        </div>
         <NavLinks pathname={pathname} />
       </aside>
 
@@ -160,7 +154,7 @@ export default function DeveloperShell({ children }: { children: React.ReactNode
       </Drawer>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="flex items-center gap-3 border-b border-border bg-surface px-4 py-3 md:hidden">
+        <div className="flex items-center mb-6 gap-2 border-b border-border pb-3 md:hidden">
           <button
             type="button"
             onClick={() => setMobileOpen(true)}
@@ -173,9 +167,9 @@ export default function DeveloperShell({ children }: { children: React.ReactNode
           </button>
           <span className="text-sm font-semibold text-foreground">Developer Portal</span>
         </div>
-        <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8">
+        <div className="min-w-0 flex-1">
           {children}
-        </main>
+        </div>
       </div>
     </div>
   )

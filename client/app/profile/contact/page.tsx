@@ -77,9 +77,9 @@ export default function ProfileContactPage() {
     <>
       <Card>
         <CardHeader>
-          <CardTitle>Contact</CardTitle>
+          <CardTitle>Contact details</CardTitle>
         </CardHeader>
-        <CardBody className="space-y-6">
+        <CardBody className="space-y-8">
           <FormField label="Email">
             <div className="flex flex-wrap items-center gap-3">
               <Input readOnly value={user.email} className="max-w-md bg-border-subtle/40" />
@@ -90,7 +90,7 @@ export default function ProfileContactPage() {
           </FormField>
 
           <FormField label="Phone" htmlFor="profile-phone">
-            <div className="flex max-w-md items-center gap-2">
+            <div className="flex max-w-md flex-wrap items-center gap-2">
               <Input
                 id="profile-phone"
                 type="tel"

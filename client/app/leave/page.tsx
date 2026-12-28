@@ -90,7 +90,7 @@ export default function MyLeavePage() {
     }
     const style = statusMap[status.toLowerCase()] || { color: 'text-slate-800', bg: 'bg-slate-100' }
     return (
-      <span className={`px-3 py-1 rounded-full text-xs font-semibold ${style.bg} ${style.color}`}>
+      <span className={`px-3 py-1 rounded-md text-xs font-semibold ${style.bg} ${style.color}`}>
         {status}
       </span>
     )
@@ -98,16 +98,16 @@ export default function MyLeavePage() {
 
   return (
     <Layout>
-      <div className="px-4 py-8 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-6xl">
         {/* Header */}
         <div className="flex justify-between items-center mb-6">
           <div>
-            <h1 className="text-2xl font-semibold text-slate-900 mb-1">My Leave Requests</h1>
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground mb-1">My Leave Requests</h1>
             <p className="text-sm text-slate-600">Request time off and track your leave</p>
           </div>
           <button
             onClick={() => setShowForm(!showForm)}
-            className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-medium text-sm"
+            className="px-4 py-2 bg-accent text-white rounded-lg hover:bg-accent-hover font-medium text-sm"
           >
             {showForm ? 'Cancel' : 'Request Leave'}
           </button>
@@ -115,7 +115,7 @@ export default function MyLeavePage() {
 
         {/* Form Card */}
         {showForm && (
-          <div className="bg-white rounded-lg border border-slate-200 p-6 mb-6">
+          <div className="bg-surface rounded-lg border border-border p-6 mb-6">
             <h2 className="text-lg font-semibold text-slate-900 mb-4">New Leave Request</h2>
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
               <div>
@@ -169,7 +169,7 @@ export default function MyLeavePage() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-medium disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                className="w-full px-4 py-2 bg-accent text-white rounded-lg hover:bg-accent-hover font-medium disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
               >
                 {submitting && <ButtonSpinner />}
                 {submitting ? 'Submitting...' : 'Submit Request'}
@@ -182,7 +182,7 @@ export default function MyLeavePage() {
         {loading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {Array.from({ length: 6 }).map((_, idx) => (
-              <div key={idx} className="bg-white rounded-lg border border-slate-200 p-5 animate-pulse">
+              <div key={idx} className="bg-surface rounded-lg border border-border p-5 animate-pulse">
                 <div className="h-6 bg-slate-200 rounded mb-4 w-24"></div>
                 <div className="h-4 bg-slate-200 rounded mb-2 w-full"></div>
                 <div className="h-4 bg-slate-200 rounded w-3/4"></div>
@@ -190,14 +190,13 @@ export default function MyLeavePage() {
             ))}
           </div>
         ) : requests.length === 0 ? (
-          <div className="bg-white rounded-lg border border-slate-200 p-12 text-center">
+          <div className="bg-surface rounded-lg border border-border p-12 text-center">
             <p className="text-slate-500 font-medium">No leave requests found</p>
-            <p className="text-slate-400 text-sm mt-1">Click &quot;Request Leave&quot; to create your first request</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {requests.map((request) => (
-              <div key={request.id} className="bg-white rounded-lg border border-slate-200 p-5">
+              <div key={request.id} className="bg-surface rounded-lg border border-border p-5">
                 <div className="flex items-start justify-between mb-4">
                   <div>
                     <h3 className="font-semibold text-slate-900 capitalize mb-2">{request.type}</h3>

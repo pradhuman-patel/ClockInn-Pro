@@ -1,5 +1,7 @@
 'use client'
 
+import { DetailSkeleton } from '@/components/ui/Skeleton'
+
 import { useEffect, useState } from 'react'
 import { useRouter, useParams } from 'next/navigation'
 import Layout from '@/components/Layout'
@@ -145,8 +147,8 @@ export default function ShiftDetailPage() {
   if (loading) {
     return (
       <Layout>
-        <div className="min-h-screen flex items-center justify-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+        <div className="min-h-48 flex items-center justify-center">
+          <DetailSkeleton />
         </div>
       </Layout>
     )
@@ -155,7 +157,7 @@ export default function ShiftDetailPage() {
   if (error || !shift) {
     return (
       <Layout>
-        <div className="px-4 py-6 sm:px-0">
+        <div className="mx-auto">
           <div className="bg-red-50 border border-red-200 rounded-lg p-4">
             <p className="text-red-800">{error || 'Shift not found'}</p>
             <BackButton fallbackHref="/schedules" className="mt-4 text-blue-600 hover:text-blue-800">
@@ -174,7 +176,7 @@ export default function ShiftDetailPage() {
 
   return (
     <Layout>
-      <div className="px-4 py-6 sm:px-0">
+      <div className="mx-auto">
         {/* Header */}
         <div className="mb-6">
           <BackButton fallbackHref="/schedules" className="text-blue-600 hover:text-blue-800 mb-4 flex items-center gap-1.5">
@@ -182,14 +184,14 @@ export default function ShiftDetailPage() {
           </BackButton>
           <div className="flex justify-between items-center">
             <div>
-              <h1 className="text-2xl font-bold text-slate-900">Shift Details</h1>
+              <h1 className="text-2xl font-semibold tracking-tight text-foreground">Shift Details</h1>
               <p className="text-sm text-slate-600 mt-1">{shift.employee_name}</p>
             </div>
             {canEditSchedule && (
               <div className="flex space-x-2">
                 <button
                   onClick={() => router.push(`/schedules/shift/${shiftId}/edit`)}
-                  className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+                  className="px-4 py-2 bg-accent text-white rounded-lg hover:bg-accent-hover"
                 >
                   Edit
                 </button>
@@ -214,7 +216,7 @@ export default function ShiftDetailPage() {
         </div>
 
         {/* Shift Details Card */}
-        <div className="bg-white rounded-lg shadow overflow-hidden">
+        <div className="bg-surface rounded-lg shadow overflow-hidden">
           <div className="p-6">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {/* Left Column */}
@@ -246,7 +248,7 @@ export default function ShiftDetailPage() {
                 <div>
                   <label className="text-sm font-medium text-slate-500">Status</label>
                   <p className="mt-1">
-                    <span className={`inline-block px-3 py-1 rounded-full text-sm font-medium ${getStatusColor(shift.status)}`}>
+                    <span className={`inline-block px-3 py-1 rounded-md text-sm font-medium ${getStatusColor(shift.status)}`}>
                       {shift.status.charAt(0) + shift.status.slice(1).toLowerCase()}
                     </span>
                   </p>

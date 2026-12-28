@@ -1,5 +1,7 @@
 'use client'
 
+import { AuthSkeleton } from '@/components/ui/Skeleton'
+
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { useForm } from 'react-hook-form'
@@ -102,27 +104,11 @@ export default function RegisterPage() {
   }
 
   if (checking || !allowed) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-page">
-        <div
-          className="h-8 w-8 animate-spin rounded-full border-2 border-border border-t-accent"
-          aria-hidden
-        />
-      </div>
-    )
+    return <AuthSkeleton />
   }
 
   return (
     <AuthShell
-      eyebrow="Get started"
-      headline="Create your workspace"
-      description="Register your company once. You’ll add sites, roles, and schedules from the dashboard."
-      bullets={[
-        'One admin account per company signup',
-        'Same security and roles as sign-in',
-        'Invite team members after onboarding',
-      ]}
-      mobileSubtitle="Create your company account"
       formTitle="Register"
       formDescription="Company details and your admin login."
       footer={<>By registering you agree to our Terms of Service and Privacy Policy.</>}
@@ -130,7 +116,7 @@ export default function RegisterPage() {
       <form className="space-y-5" onSubmit={handleSubmit(onSubmit)}>
         {error && (
           <div
-            className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-3 dark:border-red-500/30 dark:bg-red-500/10"
+            className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-3 dark:border-red-500/30 dark:bg-red-500/10"
             role="alert"
           >
             <p className="text-sm text-red-800 dark:text-red-200">{error}</p>
@@ -208,7 +194,7 @@ export default function RegisterPage() {
                 aria-hidden
               >
                 <div
-                  className={`h-full rounded-full transition-[width] duration-200 ${passwordStrength.barClass}`}
+                  className={`h-full rounded-sm transition-[width] duration-150 ${passwordStrength.barClass}`}
                   style={{ width: `${(passwordStrength.strength / 5) * 100}%` }}
                 />
               </div>

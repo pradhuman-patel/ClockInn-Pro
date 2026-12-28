@@ -1,5 +1,7 @@
 'use client'
 
+import { DetailSkeleton } from '@/components/ui/Skeleton'
+
 import { useState, useEffect, useMemo, useCallback, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Layout from '@/components/Layout'
@@ -116,7 +118,7 @@ function EditWeekShiftsContent() {
 
   return (
     <Layout>
-      <div className="min-h-screen bg-gradient-to-br from-slate-100 via-gray-50 to-blue-50/30">
+      <div className="min-h-screen bg-page">
         <div className="max-w-2xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
           <div className="mb-6">
             <BackButton fallbackHref="/schedules" className="text-sm font-medium text-slate-600 hover:text-slate-900 mb-4 inline-flex items-center gap-1">
@@ -129,17 +131,17 @@ function EditWeekShiftsContent() {
           </div>
 
           {loading ? (
-            <div className="bg-white/80 rounded-2xl border border-white/60 p-8 text-center">
-              <div className="animate-spin rounded-full h-10 w-10 border-2 border-blue-500/60 border-t-transparent mx-auto" />
+            <div className="bg-white/80 rounded-lg border border-white/60 p-8 text-center">
+              <DetailSkeleton schedule />
               <p className="mt-3 text-slate-600">Loading shifts...</p>
             </div>
           ) : shifts.length === 0 ? (
-            <div className="bg-white/80 rounded-2xl border border-white/60 p-8 text-center">
+            <div className="bg-white/80 rounded-lg border border-white/60 p-8 text-center">
               <p className="text-slate-600">No shifts this week for this employee.</p>
               <button
                 type="button"
                 onClick={() => router.push(`/schedules/week?employee_id=${employeeId}&week_start=${format(weekStart, 'yyyy-MM-dd')}`)}
-                className="mt-4 px-4 py-2 rounded-xl bg-blue-500/90 text-white text-sm font-medium hover:bg-blue-600"
+                className="mt-4 px-4 py-2 rounded-lg bg-blue-500/90 text-white text-sm font-medium hover:bg-blue-600"
               >
                 Create shifts for this week
               </button>
@@ -154,7 +156,7 @@ function EditWeekShiftsContent() {
                 .map((shift) => (
                   <li
                     key={shift.id}
-                    className="flex items-center justify-between gap-4 bg-white/80 rounded-xl border border-white/60 p-4 shadow-[inset_2px_2px_4px_rgba(0,0,0,0.03)]"
+                    className="flex items-center justify-between gap-4 bg-white/80 rounded-lg border border-white/60 p-4 shadow-none"
                   >
                     <div>
                       <p className="font-medium text-slate-900">
@@ -214,8 +216,8 @@ export default function EditWeekShiftsPage() {
     <Suspense
       fallback={
         <Layout>
-          <div className="min-h-screen bg-gradient-to-br from-slate-100 via-gray-50 to-blue-50/30 flex items-center justify-center">
-            <div className="animate-spin rounded-full h-10 w-10 border-2 border-blue-500/60 border-t-transparent" />
+          <div className="min-h-screen bg-page flex items-center justify-center">
+            <DetailSkeleton schedule />
           </div>
         </Layout>
       }

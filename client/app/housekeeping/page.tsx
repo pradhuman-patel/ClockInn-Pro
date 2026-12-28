@@ -1,5 +1,6 @@
 'use client'
 
+import { ListRowsSkeleton } from '@/components/ui/Skeleton'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import Layout from '@/components/Layout'
 import api from '@/lib/api'
@@ -78,8 +79,8 @@ function StatCard({
           ? 'text-red-600'
           : 'text-slate-900'
   return (
-    <div className="rounded-2xl border border-slate-200/80 bg-white px-5 py-4 shadow-sm">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+    <div className="min-w-0 px-2 py-3">
+      <p className="text-xs font-medium text-foreground-muted">
         {label}
       </p>
       <p className={`mt-1 text-2xl font-semibold tracking-tight tabular-nums ${valueClass}`}>
@@ -170,7 +171,7 @@ function RoomStatusRows({
                 {room.number}
               </button>
             </td>
-            <td className="bg-white px-1 py-1.5 text-center">
+            <td className="bg-surface px-1 py-1.5 text-center">
               <span
                 className={`text-sm font-bold ${clean ? 'text-emerald-600' : 'text-red-500'}`}
                 title={clean ? 'Clean' : 'Dirty'}
@@ -179,7 +180,7 @@ function RoomStatusRows({
               </span>
             </td>
             <td
-              className="truncate bg-white px-1.5 py-1.5 font-medium uppercase tracking-tight text-slate-700"
+              className="truncate bg-surface px-1.5 py-1.5 font-medium uppercase tracking-tight text-slate-700"
               title={room.room_type}
             >
               {roomTypeCode(room.room_type)}
@@ -202,10 +203,10 @@ function RoomColumnTable({
 }) {
   if (embedded) {
     return (
-      <div className="w-[15rem] shrink-0 overflow-hidden rounded-none border border-slate-200/90 bg-white p-2 shadow-sm ring-1 ring-slate-900/5 sm:w-[17rem]">
+      <div className="w-[15rem] shrink-0 overflow-hidden rounded-none border border-slate-200/90 bg-surface p-2 shadow-none ring-1 ring-slate-900/5 sm:w-[17rem]">
         <table className="w-full border-collapse text-xs">
           <thead>
-            <tr className="bg-gradient-to-b from-slate-800 to-slate-900 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-100">
+            <tr className="bg-slate-900 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-100">
               <th className="min-w-[4.5rem] border-b border-white/10 px-2 py-2.5 text-center sm:min-w-[5.5rem]">
                 Status
               </th>
@@ -213,18 +214,18 @@ function RoomColumnTable({
               <th className="border-b border-white/10 px-1.5 py-2.5 text-left">Type</th>
             </tr>
           </thead>
-          <tbody className="bg-white">{children}</tbody>
+          <tbody className="bg-surface">{children}</tbody>
         </table>
       </div>
     )
   }
 
   return (
-    <div className="w-[15rem] shrink-0 overflow-hidden rounded-none border border-slate-200/90 bg-white p-2 shadow-[0_8px_24px_-12px_rgba(15,23,42,0.35)] ring-1 ring-slate-900/5 sm:w-[17rem]">
+    <div className="w-[15rem] shrink-0 overflow-hidden rounded-none border border-slate-200/90 bg-surface p-2 shadow-none ring-1 ring-slate-900/5 sm:w-[17rem]">
       {toolbar}
       <table className="w-full border-collapse text-xs">
         <thead>
-          <tr className="bg-gradient-to-b from-slate-800 to-slate-900 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-100">
+          <tr className="bg-slate-900 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-100">
             <th className="min-w-[4.5rem] border-b border-white/10 px-2 py-2.5 text-center sm:min-w-[5.5rem]">
               Status
             </th>
@@ -232,7 +233,7 @@ function RoomColumnTable({
             <th className="border-b border-white/10 px-1.5 py-2.5 text-left">Type</th>
           </tr>
         </thead>
-        <tbody className="bg-white">{children}</tbody>
+        <tbody className="bg-surface">{children}</tbody>
       </table>
     </div>
   )
@@ -783,7 +784,7 @@ export default function HousekeepingPage() {
           <StatCard label="Departing" value={stats.departing} tone="success" />
         </div>
 
-        <div className="mb-6 flex flex-wrap gap-2 border-b border-slate-200 pb-3">
+        <div className="mb-6 flex flex-wrap gap-2 border-b border-border pb-3">
           {tabs
             .filter((t) => t.show !== false)
             .map((t) => (
@@ -797,7 +798,7 @@ export default function HousekeepingPage() {
                 }}
                 className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${
                   tab === t.id
-                    ? 'bg-slate-900 text-white shadow-sm'
+                    ? 'bg-slate-900 text-white shadow-none'
                     : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:!bg-transparent dark:text-foreground-muted dark:ring-1 dark:ring-inset dark:ring-white/10 dark:hover:!bg-white/[0.04] dark:hover:text-foreground'
                 }`}
               >
@@ -807,7 +808,7 @@ export default function HousekeepingPage() {
         </div>
 
         {loading ? (
-          <p className="text-sm text-slate-500">Loading…</p>
+          <ListRowsSkeleton label="Loading housekeeping sheets" count={2} />
         ) : tab === 'board' ? (
           <div>
             <div className="mb-4 flex flex-wrap items-center gap-2">
@@ -816,9 +817,9 @@ export default function HousekeepingPage() {
                   key={f}
                   type="button"
                   onClick={() => setFilter(f)}
-                  className={`rounded-full px-3 py-1 text-xs font-medium capitalize transition ${
+                  className={`rounded-md px-3 py-1 text-xs font-medium capitalize transition ${
                     filter === f
-                      ? 'bg-slate-900 text-white shadow-sm'
+                      ? 'bg-slate-900 text-white shadow-none'
                       : 'bg-slate-100 text-slate-600 ring-1 ring-slate-200/80 dark:!bg-transparent dark:text-foreground-muted dark:ring-white/10 dark:hover:!bg-white/[0.04]'
                   }`}
                 >
@@ -842,7 +843,7 @@ export default function HousekeepingPage() {
             </div>
 
             {filteredRooms.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-slate-200 bg-white px-6 py-12 text-center">
+              <div className="rounded-lg border border-dashed border-border bg-surface px-6 py-12 text-center">
                 <p className="text-sm text-slate-600">
                   {rooms.length === 0
                     ? roomAdmin
@@ -968,15 +969,15 @@ export default function HousekeepingPage() {
         ) : tab === 'assign' ? (
           <div className="space-y-4">
             {housekeepers.length === 0 || !selectedHousekeeper ? (
-              <div className="rounded-2xl border border-dashed border-slate-200 bg-white px-6 py-12 text-center text-sm text-slate-600">
+              <div className="rounded-lg border border-dashed border-border bg-surface px-6 py-12 text-center text-sm text-slate-600">
                 No active housekeeping employees. Add one under Employees.
               </div>
             ) : (
-              <div className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-[0_8px_24px_-12px_rgba(15,23,42,0.35)] ring-1 ring-slate-900/5 dark:border-white/10 dark:bg-surface dark:shadow-none dark:ring-0">
-                <div className="space-y-3 border-b border-slate-200/80 bg-slate-50/90 px-4 py-4 sm:px-5 dark:border-white/10 dark:bg-transparent">
+              <div className="overflow-hidden rounded-lg border border-slate-200/90 bg-surface shadow-none ring-1 ring-slate-900/5 dark:border-white/10 dark:bg-surface dark:shadow-none dark:ring-0">
+                <div className="space-y-3 border-b border-border bg-slate-50/90 px-4 py-4 sm:px-5 dark:border-white/10 dark:bg-transparent">
                   <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                     <div className="min-w-0 space-y-2">
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-400">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-foreground-muted">
                         Housekeeper
                       </p>
                       <div className="flex flex-wrap items-center gap-2">
@@ -993,7 +994,7 @@ export default function HousekeepingPage() {
                               }}
                               className={`inline-flex h-10 items-center gap-2 rounded-lg px-3.5 text-sm font-semibold transition ${
                                 active
-                                  ? 'bg-slate-900 text-white shadow-sm'
+                                  ? 'bg-slate-900 text-white shadow-none'
                                   : 'bg-slate-100 text-slate-700 ring-1 ring-slate-200/80 hover:bg-slate-200 dark:!bg-transparent dark:text-foreground-muted dark:ring-white/10 dark:hover:!bg-white/[0.04]'
                               }`}
                             >
@@ -1023,7 +1024,7 @@ export default function HousekeepingPage() {
                             setAssignSelectedIds(new Set())
                             setDialogRoomId(null)
                           }}
-                          className="inline-flex h-10 items-center rounded-lg border border-slate-200 bg-slate-100 px-3.5 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-200 disabled:opacity-40 dark:border-white/10 dark:!bg-transparent dark:text-foreground-muted dark:shadow-none dark:hover:!bg-white/[0.04]"
+                          className="inline-flex h-10 items-center rounded-lg border border-border bg-slate-100 px-3.5 text-sm font-semibold text-slate-700 shadow-none hover:bg-slate-200 disabled:opacity-40 dark:border-white/10 dark:!bg-transparent dark:text-foreground-muted dark:shadow-none dark:hover:!bg-white/[0.04]"
                         >
                           Select
                         </button>
@@ -1033,7 +1034,7 @@ export default function HousekeepingPage() {
                         title="Assign rooms"
                         disabled={assignSelect}
                         onClick={() => openAssignDialog(selectedHousekeeper.id)}
-                        className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 text-sm font-semibold text-white shadow-sm hover:bg-slate-800 disabled:opacity-40 dark:bg-accent dark:hover:bg-accent-hover"
+                        className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 text-sm font-semibold text-white shadow-none hover:bg-slate-800 disabled:opacity-40 dark:bg-accent dark:hover:bg-accent-hover"
                       >
                         <span className="text-base leading-none">+</span>
                         Assign rooms
@@ -1046,7 +1047,7 @@ export default function HousekeepingPage() {
                           selectedHkRooms.length === 0
                         }
                         onClick={() => void printSheetPdf(selectedHousekeeper.id)}
-                        className="inline-flex h-10 items-center rounded-lg border border-slate-200 bg-slate-100 px-3.5 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-200 disabled:opacity-40 dark:border-white/10 dark:!bg-transparent dark:text-foreground-muted dark:shadow-none dark:hover:!bg-white/[0.04]"
+                        className="inline-flex h-10 items-center rounded-lg border border-border bg-slate-100 px-3.5 text-sm font-semibold text-slate-700 shadow-none hover:bg-slate-200 disabled:opacity-40 dark:border-white/10 dark:!bg-transparent dark:text-foreground-muted dark:shadow-none dark:hover:!bg-white/[0.04]"
                       >
                         {printingHkId === selectedHousekeeper.id ? 'Printing…' : 'Print sheet'}
                       </button>
@@ -1089,7 +1090,7 @@ export default function HousekeepingPage() {
                             <tr>
                               <td
                                 colSpan={3}
-                                className="px-3 py-10 text-center text-sm text-slate-400"
+                                className="px-3 py-10 text-center text-sm text-foreground-muted"
                               >
                                 No rooms yet — tap Assign rooms
                               </td>
@@ -1154,12 +1155,12 @@ export default function HousekeepingPage() {
                 </div>
 
                 {!assignSelect && selectedHkRooms.length > 0 && (
-                  <div className="flex items-center justify-end border-t border-slate-200/80 bg-white px-4 py-3 sm:px-5">
+                  <div className="flex items-center justify-end border-t border-border bg-surface px-4 py-3 sm:px-5">
                     <button
                       type="button"
                       disabled={finalizing}
                       onClick={() => setFinalizeConfirmOpen(true)}
-                      className="inline-flex h-10 items-center rounded-lg bg-emerald-600 px-4 text-sm font-semibold text-white shadow-sm hover:bg-emerald-500 disabled:opacity-40"
+                      className="inline-flex h-10 items-center rounded-lg bg-emerald-600 px-4 text-sm font-semibold text-white shadow-none hover:bg-emerald-500 disabled:opacity-40"
                     >
                       Cleaning Done
                     </button>
@@ -1171,10 +1172,10 @@ export default function HousekeepingPage() {
         ) : tab === 'sheets' ? (
           <div className="space-y-4">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
-              <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
+              <div className="rounded-lg border border-border bg-surface p-4 shadow-none">
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-4 items-end">
                   <div>
-                    <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+                    <label className="mb-1.5 block text-xs font-medium text-foreground-muted">
                       Housekeeper
                     </label>
                     <select
@@ -1185,7 +1186,7 @@ export default function HousekeepingPage() {
                           housekeeper_id: e.target.value,
                         }))
                       }
-                      className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900"
+                      className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-slate-900"
                     >
                       <option value="">All housekeepers</option>
                       {housekeepers.map((hk) => (
@@ -1196,7 +1197,7 @@ export default function HousekeepingPage() {
                     </select>
                   </div>
                   <div>
-                    <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+                    <label className="mb-1.5 block text-xs font-medium text-foreground-muted">
                       Start date
                     </label>
                     <input
@@ -1208,11 +1209,11 @@ export default function HousekeepingPage() {
                           start_date: e.target.value,
                         }))
                       }
-                      className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900"
+                      className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-slate-900"
                     />
                   </div>
                   <div>
-                    <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+                    <label className="mb-1.5 block text-xs font-medium text-foreground-muted">
                       End date
                     </label>
                     <input
@@ -1225,7 +1226,7 @@ export default function HousekeepingPage() {
                           end_date: e.target.value,
                         }))
                       }
-                      className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900"
+                      className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-slate-900"
                     />
                   </div>
                   <div className="flex gap-2">
@@ -1238,15 +1239,15 @@ export default function HousekeepingPage() {
                           end_date: '',
                         })
                       }
-                      className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                      className="rounded-lg border border-border px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
                     >
                       Clear
                     </button>
                   </div>
                 </div>
               </div>
-              <div className="rounded-2xl border border-slate-200/80 bg-white px-5 py-4 shadow-sm sm:min-w-[10rem]">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+              <div className="min-w-0 px-2 py-3 sm:min-w-[10rem]">
+                <p className="text-xs font-medium text-foreground-muted">
                   Total rooms
                 </p>
                 <p className="mt-1 text-3xl font-semibold tabular-nums tracking-tight text-slate-900">
@@ -1257,7 +1258,7 @@ export default function HousekeepingPage() {
             </div>
 
             {sheetsLoading ? (
-              <p className="text-sm text-slate-500">Loading…</p>
+              <ListRowsSkeleton label="Loading housekeeping sheets" count={2} />
             ) : sheets.length === 0 ? (
               <p className="text-sm text-slate-500">
                 {sheetFilters.housekeeper_id ||
@@ -1267,7 +1268,7 @@ export default function HousekeepingPage() {
                   : 'No assignment sheets yet.'}
               </p>
             ) : (
-              <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
+              <div className="overflow-hidden rounded-lg border border-border bg-surface shadow-none">
                 <table className="min-w-full divide-y divide-slate-100 text-sm">
                   <thead className="bg-slate-50/80 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
                     <tr>
@@ -1306,7 +1307,7 @@ export default function HousekeepingPage() {
           </div>
         ) : (
           <div className="space-y-6">
-            <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
+            <div className="rounded-lg border border-border bg-surface p-5 shadow-none">
               <h2 className="text-sm font-semibold text-slate-900">Add room</h2>
               <p className="mt-1 text-xs text-slate-500">
                 Only number and type are stored. Press Enter to add — next number is filled in
@@ -1324,14 +1325,14 @@ export default function HousekeepingPage() {
                   value={newNumber}
                   onChange={(e) => setNewNumber(e.target.value)}
                   placeholder="Room number"
-                  className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                  className="rounded-lg border border-border px-3 py-2 text-sm"
                   autoFocus
                 />
                 <input
                   value={newType}
                   onChange={(e) => setNewType(e.target.value)}
                   placeholder="Type (e.g. King)"
-                  className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                  className="rounded-lg border border-border px-3 py-2 text-sm"
                 />
                 <button
                   type="submit"
@@ -1343,7 +1344,7 @@ export default function HousekeepingPage() {
               </form>
             </div>
 
-            <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
+            <div className="overflow-hidden rounded-lg border border-border bg-surface shadow-none">
               <table className="min-w-full divide-y divide-slate-100 text-sm">
                 <thead className="bg-slate-50/80 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
                   <tr>
@@ -1471,7 +1472,7 @@ export default function HousekeepingPage() {
                   <button
                     type="button"
                     onClick={() => void unassignRoom(dialogRoom)}
-                    className="block w-full border-t border-slate-200 px-3 py-2.5 text-left text-sm text-red-600 hover:bg-red-50"
+                    className="block w-full border-t border-border px-3 py-2.5 text-left text-sm text-red-600 hover:bg-red-50"
                   >
                     Unassign from housekeeper
                   </button>
@@ -1507,7 +1508,7 @@ export default function HousekeepingPage() {
         footer={
           assignDialogHk ? (
             <div className="flex w-full flex-wrap items-center justify-between gap-3">
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-foreground-muted">
                 Selected rooms join this housekeeper’s column.
               </p>
               <div className="flex gap-2">
@@ -1518,7 +1519,7 @@ export default function HousekeepingPage() {
                     setAssignDialogHkId(null)
                     setPickRoomIds(new Set())
                   }}
-                  className="rounded-xl px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100"
+                  className="rounded-lg px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100"
                 >
                   Cancel
                 </button>
@@ -1526,7 +1527,7 @@ export default function HousekeepingPage() {
                   type="button"
                   disabled={assigning || pickRoomIds.size === 0}
                   onClick={() => void confirmAssignRooms()}
-                  className="rounded-xl bg-slate-900 px-5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-slate-800 disabled:opacity-40"
+                  className="rounded-lg bg-slate-900 px-5 py-2 text-sm font-semibold text-white shadow-none hover:bg-slate-800 disabled:opacity-40"
                 >
                   {assigning
                     ? 'Assigning…'
@@ -1542,38 +1543,38 @@ export default function HousekeepingPage() {
         {assignDialogHk && (
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="inline-flex rounded-xl bg-slate-100 p-1">
+              <div className="inline-flex rounded-lg bg-slate-100 p-1">
                 <button
                   type="button"
                   onClick={selectDirty}
-                  className="rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-white hover:shadow-sm"
+                  className="rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-white hover:shadow-none"
                 >
                   Dirty
                 </button>
                 <button
                   type="button"
                   onClick={() => setPickRoomIds(new Set(unassignedRooms.map((r) => r.id)))}
-                  className="rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-white hover:shadow-sm"
+                  className="rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-white hover:shadow-none"
                 >
                   All
                 </button>
                 <button
                   type="button"
                   onClick={() => setPickRoomIds(new Set())}
-                  className="rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-white hover:shadow-sm"
+                  className="rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-white hover:shadow-none"
                 >
                   Clear
                 </button>
               </div>
               <p className="text-sm font-medium tabular-nums text-slate-600">
                 <span className="text-slate-900">{pickRoomIds.size}</span>
-                <span className="text-slate-400"> / {unassignedRooms.length}</span>
-                <span className="ml-1 text-slate-400">selected</span>
+                <span className="text-foreground-muted"> / {unassignedRooms.length}</span>
+                <span className="ml-1 text-foreground-muted">selected</span>
               </p>
             </div>
 
             {unassignedRooms.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-6 py-12 text-center text-sm text-slate-500">
+              <div className="rounded-lg border border-dashed border-border bg-slate-50 px-6 py-12 text-center text-sm text-slate-500">
                 No unassigned rooms available.
               </div>
             ) : (
@@ -1588,7 +1589,7 @@ export default function HousekeepingPage() {
                         return (
                           <tr
                             key={room.id}
-                            className={`border-t border-slate-200 ${
+                            className={`border-t border-border ${
                               selected ? 'bg-slate-900/[0.04]' : ''
                             }`}
                           >

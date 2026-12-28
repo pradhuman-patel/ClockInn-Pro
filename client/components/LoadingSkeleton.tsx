@@ -39,7 +39,7 @@ TableRowSkeleton.displayName = 'TableRowSkeleton'
 
 export const TableSkeleton = React.memo(({ rows = 5, columns = 5 }: { rows?: number; columns?: number }) => {
   return (
-    <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+    <div className="bg-surface rounded-lg border border-border shadow-none overflow-hidden">
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="bg-slate-50 border-b border-slate-200">
@@ -66,7 +66,7 @@ TableSkeleton.displayName = 'TableSkeleton'
 
 export const CardSkeleton = React.memo(() => {
   return (
-    <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
+    <div className="bg-surface rounded-lg border border-border p-6 shadow-none">
       <Skeleton className="h-6 w-32 mb-4" />
       <Skeleton className="h-4 w-full mb-2" />
       <Skeleton className="h-4 w-3/4" />
@@ -90,7 +90,7 @@ ListSkeleton.displayName = 'ListSkeleton'
 
 export const StatsCardSkeleton = React.memo(() => {
   return (
-    <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
+    <div className="bg-surface rounded-lg border border-border p-6 shadow-none">
       <Skeleton className="h-4 w-24 mb-2" />
       <Skeleton className="h-8 w-16" />
     </div>

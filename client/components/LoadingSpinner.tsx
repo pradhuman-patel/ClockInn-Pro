@@ -16,15 +16,15 @@ export const LoadingSpinner: React.FC<LoadingSpinnerProps> = ({
   fullScreen = false,
 }) => {
   const sizeClasses = {
-    sm: 'h-4 w-4 border-2',
-    md: 'h-8 w-8 border-2',
-    lg: 'h-12 w-12 border-2',
+    sm: 'h-2 w-12',
+    md: 'h-3 w-24',
+    lg: 'h-4 w-36',
   }
 
   const spinner = (
-    <div className={`flex flex-col items-center justify-center ${className}`}>
+    <div role="status" aria-label={text || "Loading"} className={`flex flex-col items-center justify-center ${className}`}>
       <div
-        className={`animate-spin rounded-full border-b-2 border-blue-600 ${sizeClasses[size]}`}
+        className={`animate-pulse rounded-md bg-border ${sizeClasses[size]}`}
       />
       {text && (
         <p className={`mt-2 text-slate-600 ${size === 'sm' ? 'text-xs' : size === 'md' ? 'text-sm' : 'text-base'}`}>
@@ -51,30 +51,10 @@ interface ButtonSpinnerProps {
 
 export const ButtonSpinner: React.FC<ButtonSpinnerProps> = ({ className = '' }) => {
   return (
-    <svg
-      className={`animate-spin h-4 w-4 ${className}`}
-      xmlns="http://www.w3.org/2000/svg"
-      fill="none"
-      viewBox="0 0 24 24"
-    >
-      <circle
-        className="opacity-25"
-        cx="12"
-        cy="12"
-        r="10"
-        stroke="currentColor"
-        strokeWidth="4"
-      />
-      <path
-        className="opacity-75"
-        fill="currentColor"
-        d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-      />
-    </svg>
+    <span
+      className={`inline-block h-1.5 w-4 animate-pulse rounded-sm bg-current motion-reduce:animate-none ${className}`}
+      role="status"
+      aria-label="Working"
+    />
   )
 }
-
-
-
-
-

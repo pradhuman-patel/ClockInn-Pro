@@ -1,5 +1,8 @@
 'use client'
 
+import { AuthSkeleton } from '@/components/ui/Skeleton'
+
+import { Eye, EyeOff } from 'lucide-react'
 import { useState, useEffect, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useForm } from 'react-hook-form'
@@ -36,6 +39,7 @@ function LoginContent() {
   const [error, setError] = useState<string | null>(null)
   const [challenge, setChallenge] = useState<Challenge | null>(null)
   const [code, setCode] = useState('')
+  const [visible, setVisible] = useState(false)
   const [loading, setLoading] = useState(false)
   const [sessionExpired, setSessionExpired] = useState(false)
   const [allowPublicRegister, setAllowPublicRegister] = useState(false)
@@ -74,6 +78,7 @@ function LoginContent() {
   const onSubmit = async (data: LoginForm, resend = false) => {
     setError(null)
     setSessionExpired(false)
+    setVisible(false)
     setLoading(true)
     try {
       const credentials = { ...data, mfa_code: resend ? undefined : code.trim() || undefined, resend }
@@ -230,18 +235,9 @@ function LoginContent() {
 
   return (
     <AuthShell
-      eyebrow="Workforce · Operations"
-      headline="Time & attendance, clearly organized"
-      description="A reliable workspace for teams to track hours, schedules, housekeeping, and payroll in one place."
-      bullets={[
-        'Accurate punch and schedule data',
-        'Built for hotels and multi-site operations',
-        'Role-based access for staff and managers',
-      ]}
-      mobileSubtitle="Sign in to continue"
       formTitle={challenge ? 'Verify sign-in' : 'Sign in'}
       formDescription={challenge?.message || (searchParams?.get('enroll') ? 'Company created. Sign in to set up your authenticator.' : 'Use your work email and password.')}
-      footer={<>© {currentYear} ClockInn. All rights reserved.</>}
+      footer={<>© {currentYear} ClockInn Pro</>}
     >
       <form
         className="space-y-5"
@@ -254,7 +250,7 @@ function LoginContent() {
       >
         {sessionExpired && (
           <div
-            className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100"
+            className="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-3 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100"
             role="status"
           >
             <p className="text-sm text-amber-900 dark:text-amber-100">
@@ -264,7 +260,7 @@ function LoginContent() {
         )}
         {error && (
           <div
-            className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-3 dark:border-red-500/30 dark:bg-red-500/10"
+            className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-3 dark:border-red-500/30 dark:bg-red-500/10"
             role="alert"
           >
             <p className="text-sm text-red-800 dark:text-red-200">{error}</p>
@@ -299,14 +295,23 @@ function LoginContent() {
               Forgot password?
             </Link>
           </div>
-          <input
-            {...register('password')}
-            id="password"
-            type="password"
-            autoComplete="current-password"
-            className={authInputClass}
-            placeholder="••••••••"
-          />
+          <div className="relative">
+            <input
+              {...register('password')}
+              id="password"
+              type={visible ? 'text' : 'password'}
+              autoComplete="current-password"
+              className={`${authInputClass} pr-12`}
+            />
+            <button
+              type="button"
+              aria-label={visible ? 'Hide password' : 'Show password'}
+              onClick={() => setVisible(value => !value)}
+              className="absolute inset-y-0 right-0 grid w-12 place-items-center rounded-md text-foreground-muted hover:text-foreground"
+            >
+              {visible ? <EyeOff size={18} aria-hidden /> : <Eye size={18} aria-hidden />}
+            </button>
+          </div>
           <AuthFieldError message={errors.password?.message} />
         </div>
 
@@ -359,14 +364,7 @@ function LoginContent() {
 }
 
 function AuthLoadingFallback() {
-  return (
-    <div className="flex min-h-screen items-center justify-center bg-page">
-      <div
-        className="h-9 w-9 animate-spin rounded-full border-2 border-border border-t-accent"
-        aria-hidden
-      />
-    </div>
-  )
+  return <AuthSkeleton />
 }
 
 export default function LoginPage() {

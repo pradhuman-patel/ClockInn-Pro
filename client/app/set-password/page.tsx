@@ -1,5 +1,7 @@
 'use client'
 
+import { Skeleton } from '@/components/ui/Skeleton'
+
 import { useState, useEffect, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useForm } from 'react-hook-form'
@@ -122,9 +124,9 @@ function SetPasswordContent() {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50 py-12 px-4 sm:px-6 lg:px-8">
         <div className="max-w-md w-full space-y-8">
-          <div className="bg-white rounded-lg shadow-xl p-8 text-center">
+          <div className="bg-surface rounded-lg border border-border p-5 sm:p-8 text-center">
             <div className="mb-4">
-              <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-green-100">
+              <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-md bg-green-100">
                 <svg className="h-6 w-6 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                 </svg>
@@ -144,7 +146,7 @@ function SetPasswordContent() {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-teal-600 mx-auto"></div>
+          <Skeleton className="mx-auto h-3 w-40" />
           <div className="mt-4 text-slate-600">Loading...</div>
         </div>
       </div>
@@ -154,7 +156,7 @@ function SetPasswordContent() {
   if (linkInvalid) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50 py-12 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-md w-full rounded-lg border border-slate-200 bg-white p-8 shadow-sm text-center">
+        <div className="max-w-md w-full rounded-lg border border-border bg-surface p-8 shadow-none text-center">
           <h1 className="text-xl font-semibold text-slate-900 mb-2">Link unavailable</h1>
           <p className="text-sm text-slate-600 mb-6">
             {error ||
@@ -162,7 +164,7 @@ function SetPasswordContent() {
           </p>
           <Link
             href="/login"
-            className="inline-flex rounded-xl bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+            className="inline-flex rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
           >
             Back to login
           </Link>
@@ -174,7 +176,7 @@ function SetPasswordContent() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-slate-50 py-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-md w-full space-y-8">
-        <div className="bg-white rounded-lg shadow-xl p-8">
+        <div className="bg-surface rounded-lg border border-border p-5 sm:p-8">
           <div className="text-center mb-8">
             <h1 className="text-3xl font-bold text-slate-900 mb-2">
               {userName ? `Welcome, ${userName}!` : 'Set Your Password'}
@@ -199,7 +201,7 @@ function SetPasswordContent() {
                 {...register('password')}
                 type="password"
                 id="password"
-                className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
+                className="w-full px-4 py-2 border border-border bg-page rounded-md focus:ring-2 focus:ring-accent focus:border-accent"
                 placeholder="Enter your password"
                 disabled={loading || !token}
               />
@@ -219,7 +221,7 @@ function SetPasswordContent() {
                 {...register('confirmPassword')}
                 type="password"
                 id="confirmPassword"
-                className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
+                className="w-full px-4 py-2 border border-border bg-page rounded-md focus:ring-2 focus:ring-accent focus:border-accent"
                 placeholder="Confirm your password"
                 disabled={loading || !token}
               />
@@ -231,7 +233,7 @@ function SetPasswordContent() {
             <button
               type="submit"
               disabled={loading || !token}
-              className="w-full py-3 bg-teal-600 text-white rounded-lg font-semibold hover:bg-teal-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm"
+              className="w-full py-3 bg-accent text-white rounded-md font-semibold hover:bg-accent-hover disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-none"
             >
               {loading ? 'Setting Password...' : 'Set Password'}
             </button>
@@ -254,7 +256,7 @@ export default function SetPasswordPage() {
     <Suspense
       fallback={
         <div className="min-h-screen flex items-center justify-center bg-slate-50">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-teal-600"></div>
+          <Skeleton className="mx-auto h-3 w-40" />
         </div>
       }
     >

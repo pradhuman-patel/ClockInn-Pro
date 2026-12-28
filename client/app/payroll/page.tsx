@@ -4,7 +4,6 @@ import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import Layout from '@/components/Layout'
-import PageAtmosphere from '@/components/PageAtmosphere'
 import api from '@/lib/api'
 import { getCurrentUser } from '@/lib/auth'
 import { format, parseISO, startOfMonth, endOfMonth, getYear, getMonth } from 'date-fns'
@@ -137,8 +136,8 @@ function StatCard({
           : 'text-slate-900'
 
   return (
-    <div className="rounded-2xl border border-slate-200/80 bg-white px-5 py-4 shadow-sm">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+    <div className="min-w-0 px-2 py-3">
+      <p className="text-xs font-medium text-foreground-muted">
         {label}
       </p>
       <p className={`mt-1 text-2xl font-semibold tracking-tight tabular-nums ${valueClass}`}>
@@ -399,13 +398,13 @@ export default function AdminPayrollPage() {
       <Layout>
         <div className="relative mx-auto max-w-6xl py-16">
           <div className="space-y-3">
-            <div className="h-40 animate-pulse rounded-2xl bg-slate-200/80" />
+            <div className="h-40 animate-pulse rounded-lg bg-slate-200/80" />
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
               {[0, 1, 2, 3].map((i) => (
-                <div key={i} className="h-20 animate-pulse rounded-2xl bg-slate-100" />
+                <div key={i} className="h-20 animate-pulse rounded-lg bg-slate-100" />
               ))}
             </div>
-            <div className="h-72 animate-pulse rounded-2xl bg-slate-100" />
+            <div className="h-72 animate-pulse rounded-lg bg-slate-100" />
           </div>
         </div>
       </Layout>
@@ -415,40 +414,23 @@ export default function AdminPayrollPage() {
   return (
     <Layout>
       <div className="relative mx-auto max-w-6xl">
-        <PageAtmosphere />
 
-        <div className="relative space-y-6 pb-8">
-          <header className="overflow-hidden rounded-2xl border border-slate-800/10 shadow-[0_20px_50px_-28px_rgba(15,23,42,0.45)]">
-            <div className="relative bg-slate-900 px-5 py-6 sm:px-7 sm:py-8 text-white">
-              <div
-                aria-hidden
-                className="absolute inset-0 opacity-40"
-                style={{
-                  backgroundImage:
-                    'radial-gradient(circle at 12% 20%, rgba(45,212,191,0.28), transparent 42%), radial-gradient(circle at 88% 10%, rgba(59,130,246,0.22), transparent 36%)',
-                }}
-              />
-              <div
-                aria-hidden
-                className="absolute inset-y-0 right-0 w-1/2 opacity-[0.07]"
-                style={{
-                  backgroundImage:
-                    'repeating-linear-gradient(-32deg, transparent, transparent 10px, white 10px, white 11px)',
-                }}
-              />
+        <div className="relative space-y-8 pb-8">
+          <header className="workspace-title">
+            <div>
               <div className="relative flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
                 <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">
+                  <p className="text-xs font-medium text-foreground-muted">
                     Finance · Compensation
                   </p>
                   <h1 className="mt-2 text-3xl sm:text-4xl font-semibold tracking-tight">
                     Payroll
                   </h1>
-                  <p className="mt-2 max-w-lg text-sm text-slate-300 leading-relaxed">
+                  <p className="mt-2 max-w-lg text-sm text-foreground-muted leading-relaxed">
                     Generate weekly or biweekly runs, track drafts, and finalize pay periods.
                   </p>
                   {kpis.latest && (
-                    <p className="mt-3 text-sm text-teal-200/90">
+                    <p className="mt-3 text-sm text-foreground-muted">
                       Latest · {formatPeriod(kpis.latest.period_start_date, kpis.latest.period_end_date)}
                       {formatPayDate(kpis.latest.pay_date)
                         ? ` · Pay date ${formatPayDate(kpis.latest.pay_date)}`
@@ -459,10 +441,10 @@ export default function AdminPayrollPage() {
                 <div className="flex flex-col items-stretch sm:items-end gap-3 shrink-0">
                   {kpis.drafts > 0 && (
                     <div className="sm:text-right">
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">
+                      <p className="text-xs font-medium text-foreground-muted">
                         Drafts open
                       </p>
-                      <p className="mt-1 text-3xl sm:text-4xl font-semibold tabular-nums tracking-tight leading-none text-amber-200">
+                      <p className="mt-1 text-3xl sm:text-4xl font-semibold tabular-nums tracking-tight leading-none text-amber-800 dark:text-amber-300">
                         {kpis.drafts}
                       </p>
                     </div>
@@ -472,7 +454,7 @@ export default function AdminPayrollPage() {
                       <button
                         type="button"
                         onClick={openTestPayrollForm}
-                        className="inline-flex items-center justify-center gap-2 rounded-xl border border-amber-400/50 bg-amber-500/15 px-4 py-2.5 text-sm font-semibold text-amber-100 hover:bg-amber-500/25"
+                        className="inline-flex items-center justify-center gap-2 rounded-lg border border-amber-400/50 bg-amber-500/15 px-4 py-2.5 text-sm font-semibold text-amber-800 dark:text-amber-300 hover:bg-amber-500/25"
                       >
                         Test payroll
                       </button>
@@ -480,7 +462,7 @@ export default function AdminPayrollPage() {
                     <button
                       type="button"
                       onClick={openGenerateForm}
-                      className="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 shadow-sm hover:bg-slate-100"
+                      className="inline-flex items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-white shadow-none hover:bg-accent-hover"
                     >
                       Generate payroll
                     </button>
@@ -492,19 +474,19 @@ export default function AdminPayrollPage() {
 
           {schedule && (
             <div
-              className={`rounded-2xl border px-5 py-4 shadow-sm ${
+              className={`rounded-lg border px-5 py-4 shadow-none ${
                 !schedule.configured
-                  ? 'border-slate-200 bg-white'
+                  ? 'border-border bg-surface'
                   : schedule.can_generate
                     ? 'border-amber-200 bg-amber-50'
                     : schedule.existing_run_id
                       ? 'border-emerald-200 bg-emerald-50'
-                      : 'border-slate-200 bg-white'
+                      : 'border-border bg-surface'
               }`}
             >
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+                  <p className="text-xs font-medium text-foreground-muted">
                     Pay schedule
                   </p>
                   <p className="mt-1 text-sm font-semibold text-slate-900">
@@ -549,7 +531,7 @@ export default function AdminPayrollPage() {
                   {!schedule.configured && (
                     <Link
                       href="/settings?tab=payroll"
-                      className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                      className="rounded-lg border border-border bg-surface px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
                     >
                       Configure in Settings
                     </Link>
@@ -557,7 +539,7 @@ export default function AdminPayrollPage() {
                   {schedule.existing_run_id && (
                     <Link
                       href={`/payroll/${schedule.existing_run_id}`}
-                      className="rounded-xl bg-slate-900 px-3.5 py-2 text-sm font-semibold text-white hover:bg-slate-800"
+                      className="rounded-lg bg-slate-900 px-3.5 py-2 text-sm font-semibold text-white hover:bg-slate-800"
                     >
                       Open current run
                     </Link>
@@ -566,7 +548,7 @@ export default function AdminPayrollPage() {
                     <button
                       type="button"
                       onClick={openTestPayrollForm}
-                      className="rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2 text-sm font-semibold text-amber-800 hover:bg-amber-100"
+                      className="rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2 text-sm font-semibold text-amber-800 hover:bg-amber-100"
                     >
                       Test payroll
                     </button>
@@ -575,7 +557,7 @@ export default function AdminPayrollPage() {
                     <button
                       type="button"
                       onClick={openGenerateForm}
-                      className="rounded-xl bg-slate-900 px-3.5 py-2 text-sm font-semibold text-white hover:bg-slate-800"
+                      className="rounded-lg bg-slate-900 px-3.5 py-2 text-sm font-semibold text-white hover:bg-slate-800"
                     >
                       Generate now
                     </button>
@@ -624,16 +606,16 @@ export default function AdminPayrollPage() {
             />
           </div>
 
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
+          <div className="rounded-lg border border-border bg-surface p-4 shadow-none">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
               <div>
-                <label className="block text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400 mb-1.5">
+                <label className="block text-xs font-medium text-foreground-muted mb-1.5">
                   Year
                 </label>
                 <select
                   value={filters.year}
                   onChange={(e) => applyYearMonthFilter(e.target.value, filters.month)}
-                  className="block w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-sm focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-300"
+                  className="block w-full rounded-lg border border-border bg-surface px-3.5 py-2.5 text-sm text-slate-900 shadow-none focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-300"
                 >
                   <option value="">All years</option>
                   {yearOptions.map((y) => (
@@ -644,7 +626,7 @@ export default function AdminPayrollPage() {
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400 mb-1.5">
+                <label className="block text-xs font-medium text-foreground-muted mb-1.5">
                   Month
                 </label>
                 <select
@@ -655,7 +637,7 @@ export default function AdminPayrollPage() {
                       e.target.value
                     )
                   }
-                  className="block w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-sm focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-300"
+                  className="block w-full rounded-lg border border-border bg-surface px-3.5 py-2.5 text-sm text-slate-900 shadow-none focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-300"
                 >
                   <option value="">All months</option>
                   {monthOptions.map((m) => (
@@ -666,13 +648,13 @@ export default function AdminPayrollPage() {
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400 mb-1.5">
+                <label className="block text-xs font-medium text-foreground-muted mb-1.5">
                   Status
                 </label>
                 <select
                   value={filters.status}
                   onChange={(e) => setFilters({ ...filters, status: e.target.value })}
-                  className="block w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-sm focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-300"
+                  className="block w-full rounded-lg border border-border bg-surface px-3.5 py-2.5 text-sm text-slate-900 shadow-none focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-300"
                 >
                   <option value="">All</option>
                   <option value="DRAFT">Draft</option>
@@ -681,13 +663,13 @@ export default function AdminPayrollPage() {
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400 mb-1.5">
+                <label className="block text-xs font-medium text-foreground-muted mb-1.5">
                   Type
                 </label>
                 <select
                   value={filters.payroll_type}
                   onChange={(e) => setFilters({ ...filters, payroll_type: e.target.value })}
-                  className="block w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-sm focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-300"
+                  className="block w-full rounded-lg border border-border bg-surface px-3.5 py-2.5 text-sm text-slate-900 shadow-none focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-300"
                 >
                   <option value="">All</option>
                   <option value="WEEKLY">Weekly</option>
@@ -708,7 +690,7 @@ export default function AdminPayrollPage() {
                     })
                   }
                   disabled={!hasFilters}
-                  className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50 disabled:opacity-40"
+                  className="w-full rounded-lg border border-border bg-surface px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-none hover:bg-slate-50 disabled:opacity-40"
                 >
                   Clear
                 </button>
@@ -726,7 +708,7 @@ export default function AdminPayrollPage() {
             )}
           </div>
 
-          <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
+          <div className="overflow-hidden rounded-lg border border-border bg-surface shadow-none">
             <div className="px-5 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
               <div>
                 <p className="text-sm font-semibold text-slate-900">Payroll runs</p>
@@ -742,7 +724,7 @@ export default function AdminPayrollPage() {
                 <button
                   type="button"
                   onClick={openGenerateForm}
-                  className="rounded-xl border border-slate-200 px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                  className="rounded-lg border border-border px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
                 >
                   New run
                 </button>
@@ -752,7 +734,7 @@ export default function AdminPayrollPage() {
             {loading ? (
               <div className="p-4 space-y-2">
                 {[0, 1, 2, 3].map((i) => (
-                  <div key={i} className="h-14 animate-pulse rounded-xl bg-slate-100" />
+                  <div key={i} className="h-14 animate-pulse rounded-lg bg-slate-100" />
                 ))}
               </div>
             ) : payrollRuns.length === 0 ? (
@@ -773,7 +755,7 @@ export default function AdminPayrollPage() {
                     <button
                       type="button"
                       onClick={openGenerateForm}
-                      className="mt-4 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800"
+                      className="mt-4 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800"
                     >
                       Generate payroll
                     </button>
@@ -796,31 +778,31 @@ export default function AdminPayrollPage() {
                   </colgroup>
                   <thead>
                     <tr className="border-b border-slate-100">
-                      <th className="px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+                      <th className="px-3 py-3 text-left text-xs font-medium text-foreground-muted">
                         Period
                       </th>
-                      <th className="px-2 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+                      <th className="px-2 py-3 text-left text-xs font-medium text-foreground-muted">
                         Type
                       </th>
-                      <th className="px-2 py-3 text-right text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+                      <th className="px-2 py-3 text-right text-xs font-medium text-foreground-muted">
                         Staff
                       </th>
-                      <th className="px-2 py-3 text-right text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+                      <th className="px-2 py-3 text-right text-xs font-medium text-foreground-muted">
                         Rooms
                       </th>
-                      <th className="px-2 py-3 text-right text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+                      <th className="px-2 py-3 text-right text-xs font-medium text-foreground-muted">
                         Regular
                       </th>
-                      <th className="px-2 py-3 text-right text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+                      <th className="px-2 py-3 text-right text-xs font-medium text-foreground-muted">
                         OT
                       </th>
-                      <th className="px-2 py-3 text-right text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+                      <th className="px-2 py-3 text-right text-xs font-medium text-foreground-muted">
                         Gross
                       </th>
-                      <th className="px-2 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+                      <th className="px-2 py-3 text-left text-xs font-medium text-foreground-muted">
                         Status
                       </th>
-                      <th className="px-3 py-3 text-right text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+                      <th className="px-3 py-3 text-right text-xs font-medium text-foreground-muted">
                         <span className="sr-only">Open</span>
                       </th>
                     </tr>
@@ -843,7 +825,7 @@ export default function AdminPayrollPage() {
                               Pay {formatPayDate(run.pay_date)}
                             </p>
                           ) : null}
-                          <p className="mt-0.5 truncate text-xs text-slate-400 tabular-nums">
+                          <p className="mt-0.5 truncate text-xs text-foreground-muted tabular-nums">
                             Gen{' '}
                             {(() => {
                               try {

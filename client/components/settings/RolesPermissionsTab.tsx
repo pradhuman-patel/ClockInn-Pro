@@ -147,7 +147,7 @@ export default function RolesPermissionsTab() {
 
   if (loading && !rolePermissions) {
     return (
-      <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
+      <div className="overflow-hidden rounded-lg border border-border bg-surface shadow-none">
         <div className="flex items-center justify-center py-20">
           <LoadingSpinner />
         </div>
@@ -164,10 +164,10 @@ export default function RolesPermissionsTab() {
               key={role.value}
               type="button"
               onClick={() => setSelectedRole(role.value)}
-              className={`shrink-0 rounded-xl px-4 py-2.5 text-sm font-semibold transition ${
+              className={`shrink-0 rounded-lg px-4 py-2.5 text-sm font-semibold transition ${
                 selectedRole === role.value
-                  ? 'bg-slate-900 text-white shadow-sm'
-                  : 'border border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900'
+                  ? 'bg-slate-900 text-white shadow-none'
+                  : 'border border-border bg-surface text-slate-600 hover:border-slate-300 hover:text-slate-900'
               }`}
             >
               {role.label}
@@ -180,7 +180,7 @@ export default function RolesPermissionsTab() {
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
+      <div className="overflow-hidden rounded-lg border border-border bg-surface shadow-none">
         <div className="flex flex-col gap-4 border-b border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <div>
             <h2 className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-900">
@@ -198,7 +198,7 @@ export default function RolesPermissionsTab() {
             type="button"
             onClick={handleSave}
             disabled={saving}
-            className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-5 py-2 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-5 py-2 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {saving ? (
               <>

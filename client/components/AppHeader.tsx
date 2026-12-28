@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { Wordmark } from './Wordmark'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import type { User } from '@/lib/auth'
@@ -98,7 +99,6 @@ export function AppHeader({
 }: AppHeaderProps) {
   const pathname = usePathname()
   const headerRef = useRef<HTMLElement>(null)
-  const [scrolled, setScrolled] = useState(false)
   const [unread, setUnread] = useState(0)
   const [openDropdown, setOpenDropdown] = useState<string | null>(null)
   const [notifOpen, setNotifOpen] = useState(false)
@@ -125,12 +125,7 @@ export function AppHeader({
     return []
   }, [breadcrumbsProp, isDeveloper, pathname])
 
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 4)
-    onScroll()
-    window.addEventListener('scroll', onScroll, { passive: true })
-    return () => window.removeEventListener('scroll', onScroll)
-  }, [])
+
 
   useEffect(() => {
     let cancelled = false
@@ -230,7 +225,7 @@ export function AppHeader({
     cn(
       'inline-flex h-8 items-center rounded-md px-2.5 text-[13px] font-medium tracking-tight transition-colors duration-150',
       active
-        ? 'bg-white text-foreground shadow-sm ring-1 ring-border/80 dark:bg-surface dark:ring-border'
+        ? 'bg-surface text-foreground shadow-none ring-1 ring-border/80 dark:bg-surface dark:ring-border'
         : 'text-foreground-muted hover:bg-white/70 hover:text-foreground dark:hover:bg-white/5'
     )
 
@@ -245,17 +240,9 @@ export function AppHeader({
   return (
     <header
       ref={headerRef}
-      className={cn(
-        'sticky top-0 z-40 border-b border-border/80 bg-surface/80 backdrop-blur-xl transition-[box-shadow,background-color] duration-200',
-        scrolled && 'bg-surface/95 shadow-[0_1px_0_0_rgb(15_23_42/0.04),0_8px_24px_-12px_rgb(15_23_42/0.12)]'
-      )}
+      className="sticky top-0 z-40 border-b border-border bg-surface"
     >
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-accent/25 to-transparent opacity-70"
-      />
-
-      <div className="mx-auto flex h-[3.75rem] max-w-7xl items-center gap-3 px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-4 sm:gap-3 sm:px-8 lg:px-10">
         <div className="flex min-w-0 flex-1 items-center gap-3">
           {showMobileNavButton && (
             <button
@@ -274,19 +261,11 @@ export function AppHeader({
             href="/dashboard"
             className="group inline-flex shrink-0 items-center rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
           >
-            <span className="flex flex-col leading-none">
-              <span className="text-[15px] font-semibold tracking-tight text-foreground">
-                ClockInn
-                <span className="font-medium text-foreground-muted"> Pro</span>
-              </span>
-              <span className="mt-0.5 hidden text-[10px] font-medium uppercase tracking-[0.14em] text-foreground-subtle sm:block">
-                Time & attendance
-              </span>
-            </span>
+            <Wordmark compact />
           </Link>
 
           {breadcrumbs.length > 0 && (
-            <div className="hidden min-w-0 sm:block border-l border-border/80 pl-3">
+            <div className="hidden min-w-0 sm:block border-l border-border pl-3">
               <Breadcrumbs items={breadcrumbs} />
             </div>
           )}
@@ -296,7 +275,7 @@ export function AppHeader({
               className="ml-1 hidden min-[950px]:flex min-[950px]:items-center min-[950px]:gap-0.5"
               aria-label="Primary"
             >
-              <div className="flex items-center gap-0.5 rounded-xl border border-border/70 bg-border-subtle/40 p-1 dark:bg-border-subtle/20">
+              <div className="flex items-center gap-0.5 rounded-lg border border-border/70 bg-border-subtle/40 p-1 dark:bg-border-subtle/20">
                 {isAdmin
                   ? adminNavGroups.map((group, idx) => {
                       if (group.type === 'single') {
@@ -346,7 +325,7 @@ export function AppHeader({
                           {openDropdown === dropdownId && (
                             <div
                               role="menu"
-                              className="absolute left-0 top-full z-50 mt-2 w-56 overflow-hidden rounded-xl border border-border bg-surface-elevated py-1.5 shadow-lifted animate-in-ui"
+                              className="absolute left-0 top-full z-50 mt-2 w-56 overflow-hidden rounded-lg border border-border bg-surface-elevated py-1.5 shadow-lifted animate-in-ui"
                             >
                               <p className="px-3 pb-1.5 pt-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-foreground-subtle">
                                 {group.label}
@@ -390,7 +369,7 @@ export function AppHeader({
             <button
               type="button"
               onClick={() => chrome.openCommandPalette()}
-              className="flex h-9 w-full max-w-md items-center gap-2 rounded-xl border border-border/80 bg-border-subtle/50 px-3 text-sm text-foreground-muted shadow-sm transition-colors hover:border-border hover:bg-border-subtle hover:text-foreground"
+              className="flex h-9 w-full max-w-md items-center gap-2 rounded-lg border border-border bg-border-subtle/50 px-3 text-sm text-foreground-muted shadow-none transition-colors hover:border-border hover:bg-border-subtle hover:text-foreground"
             >
               <svg className="h-4 w-4 shrink-0 opacity-60" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
                 <path
@@ -428,7 +407,7 @@ export function AppHeader({
             </Button>
           )}
 
-          <div className="flex items-center gap-0.5 rounded-xl border border-border/70 bg-border-subtle/30 p-0.5 dark:bg-border-subtle/15">
+          <div className="flex items-center gap-0.5 rounded-lg border border-border/70 bg-border-subtle/30 p-0.5 dark:bg-border-subtle/15">
             <div className="relative" ref={notifRef}>
               <button
                 type="button"
@@ -457,14 +436,14 @@ export function AppHeader({
                 {unread > 0 && (
                   <Badge
                     variant="danger"
-                    className="absolute -right-0.5 -top-0.5 min-w-[1.1rem] justify-center px-1 py-0 text-[10px] shadow-sm"
+                    className="absolute -right-0.5 -top-0.5 min-w-[1.1rem] justify-center px-1 py-0 text-[10px] shadow-none"
                   >
                     {unread > 99 ? '99+' : unread}
                   </Badge>
                 )}
               </button>
               {notifOpen && (
-                <div className="absolute right-0 top-full z-50 mt-2 w-80 overflow-hidden rounded-xl border border-border bg-surface shadow-lifted animate-in-ui sm:w-96">
+                <div className="fixed inset-x-4 top-16 z-50 mt-2 overflow-hidden sm:absolute sm:left-auto sm:right-0 sm:top-full rounded-lg border border-border bg-surface shadow-lifted animate-in-ui sm:w-96">
                   <div className="flex items-center justify-between border-b border-border bg-border-subtle/40 px-3.5 py-2.5">
                     <p className="text-sm font-semibold tracking-tight text-foreground">Notifications</p>
                     {unread > 0 && (

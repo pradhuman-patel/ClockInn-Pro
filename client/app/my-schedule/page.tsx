@@ -179,14 +179,14 @@ export default function MySchedulePage() {
 
   return (
     <Layout>
-      <div className="mx-auto max-w-[1400px] space-y-6 px-4 py-6 sm:px-0">
+      <div className="mx-auto max-w-[1400px] space-y-8">
         {/* Header + week nav */}
         <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h1 className="text-3xl font-semibold tracking-tight text-slate-900">My Schedule</h1>
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground">My Schedule</h1>
             <p className="mt-1 text-sm text-slate-500">{weekRangeLabel}</p>
           </div>
-          <div className="inline-flex items-center gap-1 self-start rounded-xl border border-slate-200/80 bg-white p-1 shadow-sm">
+          <div className="inline-flex items-center gap-1 self-start rounded-lg border border-border bg-surface p-1 shadow-none">
             <button
               type="button"
               onClick={() => setCurrentWeek(subWeeks(currentWeek, 1))}
@@ -219,10 +219,10 @@ export default function MySchedulePage() {
         </header>
 
         {/* Week summary strip */}
-        <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-4 border-y border-slate-200/80 py-5">
+        <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-4 border-y border-border py-5">
           <div className="flex flex-wrap items-end gap-x-10 gap-y-4">
             <div>
-              <p className="text-xs font-medium uppercase tracking-[0.14em] text-slate-400">Shifts</p>
+              <p className="text-xs font-medium uppercase tracking-[0.14em] text-foreground-muted">Shifts</p>
               {loading ? (
                 <div className="mt-2 h-8 w-10 animate-pulse rounded bg-slate-200" />
               ) : (
@@ -232,7 +232,7 @@ export default function MySchedulePage() {
               )}
             </div>
             <div>
-              <p className="text-xs font-medium uppercase tracking-[0.14em] text-slate-400">Hours</p>
+              <p className="text-xs font-medium uppercase tracking-[0.14em] text-foreground-muted">Hours</p>
               {loading ? (
                 <div className="mt-2 h-8 w-14 animate-pulse rounded bg-slate-200" />
               ) : (
@@ -242,7 +242,7 @@ export default function MySchedulePage() {
               )}
             </div>
             <div>
-              <p className="text-xs font-medium uppercase tracking-[0.14em] text-slate-400">Approved</p>
+              <p className="text-xs font-medium uppercase tracking-[0.14em] text-foreground-muted">Approved</p>
               {loading ? (
                 <div className="mt-2 h-8 w-10 animate-pulse rounded bg-slate-200" />
               ) : (
@@ -270,11 +270,11 @@ export default function MySchedulePage() {
         </div>
 
         {/* Week grid */}
-        <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
+        <div className="overflow-hidden rounded-lg border border-border bg-surface shadow-none">
           <div className="overflow-x-auto">
             <div className="min-w-[1260px]">
               {/* Day headers */}
-              <div className="grid grid-cols-7 border-b border-slate-200/80">
+              <div className="grid grid-cols-7 border-b border-border">
                 {weekDays.map((day) => {
                   const isToday = isSameDay(day, new Date())
                   return (
@@ -290,7 +290,7 @@ export default function MySchedulePage() {
                         className={
                           isToday
                             ? 'text-[11px] font-semibold uppercase tracking-wider text-sky-600'
-                            : 'text-[11px] font-semibold uppercase tracking-wider text-slate-400'
+                            : 'text-[11px] font-semibold uppercase tracking-wider text-foreground-muted'
                         }
                       >
                         {isToday ? 'Today' : format(day, 'EEE')}
@@ -298,7 +298,7 @@ export default function MySchedulePage() {
                       <p
                         className={
                           isToday
-                            ? 'mx-auto mt-1.5 flex h-8 w-8 items-center justify-center rounded-full bg-sky-500 text-sm font-semibold text-white'
+                            ? 'mx-auto mt-1.5 flex h-8 w-8 items-center justify-center rounded-md bg-accent text-sm font-semibold text-white'
                             : 'mt-1.5 text-lg font-semibold tabular-nums text-slate-900'
                         }
                       >
@@ -317,8 +317,8 @@ export default function MySchedulePage() {
                         key={`skel-${day.toISOString()}`}
                         className="min-h-[280px] min-w-[180px] space-y-2 border-r border-slate-100 p-3 last:border-r-0"
                       >
-                        <div className="h-16 animate-pulse rounded-xl bg-slate-100" />
-                        <div className="h-12 animate-pulse rounded-xl bg-slate-50" />
+                        <div className="h-16 animate-pulse rounded-lg bg-slate-100" />
+                        <div className="h-12 animate-pulse rounded-lg bg-slate-50" />
                       </div>
                     ))
                   : weekDays.map((day) => {
@@ -330,7 +330,7 @@ export default function MySchedulePage() {
                           className={
                             isToday
                               ? 'min-h-[280px] min-w-[180px] border-r border-sky-100 bg-sky-50/40 p-3 last:border-r-0'
-                              : 'min-h-[280px] min-w-[180px] border-r border-slate-100 bg-white p-3 last:border-r-0'
+                              : 'min-h-[280px] min-w-[180px] border-r border-slate-100 bg-surface p-3 last:border-r-0'
                           }
                         >
                           {dayShifts.length === 0 ? (
@@ -348,7 +348,7 @@ export default function MySchedulePage() {
                                 return (
                                   <div
                                     key={shift.id}
-                                    className={`rounded-xl border px-2.5 py-2.5 shadow-sm ${periodStyle.card} ${muted ? 'opacity-70' : ''}`}
+                                    className={`rounded-lg border px-2.5 py-2.5 shadow-none ${periodStyle.card} ${muted ? 'opacity-70' : ''}`}
                                   >
                                     <p className="whitespace-nowrap text-[12px] font-medium tabular-nums leading-tight">
                                       {formatTime12h(shift.start_time)}
@@ -400,7 +400,7 @@ export default function MySchedulePage() {
         </div>
 
         {!loading && weekShifts.length === 0 && (
-          <p className="text-center text-sm text-slate-400">No shifts scheduled this week.</p>
+          <p className="text-center text-sm text-foreground-muted">No shifts scheduled this week.</p>
         )}
       </div>
     </Layout>

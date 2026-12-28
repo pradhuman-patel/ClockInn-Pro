@@ -1,5 +1,8 @@
 'use client'
 
+import { ListRowsSkeleton } from '@/components/ui/Skeleton'
+import { DetailSkeleton } from '@/components/ui/Skeleton'
+
 import { useCallback, useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import api from '@/lib/api'
@@ -239,14 +242,14 @@ export default function EmailSettingsPage() {
   if (!authReady) {
     return (
       <div className="flex min-h-[40vh] items-center justify-center">
-        <div className="h-10 w-10 animate-spin rounded-full border-2 border-accent border-t-transparent" />
+        <DetailSkeleton />
       </div>
     )
   }
 
   return (
     <>
-      <div className="mx-auto max-w-6xl space-y-6">
+      <div className="mx-auto max-w-6xl space-y-8">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground">Email Service</h1>
           <p className="mt-1 text-sm text-foreground-muted">
@@ -411,7 +414,7 @@ export default function EmailSettingsPage() {
                     {deliveryLoading && deliveryLogs.length === 0 ? (
                       <tr>
                         <td colSpan={5} className="px-4 py-10 text-center text-foreground-muted">
-                          Loading delivery logs…
+                          <ListRowsSkeleton label="Loading delivery logs" />
                         </td>
                       </tr>
                     ) : deliveryLogs.length === 0 ? (
@@ -473,7 +476,7 @@ export default function EmailSettingsPage() {
             }
           >
             {detailLoading ? (
-              <p className="py-6 text-center text-sm text-foreground-muted">Loading details…</p>
+              <ListRowsSkeleton label="Loading email details" count={2} />
             ) : detail ? (
               <div className="space-y-5 text-sm">
                 <div className="grid gap-3 sm:grid-cols-2">

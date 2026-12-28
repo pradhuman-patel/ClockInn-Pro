@@ -1,5 +1,7 @@
 'use client'
 
+import { DetailSkeleton } from '@/components/ui/Skeleton'
+
 import { useState, useEffect } from 'react'
 import { useRouter, useParams } from 'next/navigation'
 import Link from 'next/link'
@@ -279,7 +281,7 @@ export default function DeveloperCompanyPage() {
   if (loading) {
     return (
         <div className="min-h-[40vh] flex items-center justify-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600" />
+          <DetailSkeleton />
         </div>
     )
   }
@@ -418,12 +420,12 @@ export default function DeveloperCompanyPage() {
                     setSavingEmailVerification(false)
                   }
                 }}
-                className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:opacity-50 ${
+                className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-md border-2 border-transparent transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:opacity-50 ${
                   s.email_verification_required !== false ? 'bg-blue-600' : 'bg-slate-200'
                 }`}
               >
                 <span
-                  className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition ${
+                  className={`pointer-events-none inline-block h-5 w-5 transform rounded-md bg-white ring-0 transition ${
                     s.email_verification_required !== false ? 'translate-x-5' : 'translate-x-1'
                   }`}
                 />
@@ -542,7 +544,7 @@ export default function DeveloperCompanyPage() {
                     setSavingGeofence(false)
                   }
                 }}
-                className="px-3 py-1.5 bg-blue-600 text-white text-sm rounded hover:bg-blue-700 disabled:opacity-50"
+                className="px-3 py-1.5 bg-accent text-white text-sm rounded hover:bg-accent-hover disabled:opacity-50"
               >
                 {savingGeofence ? 'Saving…' : 'Save location'}
               </button>
@@ -641,7 +643,7 @@ export default function DeveloperCompanyPage() {
                     setSavingKioskNetwork(false)
                   }
                 }}
-                className="px-3 py-1.5 bg-blue-600 text-white text-sm rounded hover:bg-blue-700 disabled:opacity-50"
+                className="px-3 py-1.5 bg-accent text-white text-sm rounded hover:bg-accent-hover disabled:opacity-50"
               >
                 {savingKioskNetwork ? 'Saving…' : 'Save'}
               </button>
@@ -785,7 +787,7 @@ export default function DeveloperCompanyPage() {
             onClick={() => closeAddUserModal()}
           >
             <div
-              className="relative w-full max-w-lg rounded-2xl border border-slate-200 bg-white shadow-xl p-6 max-h-[90vh] overflow-y-auto"
+              className="relative w-full max-w-lg rounded-lg border border-border bg-surface shadow-none p-6 max-h-[90vh] overflow-y-auto"
               role="dialog"
               aria-modal="true"
               onClick={(e) => e.stopPropagation()}
@@ -796,7 +798,7 @@ export default function DeveloperCompanyPage() {
                   type="button"
                   onClick={() => closeAddUserModal()}
                   disabled={addUserSubmitting}
-                  className="text-slate-400 hover:text-slate-600 text-xl leading-none px-1 disabled:opacity-50"
+                  className="text-foreground-muted hover:text-slate-600 text-xl leading-none px-1 disabled:opacity-50"
                   aria-label="Close"
                 >
                   ×
@@ -914,7 +916,7 @@ export default function DeveloperCompanyPage() {
                   <button
                     type="submit"
                     disabled={addUserSubmitting}
-                    className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-md text-sm font-medium hover:bg-blue-700 disabled:opacity-50"
+                    className="flex-1 px-4 py-2 bg-accent text-white rounded-md text-sm font-medium hover:bg-accent-hover disabled:opacity-50"
                   >
                     {addUserSubmitting ? 'Creating…' : 'Create User'}
                   </button>
@@ -926,7 +928,7 @@ export default function DeveloperCompanyPage() {
 
         {tempCredsModal && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm">
-            <div className="relative w-full max-w-md rounded-2xl border border-slate-200 bg-white shadow-xl p-6" role="dialog" aria-modal="true">
+            <div className="relative w-full max-w-md rounded-lg border border-border bg-surface shadow-none p-6" role="dialog" aria-modal="true">
               <h3 className="text-lg font-semibold text-slate-900 mb-2">Temporary password</h3>
               <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-md p-3 mb-4">
                 This password will not be shown again. Save it or share with the user securely.
@@ -955,7 +957,7 @@ export default function DeveloperCompanyPage() {
                 <button
                   type="button"
                   onClick={() => setTempCredsModal(null)}
-                  className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-md text-sm font-medium hover:bg-blue-700"
+                  className="flex-1 px-4 py-2 bg-accent text-white rounded-md text-sm font-medium hover:bg-accent-hover"
                 >
                   Done
                 </button>

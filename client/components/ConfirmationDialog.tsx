@@ -62,7 +62,7 @@ export default function ConfirmationDialog({
       onClick={onCancel}
     >
       <div
-        className="w-full max-w-[280px] rounded-xl border border-slate-200 bg-white p-4 shadow-lg"
+        className="w-full max-w-[280px] rounded-lg border border-border bg-surface p-4 shadow-none"
         role="dialog"
         aria-modal="true"
         aria-labelledby="confirm-dialog-title"
@@ -71,7 +71,7 @@ export default function ConfirmationDialog({
         {showIcon && (
           <div className="mb-2.5 flex justify-center">
             <div
-              className={`flex h-8 w-8 items-center justify-center rounded-full ${
+              className={`flex h-8 w-8 items-center justify-center rounded-md ${
                 type === 'warning' ? 'bg-amber-50 text-amber-600' : 'bg-red-50 text-red-500'
               }`}
             >
@@ -112,7 +112,7 @@ export default function ConfirmationDialog({
             <button
               type="button"
               onClick={onCancel}
-              className="flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50"
+              className="flex-1 rounded-lg border border-border bg-surface px-3 py-2 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50"
             >
               {cancelText}
             </button>

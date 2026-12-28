@@ -1,5 +1,7 @@
 'use client'
 
+import { AuthSkeleton } from '@/components/ui/Skeleton'
+
 import { useState, Suspense } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -22,14 +24,7 @@ const emailSchema = z.object({
 type EmailForm = z.infer<typeof emailSchema>
 
 function AuthLoadingFallback() {
-  return (
-    <div className="flex min-h-screen items-center justify-center bg-page">
-      <div
-        className="h-9 w-9 animate-spin rounded-full border-2 border-border border-t-accent"
-        aria-hidden
-      />
-    </div>
-  )
+  return <AuthSkeleton />
 }
 
 function ForgotPasswordContent() {
@@ -66,15 +61,6 @@ function ForgotPasswordContent() {
 
   return (
     <AuthShell
-      eyebrow="Account recovery"
-      headline="Reset your password"
-      description="We’ll email a short verification code to the address on your account. Check spam if you don’t see it."
-      bullets={[
-        'Codes go only to your registered work email',
-        'Expires in 15 minutes for security',
-        'You’ll set a new password after verifying',
-      ]}
-      mobileSubtitle="Forgot password"
       formTitle="Forgot password"
       formDescription={
         <>
@@ -91,7 +77,7 @@ function ForgotPasswordContent() {
       <form onSubmit={emailForm.handleSubmit(onSubmit)} className="space-y-5">
         {error && (
           <div
-            className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-3 dark:border-red-500/30 dark:bg-red-500/10"
+            className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-3 dark:border-red-500/30 dark:bg-red-500/10"
             role="alert"
           >
             <p className="text-sm text-red-800 dark:text-red-200">{error}</p>

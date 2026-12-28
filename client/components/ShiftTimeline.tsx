@@ -244,17 +244,17 @@ export function ShiftTimeline({
 
   if (loading) {
     return (
-      <div className="bg-white p-4 min-h-[400px]">
+      <div className="bg-surface p-4 min-h-[400px]">
         <div className="h-[480px] animate-pulse rounded-lg bg-slate-100" />
       </div>
     )
   }
 
   return (
-    <div className="overflow-x-auto overflow-y-auto bg-white">
+    <div className="overflow-x-auto overflow-y-auto bg-surface">
       <div className="flex w-full min-w-0" style={{ minHeight: TOTAL_HEIGHT + HEADER_HEIGHT }}>
         <div
-          className="flex-shrink-0 sticky left-0 z-20 border-r border-slate-200 bg-white"
+          className="flex-shrink-0 sticky left-0 z-20 border-r border-border bg-surface"
           style={{ width: TIME_COL_WIDTH }}
         >
           <div className="border-b border-slate-200" style={{ height: HEADER_HEIGHT }} />
@@ -265,7 +265,7 @@ export function ShiftTimeline({
                 className="absolute left-0 right-0 flex items-start justify-end pr-2 pt-0.5 border-t border-slate-100"
                 style={{ top: hour * HOUR_HEIGHT, height: SLOT_HEIGHT }}
               >
-                <span className="text-[11px] tabular-nums text-slate-400">
+                <span className="text-[11px] tabular-nums text-foreground-muted">
                   {displayHourToLabel(hour, dayStartHour)}
                 </span>
               </div>
@@ -283,7 +283,7 @@ export function ShiftTimeline({
           return (
             <div
               key={dayKey}
-              className="flex-1 min-w-0 relative border-r border-slate-100 last:border-r-0 bg-white"
+              className="flex-1 min-w-0 relative border-r border-slate-100 last:border-r-0 bg-surface"
               style={{
                 height: TOTAL_HEIGHT + HEADER_HEIGHT,
                 overflow: 'visible',
@@ -291,14 +291,14 @@ export function ShiftTimeline({
               }}
             >
               <div
-                className="sticky top-0 z-10 flex flex-col items-center justify-center border-b border-slate-200 bg-white"
+                className="sticky top-0 z-10 flex flex-col items-center justify-center border-b border-border bg-surface"
                 style={{ height: HEADER_HEIGHT }}
               >
-                <span className="text-[10px] font-medium uppercase text-slate-400">
+                <span className="text-[10px] font-medium uppercase text-foreground-muted">
                   {format(day, 'EEE')}
                 </span>
                 {isToday ? (
-                  <span className="mt-0.5 inline-flex h-6 w-6 items-center justify-center rounded-full bg-slate-900 text-xs font-semibold text-white tabular-nums">
+                  <span className="mt-0.5 inline-flex h-6 w-6 items-center justify-center rounded-md bg-border-subtle text-xs font-semibold text-foreground tabular-nums">
                     {format(day, 'd')}
                   </span>
                 ) : (
@@ -415,7 +415,7 @@ export function ShiftTimeline({
             if (norm.invalid) {
               return (
                 <div
-                  className="fixed z-[100] pointer-events-none rounded-lg border border-slate-200 bg-white px-3 py-2 shadow-lg max-w-[240px]"
+                  className="fixed z-[100] pointer-events-none rounded-lg border border-border bg-surface px-3 py-2 shadow-none max-w-[240px]"
                   style={tooltipStyle}
                 >
                   <div className="text-sm font-medium text-slate-900">{shift.employee_name}</div>
@@ -426,7 +426,7 @@ export function ShiftTimeline({
             const { startAt, endAt, durationMinutes } = norm
             return (
               <div
-                className="fixed z-[100] pointer-events-none rounded-lg border border-slate-200 bg-white px-3 py-2 shadow-lg max-w-[240px]"
+                className="fixed z-[100] pointer-events-none rounded-lg border border-border bg-surface px-3 py-2 shadow-none max-w-[240px]"
                 style={tooltipStyle}
               >
                 <div className="text-sm font-medium text-slate-900">{shift.employee_name}</div>

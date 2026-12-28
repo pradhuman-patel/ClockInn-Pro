@@ -1,5 +1,7 @@
 'use client'
 
+import { AuthSkeleton } from '@/components/ui/Skeleton'
+
 import { useState, useRef, useEffect, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
@@ -10,14 +12,7 @@ import { Button } from '@/components/ui/Button'
 const OTP_STORAGE_KEY = 'forgot_password_otp'
 
 function AuthLoadingFallback() {
-  return (
-    <div className="flex min-h-screen items-center justify-center bg-page">
-      <div
-        className="h-9 w-9 animate-spin rounded-full border-2 border-border border-t-accent"
-        aria-hidden
-      />
-    </div>
-  )
+  return <AuthSkeleton />
 }
 
 function VerifyCodeContent() {
@@ -118,15 +113,6 @@ function VerifyCodeContent() {
 
   return (
     <AuthShell
-      eyebrow="Account recovery"
-      headline="Check your inbox"
-      description="Enter the 6-digit code we sent to your registered email, then choose a new password."
-      bullets={[
-        'Code expires in 15 minutes',
-        'Check spam if you don’t see the email',
-        'You can resend after a short wait',
-      ]}
-      mobileSubtitle="Verify code"
       formTitle="Enter verification code"
       formDescription={
         <>
@@ -142,7 +128,7 @@ function VerifyCodeContent() {
       <div className="space-y-5">
         {error && (
           <div
-            className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-3 dark:border-red-500/30 dark:bg-red-500/10"
+            className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-3 dark:border-red-500/30 dark:bg-red-500/10"
             role="alert"
           >
             <p className="text-sm text-red-800 dark:text-red-200">{error}</p>
@@ -150,10 +136,7 @@ function VerifyCodeContent() {
         )}
 
         <div>
-          <label className="mb-3 block text-center text-sm font-medium text-foreground-muted">
-            Verification code
-          </label>
-          <div className="flex justify-center gap-2" onPaste={handlePaste}>
+          <div role="group" aria-label="Verification code" className="grid grid-cols-6 gap-2" onPaste={handlePaste}>
             {pin.map((digit, i) => (
               <input
                 key={i}
@@ -168,7 +151,7 @@ function VerifyCodeContent() {
                 onKeyDown={(e) => handlePinKeyDown(i, e)}
                 disabled={loading}
                 aria-label={`Digit ${i + 1}`}
-                className="h-12 w-11 rounded-xl border border-border bg-surface text-center text-lg font-semibold text-foreground shadow-sm transition focus:border-transparent focus:outline-none focus:ring-2 focus:ring-accent disabled:opacity-60 sm:h-14 sm:w-12 sm:text-xl"
+                className="h-12 w-full min-w-0 rounded-md border border-border bg-surface text-center text-lg font-semibold text-foreground shadow-none transition focus:border-transparent focus:outline-none focus:ring-2 focus:ring-accent disabled:opacity-60 sm:h-14 sm:text-xl"
               />
             ))}
           </div>

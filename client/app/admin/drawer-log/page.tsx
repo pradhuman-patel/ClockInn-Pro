@@ -3,7 +3,6 @@
 import { useEffect, useState, useCallback, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
 import Layout from '@/components/Layout'
-import PageAtmosphere from '@/components/PageAtmosphere'
 import api from '@/lib/api'
 import { getCurrentUser, User } from '@/lib/auth'
 import { addWeeks, endOfWeek, format, startOfWeek } from 'date-fns'
@@ -49,6 +48,7 @@ type MarketplaceSaleRow = {
   label: string
   price_cents: number
   qty: number
+  amount_cents?: number
   payment?: 'cash' | 'card'
 }
 
@@ -123,8 +123,8 @@ function StatCard({
           : 'text-slate-900'
 
   return (
-    <div className="rounded-2xl border border-slate-200/80 bg-white px-5 py-4 shadow-sm">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+    <div className="min-w-0 px-2 py-3">
+      <p className="text-xs font-medium text-foreground-muted">
         {label}
       </p>
       <p className={`mt-1 text-2xl font-semibold tracking-tight tabular-nums ${valueClass}`}>
@@ -458,13 +458,13 @@ export default function AdminShiftLogPage() {
       <Layout>
         <div className="relative mx-auto max-w-6xl py-16">
           <div className="space-y-3">
-            <div className="h-40 animate-pulse rounded-2xl bg-slate-200/80" />
+            <div className="h-40 animate-pulse rounded-lg bg-slate-200/80" />
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
               {[0, 1, 2, 3].map((i) => (
-                <div key={i} className="h-20 animate-pulse rounded-2xl bg-slate-100" />
+                <div key={i} className="h-20 animate-pulse rounded-lg bg-slate-100" />
               ))}
             </div>
-            <div className="h-72 animate-pulse rounded-2xl bg-slate-100" />
+            <div className="h-72 animate-pulse rounded-lg bg-slate-100" />
           </div>
         </div>
       </Layout>
@@ -474,30 +474,13 @@ export default function AdminShiftLogPage() {
   return (
     <Layout>
       <div className="relative mx-auto max-w-6xl">
-        <PageAtmosphere />
 
-        <div className="relative space-y-6 pb-8">
-          <header className="overflow-hidden rounded-2xl border border-slate-800/10 shadow-[0_20px_50px_-28px_rgba(15,23,42,0.45)]">
-            <div className="relative bg-slate-900 px-5 py-6 sm:px-7 sm:py-8 text-white">
-              <div
-                aria-hidden
-                className="absolute inset-0 opacity-40"
-                style={{
-                  backgroundImage:
-                    'radial-gradient(circle at 12% 20%, rgba(45,212,191,0.28), transparent 42%), radial-gradient(circle at 88% 10%, rgba(59,130,246,0.22), transparent 36%)',
-                }}
-              />
-              <div
-                aria-hidden
-                className="absolute inset-y-0 right-0 w-1/2 opacity-[0.07]"
-                style={{
-                  backgroundImage:
-                    'repeating-linear-gradient(-32deg, transparent, transparent 10px, white 10px, white 11px)',
-                }}
-              />
+        <div className="relative space-y-8 pb-8">
+          <header className="workspace-title">
+            <div>
               <div className="relative flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
                 <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">
+                  <p className="text-xs font-medium text-foreground-muted">
                     Logs · Cash drawer
                   </p>
                   <div className="mt-2 flex items-center gap-2">
@@ -507,23 +490,23 @@ export default function AdminShiftLogPage() {
                     <InfoTip
                       label="About Drawer Log"
                       content="Each week, verify Drop and Sales on every finished session. Open shifts stay unverifiable until closed."
-                      buttonClassName="border-slate-500 text-slate-300 hover:border-slate-300 hover:bg-white/10 hover:text-white"
+                      buttonClassName="border-slate-500 text-foreground-muted hover:border-slate-300 hover:bg-border-subtle hover:text-foreground"
                     />
                   </div>
-                  <p className="mt-2 max-w-md text-sm text-slate-300 leading-relaxed">
+                  <p className="mt-2 max-w-md text-sm text-foreground-muted leading-relaxed">
                     End-of-week check: confirm Drop and Sales for each finished drawer session.
                   </p>
-                  <p className="mt-3 text-sm font-medium text-teal-200/90 tabular-nums">
+                  <p className="mt-3 text-sm font-medium text-foreground-muted tabular-nums">
                     {weekRangeLabel}
                   </p>
                 </div>
                 <div className="flex flex-col items-stretch sm:items-end gap-3 shrink-0">
                   {sessionStats.unverified > 0 && verifiedFilter !== 'true' && (
                     <div className="sm:text-right">
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">
+                      <p className="text-xs font-medium text-foreground-muted">
                         Unverified
                       </p>
-                      <p className="mt-1 text-3xl sm:text-4xl font-semibold tabular-nums tracking-tight leading-none text-amber-200">
+                      <p className="mt-1 text-3xl sm:text-4xl font-semibold tabular-nums tracking-tight leading-none text-amber-800 dark:text-amber-300">
                         {sessionStats.unverified}
                       </p>
                     </div>
@@ -533,7 +516,7 @@ export default function AdminShiftLogPage() {
                       type="button"
                       onClick={() => handleExport('pdf')}
                       disabled={exporting}
-                      className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-3.5 py-2.5 text-sm font-medium text-slate-100 hover:bg-white/10 disabled:opacity-50"
+                      className="inline-flex items-center gap-2 rounded-lg border border-border bg-surface px-3.5 py-2.5 text-sm font-medium text-foreground-muted hover:bg-border-subtle disabled:opacity-50"
                     >
                       View PDF
                     </button>
@@ -541,7 +524,7 @@ export default function AdminShiftLogPage() {
                       type="button"
                       onClick={() => handleExport('xlsx')}
                       disabled={exporting}
-                      className="inline-flex items-center gap-2 rounded-xl bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-900 hover:bg-slate-100 disabled:opacity-50 shadow-sm"
+                      className="inline-flex items-center gap-2 rounded-lg bg-accent px-3.5 py-2.5 text-sm font-semibold text-white hover:bg-accent-hover disabled:opacity-50 shadow-none"
                     >
                       Export Excel
                     </button>
@@ -577,7 +560,7 @@ export default function AdminShiftLogPage() {
           </div>
 
           {activeDrawer && (
-            <div className="flex flex-col gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-4 dark:border-emerald-400/30 dark:bg-emerald-950/70 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-4 dark:border-emerald-400/30 dark:bg-emerald-950/70 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex min-w-0 items-start gap-3">
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-900 text-xs font-semibold text-white dark:bg-emerald-400 dark:text-slate-950">
                   {initials(activeDrawer.employee_name)}
@@ -603,7 +586,7 @@ export default function AdminShiftLogPage() {
                 type="button"
                 onClick={() => setShowCloseActiveDialog(true)}
                 disabled={closingActive}
-                className="shrink-0 rounded-xl bg-slate-900 px-3.5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-slate-800 disabled:opacity-50 dark:bg-emerald-400 dark:text-slate-950 dark:hover:bg-emerald-300"
+                className="shrink-0 rounded-lg bg-slate-900 px-3.5 py-2.5 text-sm font-semibold text-white shadow-none hover:bg-slate-800 disabled:opacity-50 dark:bg-emerald-400 dark:text-slate-950 dark:hover:bg-emerald-300"
               >
                 Close active drawer
               </button>
@@ -611,7 +594,7 @@ export default function AdminShiftLogPage() {
           )}
 
           {forgotPunchCount > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-amber-200/80 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+            <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-amber-200/80 bg-amber-50 px-4 py-3 text-sm text-amber-950">
               <span className="font-semibold">
                 {forgotPunchCount} forgot punch-out{forgotPunchCount === 1 ? '' : 's'}
               </span>
@@ -622,9 +605,9 @@ export default function AdminShiftLogPage() {
             </div>
           )}
 
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm space-y-4">
+          <div className="rounded-lg border border-border bg-surface p-4 shadow-none space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-              <div className="inline-flex rounded-xl border border-slate-200 p-1 bg-slate-50/80">
+              <div className="inline-flex rounded-lg border border-border p-1 bg-slate-50/80">
                 {(
                   [
                     { value: 'false', label: 'Unverified' },
@@ -638,7 +621,7 @@ export default function AdminShiftLogPage() {
                     onClick={() => setVerifiedFilter(opt.value)}
                     className={`rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors ${
                       verifiedFilter === opt.value
-                        ? 'bg-slate-900 text-white shadow-sm'
+                        ? 'bg-slate-900 text-white shadow-none'
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
@@ -649,7 +632,7 @@ export default function AdminShiftLogPage() {
               <button
                 type="button"
                 onClick={() => setWeekStart(startOfWeek(new Date(), { weekStartsOn: 1 }))}
-                className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50"
+                className="rounded-lg border border-border bg-surface px-3.5 py-2 text-sm font-semibold text-slate-700 shadow-none hover:bg-slate-50"
               >
                 This week
               </button>
@@ -657,10 +640,10 @@ export default function AdminShiftLogPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400 mb-1.5">
+                <label className="block text-xs font-medium text-foreground-muted mb-1.5">
                   Week
                 </label>
-                <div className="flex items-center rounded-xl border border-slate-200 overflow-hidden shadow-sm">
+                <div className="flex items-center rounded-lg border border-border overflow-hidden shadow-none">
                   <button
                     type="button"
                     onClick={() => setWeekStart((w) => addWeeks(w, -1))}
@@ -671,7 +654,7 @@ export default function AdminShiftLogPage() {
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
                     </svg>
                   </button>
-                  <div className="flex-1 px-3 py-2.5 border-x border-slate-200 bg-white text-center">
+                  <div className="flex-1 px-3 py-2.5 border-x border-border bg-surface text-center">
                     <span className="text-sm font-semibold text-slate-900 tabular-nums">
                       {format(weekStart, 'MMM d')} – {format(weekEnd, 'MMM d, yyyy')}
                     </span>
@@ -689,13 +672,13 @@ export default function AdminShiftLogPage() {
                 </div>
               </div>
               <div>
-                <label className="block text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400 mb-1.5">
+                <label className="block text-xs font-medium text-foreground-muted mb-1.5">
                   Status
                 </label>
                 <select
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value)}
-                  className="block w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-sm focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-300"
+                  className="block w-full rounded-lg border border-border bg-surface px-3.5 py-2.5 text-sm text-slate-900 shadow-none focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-300"
                 >
                   <option value="">All statuses</option>
                   <option value="OPEN">Open</option>
@@ -706,7 +689,7 @@ export default function AdminShiftLogPage() {
             </div>
           </div>
 
-          <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
+          <div className="overflow-hidden rounded-lg border border-border bg-surface shadow-none">
             <div className="px-5 py-3.5 border-b border-slate-100">
               <p className="text-sm font-semibold text-slate-900">Sessions</p>
               <p className="text-xs text-slate-500 mt-0.5">
@@ -746,28 +729,28 @@ export default function AdminShiftLogPage() {
                   </colgroup>
                   <thead>
                     <tr className="border-b border-slate-100">
-                      <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+                      <th className="px-4 py-3 text-left text-xs font-medium text-foreground-muted">
                         Date
                       </th>
-                      <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+                      <th className="px-4 py-3 text-left text-xs font-medium text-foreground-muted">
                         Employee
                       </th>
-                      <th className="px-4 py-3 text-right text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+                      <th className="px-4 py-3 text-right text-xs font-medium text-foreground-muted">
                         Start
                       </th>
-                      <th className="px-4 py-3 text-right text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+                      <th className="px-4 py-3 text-right text-xs font-medium text-foreground-muted">
                         After drop
                       </th>
-                      <th className="px-4 py-3 text-right text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+                      <th className="px-4 py-3 text-right text-xs font-medium text-foreground-muted">
                         Drop
                       </th>
-                      <th className="px-4 py-3 text-right text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+                      <th className="px-4 py-3 text-right text-xs font-medium text-foreground-muted">
                         Sales
                       </th>
-                      <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+                      <th className="px-4 py-3 text-left text-xs font-medium text-foreground-muted">
                         Status
                       </th>
-                      <th className="px-4 py-3 text-right text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+                      <th className="px-4 py-3 text-right text-xs font-medium text-foreground-muted">
                         Actions
                       </th>
                     </tr>
@@ -799,7 +782,7 @@ export default function AdminShiftLogPage() {
                             <td className="px-4 py-3.5 align-middle text-left text-sm text-slate-700 tabular-nums whitespace-nowrap">
                               {format(new Date(session.start_counted_at), 'MMM d')}
                               {session.clock_in_at && (
-                                <span className="block text-xs text-slate-400">
+                                <span className="block text-xs text-foreground-muted">
                                   {format(new Date(session.clock_in_at), 'h:mma')}
                                   {session.clock_out_at
                                     ? ` – ${format(new Date(session.clock_out_at), 'h:mma')}`
@@ -861,14 +844,14 @@ export default function AdminShiftLogPage() {
                                 <button
                                   type="button"
                                   onClick={() => handleViewFullDetails(session)}
-                                  className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-white/15 dark:text-slate-200 dark:hover:bg-white/10"
+                                  className="rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-white/15 dark:text-slate-200 dark:hover:bg-white/10"
                                 >
                                   Details
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => handleEdit(session)}
-                                  className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                                  className="rounded-lg p-1.5 text-foreground-muted hover:bg-slate-100 hover:text-slate-700"
                                   title="Edit"
                                 >
                                   <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -907,11 +890,11 @@ export default function AdminShiftLogPage() {
               }}
             />
             <div className="fixed inset-y-0 right-0 flex max-w-full pl-10">
-              <div className="flex w-screen max-w-lg flex-col overflow-hidden bg-white shadow-2xl">
+              <div className="flex w-screen max-w-lg flex-col overflow-hidden bg-surface shadow-none">
                 <div className="shrink-0 border-b border-slate-800/10 bg-slate-900 px-5 py-4 text-white">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-foreground-muted">
                         Drawer detail
                       </p>
                       <h2 className="mt-1 truncate text-xl font-semibold tracking-tight">
@@ -927,7 +910,7 @@ export default function AdminShiftLogPage() {
                         setShowDetailPanel(false)
                         setDetailSession(null)
                       }}
-                      className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white"
+                      className="rounded-lg p-1.5 text-foreground-muted hover:bg-white/10 hover:text-white"
                       aria-label="Close"
                     >
                       <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -939,7 +922,7 @@ export default function AdminShiftLogPage() {
 
                 <div className="flex-1 space-y-5 overflow-y-auto p-5">
                   {isForgotPunchOutReview(detailSession) && (
-                    <div className="flex items-center justify-between gap-3 rounded-xl border border-amber-200/80 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+                    <div className="flex items-center justify-between gap-3 rounded-lg border border-amber-200/80 bg-amber-50 px-4 py-3 text-sm text-amber-950">
                       <div className="flex min-w-0 items-center gap-1.5">
                         <p className="font-semibold">Forgot punch-out</p>
                         <InfoTip
@@ -963,7 +946,7 @@ export default function AdminShiftLogPage() {
                   )}
 
                   {needsWeekVerify(detailSession) && !isForgotPunchOutReview(detailSession) && (
-                    <div className="flex items-center justify-between gap-3 rounded-xl border border-sky-200/80 bg-sky-50 px-4 py-3 text-sm text-sky-950">
+                    <div className="flex items-center justify-between gap-3 rounded-lg border border-sky-200/80 bg-sky-50 px-4 py-3 text-sm text-sky-950">
                       <p className="font-semibold">Awaiting Drop & Sales verification</p>
                       <button
                         type="button"
@@ -980,7 +963,7 @@ export default function AdminShiftLogPage() {
 
                   <div className="grid grid-cols-2 gap-4">
                     <div>
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+                      <p className="text-xs font-medium text-foreground-muted">
                         Status
                       </p>
                       {(() => {
@@ -995,14 +978,14 @@ export default function AdminShiftLogPage() {
                       })()}
                     </div>
                     <div>
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+                      <p className="text-xs font-medium text-foreground-muted">
                         Clock
                       </p>
                       <p className="mt-1.5 text-sm font-medium text-slate-900 tabular-nums">
                         {detailSession.clock_in_at ? (
                           <>
                             {format(new Date(detailSession.clock_in_at), 'h:mm a')}
-                            <span className="text-slate-400"> – </span>
+                            <span className="text-foreground-muted"> – </span>
                             {detailSession.clock_out_at ? (
                               format(new Date(detailSession.clock_out_at), 'h:mm a')
                             ) : (
@@ -1017,10 +1000,10 @@ export default function AdminShiftLogPage() {
                   </div>
 
                   <div>
-                    <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+                    <p className="mb-2 text-xs font-medium text-foreground-muted">
                       Cash drawer
                     </p>
-                    <dl className="space-y-2 rounded-xl border border-slate-200/80 bg-slate-50/60 px-4 py-3 text-sm">
+                    <dl className="space-y-2 rounded-lg border border-border bg-slate-50/60 px-4 py-3 text-sm">
                       <div className="flex justify-between gap-3">
                         <dt className="text-slate-500">Starting</dt>
                         <dd className="font-medium tabular-nums text-slate-900">
@@ -1033,7 +1016,7 @@ export default function AdminShiftLogPage() {
                           {formatCurrencyOptional(detailSession.current_cash_cents)}
                         </dd>
                       </div>
-                      <div className="flex justify-between gap-3 rounded-lg bg-white px-2 py-1.5 ring-1 ring-slate-200/80">
+                      <div className="flex justify-between gap-3 rounded-lg bg-surface px-2 py-1.5 ring-1 ring-slate-200/80">
                         <dt className="font-medium text-slate-700">Drop</dt>
                         <dd className="font-semibold tabular-nums text-slate-900">
                           {formatCurrencyOptional(detailSession.drop_amount_cents)}
@@ -1055,7 +1038,7 @@ export default function AdminShiftLogPage() {
                           </dd>
                         </div>
                       )}
-                      <div className="flex justify-between gap-3 rounded-lg bg-white px-2 py-1.5 ring-1 ring-slate-200/80">
+                      <div className="flex justify-between gap-3 rounded-lg bg-surface px-2 py-1.5 ring-1 ring-slate-200/80">
                         <dt className="font-medium text-slate-700">Sales</dt>
                         <dd className="font-semibold tabular-nums text-slate-900">
                           {formatCurrency(detailSession.beverages_cash_cents)}
@@ -1080,34 +1063,28 @@ export default function AdminShiftLogPage() {
                       )}
                       {detailSession.marketplace_sales &&
                         detailSession.marketplace_sales.length > 0 && (
-                          <ul className="mt-1 space-y-1 rounded-lg border border-slate-200/80 bg-white px-3 py-2 text-xs text-slate-600">
+                          <ul className="mt-2 divide-y divide-border border-t border-border text-sm text-foreground-muted">
                             {detailSession.marketplace_sales
                               .filter((row) => (row.qty || 0) > 0)
                               .map((row) => (
                                 <li
                                   key={`${row.id}-${row.payment || 'cash'}`}
-                                  className="flex justify-between gap-2"
+                                  className="flex items-baseline justify-between gap-3 py-2"
                                 >
-                                  <span>
-                                    {row.label} × {row.qty}
-                                    <span
-                                      className={`ml-1 ${
-                                        row.payment === 'card'
-                                          ? 'text-sky-600'
-                                          : 'text-emerald-600'
-                                      }`}
-                                    >
+                                  <span className="min-w-0 [overflow-wrap:anywhere]">
+                                    {row.label}{row.amount_cents == null || row.amount_cents === row.qty * row.price_cents ? ` × ${row.qty}` : ''}
+                                    <span className="ml-1 text-xs text-foreground-muted">
                                       ({row.payment === 'card' ? 'card' : 'cash'})
                                     </span>
                                   </span>
                                   <span className="font-medium tabular-nums text-slate-800">
-                                    {formatCurrency(row.qty * row.price_cents)}
+                                    {formatCurrency(row.amount_cents ?? row.qty * row.price_cents)}
                                   </span>
                                 </li>
                               ))}
                           </ul>
                         )}
-                      <div className="flex justify-between gap-3 border-t border-slate-200/80 pt-2">
+                      <div className="flex justify-between gap-3 border-t border-border pt-2">
                         <dt className="font-medium text-slate-600">Difference</dt>
                         <dd
                           className={`font-semibold tabular-nums ${getDeltaColor(detailSession.delta_cents)}`}
@@ -1129,11 +1106,11 @@ export default function AdminShiftLogPage() {
 
         {showEditDialog && selectedSession && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
-            <div className="w-full max-w-md overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+            <div className="w-full max-w-md overflow-hidden rounded-lg border border-border bg-surface shadow-none">
               <div className="border-b border-slate-800/10 bg-slate-900 px-5 py-4 text-white">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-foreground-muted">
                       Edit session
                     </p>
                     <h3 className="mt-1 text-xl font-semibold tracking-tight">
@@ -1146,7 +1123,7 @@ export default function AdminShiftLogPage() {
                       setShowEditDialog(false)
                       setSelectedSession(null)
                     }}
-                    className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white"
+                    className="rounded-lg p-1.5 text-foreground-muted hover:bg-white/10 hover:text-white"
                     aria-label="Close"
                   >
                     <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1158,35 +1135,35 @@ export default function AdminShiftLogPage() {
               <form onSubmit={editForm.handleSubmit(onSubmitEdit)} className="p-5">
                 <div className="space-y-4">
                   <div>
-                    <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+                    <label className="mb-1.5 block text-xs font-medium text-foreground-muted">
                       Start cash ($)
                     </label>
                     <input
                       type="number"
                       step="0.01"
                       {...editForm.register('start_cash_cents')}
-                      className="block w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm shadow-sm focus:border-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+                      className="block w-full rounded-lg border border-border px-3.5 py-2.5 text-sm shadow-none focus:border-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
                     />
                   </div>
                   <div>
-                    <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+                    <label className="mb-1.5 block text-xs font-medium text-foreground-muted">
                       End cash ($)
                     </label>
                     <input
                       type="number"
                       step="0.01"
                       {...editForm.register('end_cash_cents')}
-                      className="block w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm shadow-sm focus:border-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+                      className="block w-full rounded-lg border border-border px-3.5 py-2.5 text-sm shadow-none focus:border-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
                     />
                   </div>
                   <div>
-                    <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+                    <label className="mb-1.5 block text-xs font-medium text-foreground-muted">
                       Reason *
                     </label>
                     <textarea
                       {...editForm.register('reason')}
                       rows={3}
-                      className="block w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm shadow-sm focus:border-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+                      className="block w-full rounded-lg border border-border px-3.5 py-2.5 text-sm shadow-none focus:border-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
                       placeholder="Enter reason for editing"
                     />
                     {editForm.formState.errors.reason && (
@@ -1199,7 +1176,7 @@ export default function AdminShiftLogPage() {
                 <div className="mt-6 flex gap-3 border-t border-slate-100 pt-5">
                   <button
                     type="submit"
-                    className="flex-1 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800"
+                    className="flex-1 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800"
                   >
                     Save changes
                   </button>
@@ -1209,7 +1186,7 @@ export default function AdminShiftLogPage() {
                       setShowEditDialog(false)
                       setSelectedSession(null)
                     }}
-                    className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                    className="rounded-lg border border-border px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
                   >
                     Cancel
                   </button>
@@ -1250,11 +1227,11 @@ export default function AdminShiftLogPage() {
 
         {showVerifyDialog && selectedSession && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
-            <div className="w-full max-w-lg overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+            <div className="w-full max-w-lg overflow-hidden rounded-lg border border-border bg-surface shadow-none">
               <div className="border-b border-slate-800/10 bg-slate-900 px-5 py-4 text-white">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-foreground-muted">
                       Verify Drop & Sales
                     </p>
                     <h3 className="mt-1 text-xl font-semibold tracking-tight">
@@ -1267,7 +1244,7 @@ export default function AdminShiftLogPage() {
                       setShowVerifyDialog(false)
                       setSelectedSession(null)
                     }}
-                    className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white"
+                    className="rounded-lg p-1.5 text-foreground-muted hover:bg-white/10 hover:text-white"
                     aria-label="Close"
                   >
                     <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1285,7 +1262,7 @@ export default function AdminShiftLogPage() {
               >
                 <div className="mb-5 space-y-4">
                   {isForgotPunchOutReview(selectedSession) && (
-                    <div className="flex items-center gap-1.5 rounded-xl border border-amber-200/80 bg-amber-50 px-4 py-2.5 text-sm text-amber-950">
+                    <div className="flex items-center gap-1.5 rounded-lg border border-amber-200/80 bg-amber-50 px-4 py-2.5 text-sm text-amber-950">
                       <p className="font-semibold">Forgot punch-out</p>
                       <InfoTip
                         label="About forgot punch-out"
@@ -1295,22 +1272,22 @@ export default function AdminShiftLogPage() {
                   )}
                   {selectedSession.status === 'REVIEW_NEEDED' &&
                     !isForgotPunchOutReview(selectedSession) && (
-                      <div className="rounded-xl border border-red-200/80 bg-red-50 px-4 py-2.5 text-sm text-red-900">
+                      <div className="rounded-lg border border-red-200/80 bg-red-50 px-4 py-2.5 text-sm text-red-900">
                         Variance flagged — verifying will close this session.
                       </div>
                     )}
 
                   <div className="grid grid-cols-2 gap-3">
-                    <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-4">
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+                    <div className="rounded-lg border border-border bg-slate-50 px-4 py-4">
+                      <p className="text-xs font-medium text-foreground-muted">
                         Drop
                       </p>
                       <p className="mt-1 text-2xl font-semibold tabular-nums tracking-tight text-slate-900">
                         {formatCurrencyOptional(selectedSession.drop_amount_cents)}
                       </p>
                     </div>
-                    <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-4">
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+                    <div className="rounded-lg border border-border bg-slate-50 px-4 py-4">
+                      <p className="text-xs font-medium text-foreground-muted">
                         Sales
                       </p>
                       <p className="mt-1 text-2xl font-semibold tabular-nums tracking-tight text-slate-900">
@@ -1319,7 +1296,7 @@ export default function AdminShiftLogPage() {
                     </div>
                   </div>
 
-                  <div className="space-y-2 rounded-xl border border-slate-200/80 bg-white px-4 py-3 text-sm">
+                  <div className="space-y-2 rounded-lg border border-border bg-surface px-4 py-3 text-sm">
                     <p className="text-slate-500">
                       Date:{' '}
                       <span className="font-semibold text-slate-900">
@@ -1384,14 +1361,14 @@ export default function AdminShiftLogPage() {
                     )}
                   </div>
                   <div>
-                    <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+                    <label className="mb-1.5 block text-xs font-medium text-foreground-muted">
                       Note (optional)
                     </label>
                     <textarea
                       value={verifyNote}
                       onChange={(e) => setVerifyNote(e.target.value)}
                       rows={2}
-                      className="block w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm shadow-sm focus:border-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+                      className="block w-full rounded-lg border border-border px-3.5 py-2.5 text-sm shadow-none focus:border-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
                       placeholder="Optional note for this verification"
                     />
                   </div>
@@ -1400,7 +1377,7 @@ export default function AdminShiftLogPage() {
                   <button
                     type="submit"
                     disabled={verifying}
-                    className="flex-1 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                    className="flex-1 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
                   >
                     {verifying ? 'Verifying…' : 'Confirm verified'}
                   </button>
@@ -1410,7 +1387,7 @@ export default function AdminShiftLogPage() {
                       setShowVerifyDialog(false)
                       setSelectedSession(null)
                     }}
-                    className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                    className="rounded-lg border border-border px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
                   >
                     Cancel
                   </button>

@@ -2,8 +2,8 @@
 
 import { useEffect, useState, type ReactNode, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
+import { DetailSkeleton } from '@/components/ui/Skeleton'
 import Layout from '@/components/Layout'
-import PageAtmosphere from '@/components/PageAtmosphere'
 import api from '@/lib/api'
 import { getCurrentUser } from '@/lib/auth'
 import { useForm, Controller } from 'react-hook-form'
@@ -22,7 +22,7 @@ import { InfoTip } from '@/components/ui/InfoTip'
 function FieldLabel({
   children,
   tip,
-  className = 'text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400',
+  className = 'text-xs font-medium text-foreground-muted',
 }: {
   children: ReactNode
   tip: string
@@ -78,8 +78,8 @@ function StatCard({
   const valueStr = String(value)
   const compact = valueStr.length > 12
   return (
-    <div className="rounded-2xl border border-slate-200/80 bg-white px-5 py-4 shadow-sm">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">{label}</p>
+    <div className="min-w-0 px-2 py-3">
+      <p className="text-xs font-medium text-foreground-muted">{label}</p>
       <p
         className={`mt-1 font-semibold tracking-tight text-slate-900 ${
           compact ? 'truncate text-base sm:text-lg' : 'text-2xl tabular-nums'
@@ -299,7 +299,7 @@ function AdminSettingsPageInner() {
   })
   const marketplaceEnabled = watchMarketplace('marketplace_enabled')
   const [marketplaceItems, setMarketplaceItems] = useState<
-    { id: string; label: string; price_cents: number }[]
+    { id: string; label: string; price_cents: number; priceDraft?: string }[]
   >([])
 
   const {
@@ -812,13 +812,13 @@ function AdminSettingsPageInner() {
       <Layout>
         <div className="relative mx-auto max-w-6xl py-16">
           <div className="space-y-3">
-            <div className="h-40 animate-pulse rounded-2xl bg-slate-200/80" />
+            <div className="h-40 animate-pulse rounded-lg bg-slate-200/80" />
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               {[0, 1, 2, 3].map((i) => (
-                <div key={i} className="h-20 animate-pulse rounded-2xl bg-slate-100" />
+                <div key={i} className="h-20 animate-pulse rounded-lg bg-slate-100" />
               ))}
             </div>
-            <div className="h-72 animate-pulse rounded-2xl bg-slate-100" />
+            <div className="h-72 animate-pulse rounded-lg bg-slate-100" />
           </div>
         </div>
       </Layout>
@@ -829,7 +829,7 @@ function AdminSettingsPageInner() {
     return (
       <Layout>
         <div className="relative mx-auto max-w-6xl py-16">
-          <div className="rounded-2xl border border-slate-200/80 bg-white px-6 py-12 text-center shadow-sm">
+          <div className="rounded-lg border border-border bg-surface px-6 py-12 text-center shadow-none">
             <p className="text-sm text-slate-500">Company information not found</p>
           </div>
         </div>
@@ -840,25 +840,12 @@ function AdminSettingsPageInner() {
   return (
     <Layout>
       <div className="relative mx-auto max-w-6xl">
-        <PageAtmosphere />
 
-        <div className="relative space-y-6 pb-8">
-          <header className="overflow-hidden rounded-2xl border border-slate-800/10 shadow-[0_20px_50px_-28px_rgba(15,23,42,0.45)]">
-            <div className="relative bg-slate-900 px-5 py-6 sm:px-7 sm:py-8 text-white">
-              <div
-                aria-hidden
-                className="absolute inset-0 opacity-40"
-                style={{
-                  backgroundImage:
-                    'radial-gradient(circle at 12% 20%, rgba(45,212,191,0.28), transparent 42%), radial-gradient(circle at 88% 10%, rgba(59,130,246,0.22), transparent 36%)',
-                }}
-              />
-              <div
-                aria-hidden
-                className="absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-white/20 to-transparent"
-              />
+        <div className="relative space-y-8 pb-8">
+          <header className="workspace-title">
+            <div>
               <div className="relative min-w-0">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-foreground-muted">
                   {user?.role === 'DEVELOPER' ? 'Developer tools' : 'Administration'}
                 </p>
                 <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">
@@ -866,16 +853,16 @@ function AdminSettingsPageInner() {
                 </h1>
                 {user?.role === 'ADMIN' && companyInfo && (
                   <>
-                    <p className="mt-2 max-w-xl text-sm text-slate-300">{companyInfo.name}</p>
+                    <p className="mt-2 max-w-xl text-sm text-foreground-muted">{companyInfo.name}</p>
                     <div className="mt-3 flex flex-wrap items-center gap-2">
-                      <span className="inline-flex items-center rounded-lg bg-white/10 px-2.5 py-1 text-xs font-medium text-slate-200 ring-1 ring-white/10">
+                      <span className="inline-flex items-center rounded-lg bg-border-subtle px-2.5 py-1 text-xs font-medium text-foreground-muted ring-1 ring-white/10">
                         {companyInfo.slug}
                       </span>
                       <span
                         className={`inline-flex items-center rounded-lg px-2.5 py-1 text-xs font-medium ring-1 ${
                           companyInfo.kiosk_enabled
-                            ? 'bg-emerald-500/20 text-emerald-200 ring-emerald-400/30'
-                            : 'bg-amber-500/20 text-amber-200 ring-amber-400/30'
+                            ? 'bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 ring-emerald-400/30'
+                            : 'bg-amber-500/20 text-amber-800 dark:text-amber-300 ring-amber-400/30'
                         }`}
                       >
                         Kiosk {companyInfo.kiosk_enabled ? 'enabled' : 'disabled'}
@@ -884,7 +871,7 @@ function AdminSettingsPageInner() {
                   </>
                 )}
                 {user?.role === 'DEVELOPER' && (
-                  <p className="mt-2 max-w-xl text-sm text-slate-300">
+                  <p className="mt-2 max-w-xl text-sm text-foreground-muted">
                     Manage Gmail API authentication for sending verification emails.
                   </p>
                 )}
@@ -931,10 +918,10 @@ function AdminSettingsPageInner() {
                       key={tab.id}
                       type="button"
                       onClick={() => handleTabChange(tab.id)}
-                      className={`shrink-0 rounded-xl px-4 py-2.5 text-sm font-semibold transition ${
+                      className={`shrink-0 rounded-lg px-4 py-2.5 text-sm font-semibold transition ${
                         active
-                          ? 'bg-slate-900 text-white shadow-sm'
-                          : 'border border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900'
+                          ? 'bg-slate-900 text-white shadow-none'
+                          : 'border border-border bg-surface text-slate-600 hover:border-slate-300 hover:text-slate-900'
                       }`}
                     >
                       {tab.label}
@@ -949,7 +936,7 @@ function AdminSettingsPageInner() {
         {activeTab === 'info' && user?.role === 'ADMIN' && (
           <div className="space-y-6">
             {/* Kiosk URL Section */}
-            <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
+            <div className="overflow-hidden rounded-lg border border-border bg-surface shadow-none">
               <div className="border-b border-slate-100 px-5 py-4 sm:px-6">
                 <h3 className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-900">
                   Kiosk URL
@@ -968,7 +955,7 @@ function AdminSettingsPageInner() {
                     type="text"
                     readOnly
                     value={kioskUrl}
-                    className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-mono text-slate-700 outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10"
+                    className="flex-1 rounded-lg border border-border bg-slate-50 px-3 py-2.5 text-sm font-mono text-slate-700 outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10"
                     onClick={(e) => (e.target as HTMLInputElement).select()}
                   />
                   <button
@@ -979,7 +966,7 @@ function AdminSettingsPageInner() {
                         toast.success('Kiosk URL copied to clipboard!')
                       }
                     }}
-                    className="shrink-0 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900/20"
+                    className="shrink-0 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900/20"
                   >
                     Copy URL
                   </button>
@@ -992,20 +979,20 @@ function AdminSettingsPageInner() {
               </div>
             </div>
 
-            <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
+            <div className="overflow-hidden rounded-lg border border-border bg-surface shadow-none">
               <SectionTitle as="h2" tip="Basic company identity and primary administrator contact details.">
                 Company Information
               </SectionTitle>
               {companyInfo ? (
               <form onSubmit={handleSubmitName(onSubmitName)} className="space-y-6 px-5 py-5 sm:px-6">
               <div>
-                <label className="block text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+                <label className="block text-xs font-medium text-foreground-muted">
                   Company Name
                 </label>
                 <input
                   {...registerName('name')}
                   type="text"
-                  className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10"
+                  className="mt-1.5 block w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-slate-900 shadow-none outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10"
                 />
                 {nameErrors.name && (
                   <p className="mt-1 text-sm text-red-600">{nameErrors.name.message}</p>
@@ -1018,7 +1005,7 @@ function AdminSettingsPageInner() {
                   type="text"
                   value={companyInfo.id}
                   disabled
-                  className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-500 cursor-not-allowed"
+                  className="mt-1.5 block w-full rounded-lg border border-border bg-slate-50 px-3 py-2.5 text-sm text-slate-500 cursor-not-allowed"
                 />
               </div>
 
@@ -1028,13 +1015,13 @@ function AdminSettingsPageInner() {
                   type="text"
                   value={new Date(companyInfo.created_at).toLocaleString()}
                   disabled
-                  className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-500 cursor-not-allowed"
+                  className="mt-1.5 block w-full rounded-lg border border-border bg-slate-50 px-3 py-2.5 text-sm text-slate-500 cursor-not-allowed"
                 />
               </div>
 
               {companyInfo.admin && (
                 <>
-                  <div className="border-t border-slate-200 pt-6 mt-6">
+                  <div className="border-t border-border pt-6 mt-6">
                     <h3 className="text-lg font-semibold text-slate-900 mb-4">Administrator Information</h3>
                   </div>
 
@@ -1044,7 +1031,7 @@ function AdminSettingsPageInner() {
                       type="text"
                       value={companyInfo.admin.name}
                       disabled
-                      className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-500 cursor-not-allowed"
+                      className="mt-1.5 block w-full rounded-lg border border-border bg-slate-50 px-3 py-2.5 text-sm text-slate-500 cursor-not-allowed"
                     />
                   </div>
 
@@ -1054,7 +1041,7 @@ function AdminSettingsPageInner() {
                       type="text"
                       value={companyInfo.admin.email}
                       disabled
-                      className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-500 cursor-not-allowed"
+                      className="mt-1.5 block w-full rounded-lg border border-border bg-slate-50 px-3 py-2.5 text-sm text-slate-500 cursor-not-allowed"
                     />
                   </div>
 
@@ -1064,7 +1051,7 @@ function AdminSettingsPageInner() {
                       type="text"
                       value={companyInfo.admin.id}
                       disabled
-                      className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-500 cursor-not-allowed"
+                      className="mt-1.5 block w-full rounded-lg border border-border bg-slate-50 px-3 py-2.5 text-sm text-slate-500 cursor-not-allowed"
                     />
                   </div>
 
@@ -1074,7 +1061,7 @@ function AdminSettingsPageInner() {
                       type="text"
                       value={new Date(companyInfo.admin.created_at).toLocaleString()}
                       disabled
-                      className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-500 cursor-not-allowed"
+                      className="mt-1.5 block w-full rounded-lg border border-border bg-slate-50 px-3 py-2.5 text-sm text-slate-500 cursor-not-allowed"
                     />
                   </div>
 
@@ -1085,7 +1072,7 @@ function AdminSettingsPageInner() {
                         type="text"
                         value={new Date(companyInfo.admin.last_login_at).toLocaleString()}
                         disabled
-                        className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-500 cursor-not-allowed"
+                        className="mt-1.5 block w-full rounded-lg border border-border bg-slate-50 px-3 py-2.5 text-sm text-slate-500 cursor-not-allowed"
                       />
                     </div>
                   )}
@@ -1096,7 +1083,7 @@ function AdminSettingsPageInner() {
                 <button
                   type="submit"
                   disabled={saving}
-                  className="rounded-xl bg-slate-900 px-4 py-2 text-white hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="rounded-lg bg-slate-900 px-4 py-2 text-white hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {saving ? 'Saving...' : 'Save Changes'}
                 </button>
@@ -1112,7 +1099,7 @@ function AdminSettingsPageInner() {
         {/* Email Service Tab - Developer Only */}
         {activeTab === 'email' && user?.role === 'DEVELOPER' && (
           <div className="space-y-6">
-            <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
+            <div className="overflow-hidden rounded-lg border border-border bg-surface shadow-none">
               <div className="border-b border-slate-100 px-5 py-4 sm:px-6">
                 <h2 className="text-sm font-semibold text-slate-900">Gmail API Configuration</h2>
                 <p className="mt-0.5 text-xs text-slate-500">
@@ -1192,7 +1179,7 @@ function AdminSettingsPageInner() {
               {(emailServiceDetails?.email_service || emailServiceDetails?.configuration) && (
                 <div className="mb-6 grid grid-cols-1 md:grid-cols-2 gap-4">
                   {emailServiceDetails.email_service && (
-                    <div className="border border-slate-200 rounded-lg p-4">
+                    <div className="border border-border rounded-lg p-4">
                       <h3 className="text-sm font-semibold text-slate-900 mb-3">Email Service Status</h3>
                       <div className="space-y-2 text-sm">
                         <div className="flex justify-between gap-3">
@@ -1245,7 +1232,7 @@ function AdminSettingsPageInner() {
                     </div>
                   )}
                   {emailServiceDetails.configuration && (
-                    <div className="border border-slate-200 rounded-lg p-4">
+                    <div className="border border-border rounded-lg p-4">
                       <h3 className="text-sm font-semibold text-slate-900 mb-3">Gmail Configuration</h3>
                       <div className="space-y-2 text-sm">
                         <div className="flex justify-between gap-3">
@@ -1301,7 +1288,7 @@ function AdminSettingsPageInner() {
                     <textarea
                       name="tokenJson"
                       rows={6}
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 font-mono text-sm text-slate-900 shadow-sm outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10"
+                      className="w-full rounded-lg border border-border bg-surface px-3 py-2.5 font-mono text-sm text-slate-900 shadow-none outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10"
                       placeholder='{"refresh_token": "...", "client_id": "...", "client_secret": "...", "token_uri": "https://oauth2.googleapis.com/token", "scopes": ["https://www.googleapis.com/auth/gmail.send"]}'
                     />
                     <p className="mt-1 text-xs text-slate-500">
@@ -1310,7 +1297,7 @@ function AdminSettingsPageInner() {
                   </div>
                   <button
                     type="submit"
-                    className="rounded-xl bg-slate-900 px-4 py-2 text-white hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+                    className="rounded-lg bg-slate-900 px-4 py-2 text-white hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
                   >
                     Update Token
                   </button>
@@ -1325,7 +1312,7 @@ function AdminSettingsPageInner() {
                 </p>
                 <button
                   onClick={handleTestGmail}
-                  className="rounded-xl bg-slate-900 px-4 py-2 text-white hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+                  className="rounded-lg bg-slate-900 px-4 py-2 text-white hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
                 >
                   Send Test Email
                 </button>
@@ -1337,7 +1324,7 @@ function AdminSettingsPageInner() {
 
         {/* General Settings Tab - Admin Only */}
         {activeTab === 'payroll' && user?.role === 'ADMIN' && (
-          <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
+          <div className="overflow-hidden rounded-lg border border-border bg-surface shadow-none">
             <SectionTitle
               as="h2"
               tip="Timezone, overtime, rounding, breaks, punch access, auto clock-out, and schedule day hours. These affect time tracking and payroll."
@@ -1357,7 +1344,7 @@ function AdminSettingsPageInner() {
                   render={({ field }) => (
                     <select
                       {...field}
-                      className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10"
+                      className="mt-1.5 block w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-slate-900 shadow-none outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10"
                     >
                       {timezones.map((tz) => (
                         <option key={tz} value={tz}>
@@ -1386,7 +1373,7 @@ function AdminSettingsPageInner() {
                       {...field}
                       value={field.value}
                       onChange={(e) => field.onChange(parseInt(e.target.value))}
-                      className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10"
+                      className="mt-1.5 block w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-slate-900 shadow-none outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10"
                     >
                       {weekDays.map((day) => (
                         <option key={day.value} value={day.value}>
@@ -1416,7 +1403,7 @@ function AdminSettingsPageInner() {
                       value={field.value || ''}
                       onChange={(e) => field.onChange(e.target.value || null)}
                       onBlur={field.onBlur}
-                      className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10"
+                      className="mt-1.5 block w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-slate-900 shadow-none outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10"
                     />
                   )}
                 />
@@ -1425,7 +1412,7 @@ function AdminSettingsPageInner() {
                 )}
               </div>
 
-              <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 space-y-4">
+              <div className="rounded-lg border border-border bg-slate-50/80 p-4 space-y-4">
                 <div>
                   <SectionTitle tip="Pay date is when payroll is issued. The pay period is the prior week (or two weeks if biweekly), based on your week-start day — for example, pay date Aug 14 → period Aug 3–9 when the week starts Monday.">
                     Pay schedule
@@ -1450,7 +1437,7 @@ function AdminSettingsPageInner() {
                           value={field.value || ''}
                           onChange={(e) => field.onChange(e.target.value || null)}
                           onBlur={field.onBlur}
-                          className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10"
+                          className="mt-1.5 block w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-slate-900 shadow-none outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10"
                         />
                       )}
                     />
@@ -1469,7 +1456,7 @@ function AdminSettingsPageInner() {
                           value={field.value || 'WEEKLY'}
                           onChange={(e) => field.onChange(e.target.value)}
                           onBlur={field.onBlur}
-                          className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10"
+                          className="mt-1.5 block w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-slate-900 shadow-none outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10"
                         >
                           <option value="WEEKLY">Weekly</option>
                           <option value="BIWEEKLY">Biweekly</option>
@@ -1536,7 +1523,7 @@ function AdminSettingsPageInner() {
                       max="168"
                       value={field.value}
                       onChange={(e) => field.onChange(parseInt(e.target.value))}
-                      className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10"
+                      className="mt-1.5 block w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-slate-900 shadow-none outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10"
                     />
                   )}
                 />
@@ -1561,7 +1548,7 @@ function AdminSettingsPageInner() {
                       step="0.1"
                       min="1"
                       max="3"
-                      className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10"
+                      className="mt-1.5 block w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-slate-900 shadow-none outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10"
                     />
                   )}
                 />
@@ -1582,7 +1569,7 @@ function AdminSettingsPageInner() {
                   render={({ field }) => (
                     <select
                       {...field}
-                      className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10"
+                      className="mt-1.5 block w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-slate-900 shadow-none outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10"
                     >
                       <option value="none">None</option>
                       <option value="5">5 Minutes</option>
@@ -1621,7 +1608,7 @@ function AdminSettingsPageInner() {
                 />
               </div>
 
-              <div className="border-t border-slate-200 pt-6">
+              <div className="border-t border-border pt-6">
                 <SectionTitle tip="This is what allows clock-in for each employee type. Housekeeping must be checked here or they will be blocked even if Clock in / out is on in employee Access permissions. You can still Grant Clock in / out on one employee to override.">
                   Punch In / Out access
                 </SectionTitle>
@@ -1654,7 +1641,7 @@ function AdminSettingsPageInner() {
                 />
               </div>
 
-              <div className="border-t border-slate-200 pt-6">
+              <div className="border-t border-border pt-6">
                 <SectionTitle tip="If someone forgets to punch out, the system waits past their scheduled end, then clocks them out using the scheduled end time (not the later real time). Example: end 3 PM, wait 2 hours → at 5 PM they are clocked out for 3 PM.">
                   Auto clock-out
                 </SectionTitle>
@@ -1694,7 +1681,7 @@ function AdminSettingsPageInner() {
                         {...field}
                         value={field.value}
                         onChange={(e) => field.onChange(parseInt(e.target.value, 10))}
-                        className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10"
+                        className="mt-1.5 block w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-slate-900 shadow-none outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10"
                       >
                         <option value={0}>Immediately at scheduled end</option>
                         {[1, 2, 3, 4, 5, 6, 8, 10, 12].map((h) => (
@@ -1708,7 +1695,7 @@ function AdminSettingsPageInner() {
                 </div>
               </div>
 
-              <div className="border-t border-slate-200 pt-6">
+              <div className="border-t border-border pt-6">
                 <SectionTitle tip="Controls the weekly schedule timeline. Same start and end hour shows a full 24-hour day (e.g. 7 AM to 7 AM next day).">
                   Schedule View
                 </SectionTitle>
@@ -1727,7 +1714,7 @@ function AdminSettingsPageInner() {
                           {...field}
                           value={field.value}
                           onChange={(e) => field.onChange(parseInt(e.target.value))}
-                          className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10"
+                          className="mt-1.5 block w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-slate-900 shadow-none outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10"
                         >
                           {scheduleHourOptions.map((opt) => (
                             <option key={opt.value} value={opt.value}>
@@ -1752,7 +1739,7 @@ function AdminSettingsPageInner() {
                           {...field}
                           value={field.value}
                           onChange={(e) => field.onChange(parseInt(e.target.value))}
-                          className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10"
+                          className="mt-1.5 block w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-slate-900 shadow-none outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10"
                         >
                           {scheduleHourOptions.map((opt) => (
                             <option key={opt.value} value={opt.value}>
@@ -1770,7 +1757,7 @@ function AdminSettingsPageInner() {
                 <button
                   type="submit"
                   disabled={saving}
-                  className="rounded-xl bg-slate-900 px-4 py-2 text-white hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="rounded-lg bg-slate-900 px-4 py-2 text-white hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {saving ? 'Saving...' : 'Save Settings'}
                 </button>
@@ -1781,7 +1768,7 @@ function AdminSettingsPageInner() {
 
         {/* Cash Drawer Settings Tab - Admin Only */}
         {activeTab === 'cash' && user?.role === 'ADMIN' && (
-          <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
+          <div className="overflow-hidden rounded-lg border border-border bg-surface shadow-none">
             <SectionTitle
               as="h2"
               tip="Employees enter starting and ending cash counts when clocking in/out. Variance over the threshold is flagged for review. When off, Drawer Log is hidden from navigation."
@@ -1891,7 +1878,7 @@ function AdminSettingsPageInner() {
                     <select
                       {...field}
                       disabled={!cashDrawerEnabled}
-                      className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10 disabled:opacity-50"
+                      className="mt-1.5 block w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-slate-900 shadow-none outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10 disabled:opacity-50"
                     >
                       <option value="USD">USD - US Dollar</option>
                       <option value="EUR">EUR - Euro</option>
@@ -1924,7 +1911,7 @@ function AdminSettingsPageInner() {
                       value={(field.value || 0) / 100}
                       onChange={(e) => field.onChange(Math.round(parseFloat(e.target.value || '0') * 100))}
                       disabled={!cashDrawerEnabled}
-                      className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10 disabled:opacity-50"
+                      className="mt-1.5 block w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-slate-900 shadow-none outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10 disabled:opacity-50"
                     />
                   )}
                 />
@@ -1951,7 +1938,7 @@ function AdminSettingsPageInner() {
                       value={(field.value || 0) / 100}
                       onChange={(e) => field.onChange(Math.round(parseFloat(e.target.value || '0') * 100))}
                       disabled={!cashDrawerEnabled}
-                      className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10 disabled:opacity-50"
+                      className="mt-1.5 block w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-slate-900 shadow-none outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10 disabled:opacity-50"
                     />
                   )}
                 />
@@ -2012,7 +1999,7 @@ function AdminSettingsPageInner() {
                 <button
                   type="submit"
                   disabled={saving}
-                  className="rounded-xl bg-slate-900 px-4 py-2 text-white hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="rounded-lg bg-slate-900 px-4 py-2 text-white hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {saving ? 'Saving...' : 'Save Settings'}
                 </button>
@@ -2021,18 +2008,18 @@ function AdminSettingsPageInner() {
           </div>
         )}
 
-        {/* Marketplace Settings Tab - Admin Only */}
+        {/* Marketplace Tab - Admin Only */}
         {activeTab === 'marketplace' && user?.role === 'ADMIN' && (
-          <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
+          <div className="overflow-hidden rounded-lg border border-border bg-surface shadow-none">
             <SectionTitle
               as="h2"
               tip="Front Desk tap-to-count products and cash/card sales on the dashboard. Requires Cash Drawer to be enabled for the shift."
             >
-              Marketplace Settings
+              Marketplace
             </SectionTitle>
             <form
               onSubmit={handleSubmitMarketplace(onSubmitMarketplace)}
-              className="space-y-6 px-5 py-5 sm:px-6"
+              className="space-y-8 p-4 sm:p-6"
             >
               <div>
                 <Controller
@@ -2058,23 +2045,21 @@ function AdminSettingsPageInner() {
                 {marketplaceEnabled && !cashDrawerEnabled && (
                   <p
                     role="alert"
-                    className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100"
+                    className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100"
                   >
-                    Cash drawer required. Enable Cash Drawer in Settings before marketplace
-                    sales can run — Front Desk needs an open drawer to take payments.
+                    Enable Cash Drawer in Settings to let Front Desk take payments.
                   </p>
                 )}
                 {marketplaceEnabled && (
                   <div
-                    role="alert"
-                    className="mt-3 space-y-2 rounded-xl border border-sky-200 bg-sky-50 px-3 py-3 text-sm text-sky-950 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-100"
+                    className="mt-3 space-y-2 text-sm leading-6 text-foreground-muted"
                   >
                     <p>
                       <span className="font-semibold">Front Desk portal only.</span> While
                       Marketplace is on, Front Desk cannot punch at the kiosk — they must log
                       in and punch from the dashboard so cart and drawer stay on one device.
                     </p>
-                    <p className="text-sky-900/80 dark:text-sky-200/80">
+                    <p>
                       Housekeeping and other roles can still use the kiosk. Choose who on the
                       Kiosk tab. Saving Marketplace turns the company kiosk back on if it was
                       off.
@@ -2086,7 +2071,7 @@ function AdminSettingsPageInner() {
               <div className={!marketplaceEnabled ? 'pointer-events-none opacity-50' : ''}>
                 <div className="mb-2 flex items-center justify-between gap-3">
                   <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-900">
-                    Marketplace items
+                    Items ({marketplaceItems.length})
                     <InfoTip
                       label="Marketplace items"
                       content="Products shown as tap buttons on the Front Desk dashboard. Prices are used for cart totals and sales."
@@ -2108,29 +2093,29 @@ function AdminSettingsPageInner() {
                         },
                       ])
                     }
-                    className="shrink-0 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-white/10 dark:!bg-transparent dark:text-foreground-muted dark:hover:!bg-white/[0.04]"
+                    className="shrink-0 rounded-lg border border-border bg-surface px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-white/10 dark:!bg-transparent dark:text-foreground-muted dark:hover:!bg-white/[0.04]"
                   >
                     Add item
                   </button>
                 </div>
                 {marketplaceItems.length === 0 ? (
-                  <p className="text-sm italic text-slate-500">
-                    No marketplace items configured. Add items and save — Front Desk will see
-                    them on the dashboard while clocked in.
+                  <p className="border-y border-border py-6 text-sm text-foreground-muted">
+                    Add an item and save to show it on the Front Desk dashboard.
                   </p>
                 ) : (
-                  <ul className="space-y-3">
+                  <ul className="divide-y divide-border border-y border-border">
                     {marketplaceItems.map((item, idx) => (
                       <li
                         key={item.id}
-                        className="flex flex-col gap-2 sm:flex-row sm:items-end sm:gap-3"
+                        className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3 py-4 sm:grid-cols-[minmax(0,1fr)_9rem_auto]"
                       >
-                        <div className="flex-1">
-                          <label className="mb-1 block text-xs font-medium text-slate-600">
-                            Label
+                        <div className="col-span-2 min-w-0 sm:col-span-1">
+                          <label htmlFor={`product-${idx}`} className="mb-1 block text-xs font-medium text-foreground-muted">
+                            Item name
                           </label>
                           <input
                             type="text"
+                            id={`product-${idx}`}
                             value={item.label}
                             disabled={!marketplaceEnabled}
                             onChange={(e) => {
@@ -2139,31 +2124,37 @@ function AdminSettingsPageInner() {
                                 prev.map((row, i) => (i === idx ? { ...row, label } : row))
                               )
                             }}
-                            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10 disabled:opacity-50"
+                            className="w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-accent focus:ring-2 focus:ring-accent/20 disabled:opacity-50"
                             placeholder="e.g. Water"
                             maxLength={100}
                           />
                         </div>
                         <div className="w-full sm:w-36">
-                          <label className="mb-1 block text-xs font-medium text-slate-600">
+                          <label htmlFor={`price-${idx}`} className="mb-1 block text-xs font-medium text-foreground-muted">
                             Price ($)
                           </label>
                           <input
+                            id={`price-${idx}`}
+                            inputMode="decimal"
                             type="number"
                             step="0.01"
                             min="0"
                             disabled={!marketplaceEnabled}
-                            value={(item.price_cents / 100).toFixed(2)}
+                            value={item.priceDraft ?? (item.price_cents / 100).toFixed(2)}
+                            onBlur={() => setMarketplaceItems(rows => rows.map(row =>
+                              row.id === item.id ? { ...row, priceDraft: undefined } : row
+                            ))}
                             onChange={(e) => {
-                              const dollars = parseFloat(e.target.value)
+                              const priceDraft = e.target.value
+                              const dollars = parseFloat(priceDraft)
                               const price_cents = Number.isFinite(dollars)
                                 ? Math.max(0, Math.round(dollars * 100))
                                 : 0
                               setMarketplaceItems((prev) =>
-                                prev.map((row, i) => (i === idx ? { ...row, price_cents } : row))
+                                prev.map((row, i) => (i === idx ? { ...row, price_cents, priceDraft } : row))
                               )
                             }}
-                            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10 disabled:opacity-50"
+                            className="w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-accent focus:ring-2 focus:ring-accent/20 disabled:opacity-50"
                           />
                         </div>
                         <button
@@ -2172,7 +2163,8 @@ function AdminSettingsPageInner() {
                           onClick={() =>
                             setMarketplaceItems((prev) => prev.filter((_, i) => i !== idx))
                           }
-                          className="rounded-md px-3 py-2 text-sm text-red-600 hover:bg-red-50 disabled:opacity-50"
+                          aria-label={`Remove ${item.label || "item " + (idx + 1)}`}
+                          className="min-h-11 rounded-md px-3 text-sm text-danger hover:bg-border-subtle disabled:opacity-50"
                         >
                           Remove
                         </button>
@@ -2186,7 +2178,7 @@ function AdminSettingsPageInner() {
                 <button
                   type="submit"
                   disabled={saving}
-                  className="rounded-xl bg-slate-900 px-4 py-2 text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="rounded-lg bg-slate-900 px-4 py-2 text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {saving ? 'Saving...' : 'Save Settings'}
                 </button>
@@ -2197,7 +2189,7 @@ function AdminSettingsPageInner() {
 
         {/* Punch Location (Geofence) Tab - Admin Only */}
         {activeTab === 'location' && user?.role === 'ADMIN' && (
-          <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
+          <div className="overflow-hidden rounded-lg border border-border bg-surface shadow-none">
             <SectionTitle
               as="h2"
               tip="Require employees to be at the office to punch. Punches are only accepted when the device is within the radius of the office location."
@@ -2256,7 +2248,7 @@ function AdminSettingsPageInner() {
                       { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
                     )
                   }}
-                  className="rounded-xl border border-slate-200 bg-slate-100 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-200 disabled:opacity-50"
+                  className="rounded-lg border border-border bg-slate-100 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-200 disabled:opacity-50"
                 >
                   {geofenceGettingLocation ? 'Getting location…' : 'Use current location'}
                 </button>
@@ -2282,7 +2274,7 @@ function AdminSettingsPageInner() {
                         value={field.value ?? ''}
                         onChange={(e) => field.onChange(e.target.value === '' ? undefined : e.target.value)}
                         onBlur={field.onBlur}
-                        className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10"
+                        className="mt-1.5 block w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-slate-900 shadow-none outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10"
                       />
                     )}
                   />
@@ -2307,7 +2299,7 @@ function AdminSettingsPageInner() {
                         value={field.value ?? ''}
                         onChange={(e) => field.onChange(e.target.value === '' ? undefined : e.target.value)}
                         onBlur={field.onBlur}
-                        className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10"
+                        className="mt-1.5 block w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-slate-900 shadow-none outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10"
                       />
                     )}
                   />
@@ -2331,7 +2323,7 @@ function AdminSettingsPageInner() {
                       type="number"
                       min={10}
                       max={5000}
-                      className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10"
+                      className="mt-1.5 block w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-slate-900 shadow-none outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10"
                     />
                   )}
                 />
@@ -2343,7 +2335,7 @@ function AdminSettingsPageInner() {
                 <button
                   type="submit"
                   disabled={saving}
-                  className="rounded-xl bg-slate-900 px-4 py-2 text-white hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="rounded-lg bg-slate-900 px-4 py-2 text-white hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {saving ? 'Saving...' : 'Save Settings'}
                 </button>
@@ -2355,7 +2347,7 @@ function AdminSettingsPageInner() {
         {/* Kiosk Tab - Admin Only */}
         {activeTab === 'kiosk' && user?.role === 'ADMIN' && (
           <div className="space-y-6">
-            <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
+            <div className="overflow-hidden rounded-lg border border-border bg-surface shadow-none">
               <SectionTitle
                 as="h2"
                 tip="Turn the shared PIN pad on or off for the company. When Marketplace is on, Front Desk is blocked even if the kiosk is on."
@@ -2384,7 +2376,7 @@ function AdminSettingsPageInner() {
               </div>
             </div>
 
-            <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
+            <div className="overflow-hidden rounded-lg border border-border bg-surface shadow-none">
               <SectionTitle
                 as="h2"
                 tip="Choose which employee types can clock in/out on the company kiosk PIN pad. Unchecked roles are blocked at the kiosk."
@@ -2420,7 +2412,7 @@ function AdminSettingsPageInner() {
               </div>
             </div>
 
-            <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
+            <div className="overflow-hidden rounded-lg border border-border bg-surface shadow-none">
               <SectionTitle
                 as="h2"
                 tip="Restrict the kiosk so it only works on the office network. Requests from other IPs are blocked."
@@ -2468,7 +2460,7 @@ function AdminSettingsPageInner() {
                           setKioskFetchingMyIp(false)
                         }
                       }}
-                      className="rounded-xl border border-slate-200 bg-slate-100 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-200 disabled:opacity-50"
+                      className="rounded-lg border border-border bg-slate-100 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-200 disabled:opacity-50"
                     >
                       {kioskFetchingMyIp ? 'Getting…' : 'Add my current IP'}
                     </button>
@@ -2478,7 +2470,7 @@ function AdminSettingsPageInner() {
                     onChange={(e) => setKioskAllowedIpsText(e.target.value)}
                     placeholder={'192.168.1.0/24\n10.0.0.1'}
                     rows={5}
-                    className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10 font-mono"
+                    className="mt-1.5 block w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-slate-900 shadow-none outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10 font-mono"
                   />
                   <p className="mt-1 text-xs text-slate-500">Examples: 192.168.1.0/24 (entire subnet), 10.0.0.1 (single IP). Use “Add my current IP” when at the office to add this device.</p>
                   <p className="mt-1 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-1">If the same IP is added from different networks, configure your reverse proxy to send the real client IP (e.g. nginx: <code className="bg-amber-100 px-1">proxy_set_header X-Real-IP $remote_addr</code>; Cloudflare uses CF-Connecting-IP automatically).</p>
@@ -2491,7 +2483,7 @@ function AdminSettingsPageInner() {
                 type="button"
                 onClick={onSubmitKioskNetwork}
                 disabled={saving}
-                className="rounded-xl bg-slate-900 px-4 py-2 text-white hover:bg-slate-800 disabled:opacity-50"
+                className="rounded-lg bg-slate-900 px-4 py-2 text-white hover:bg-slate-800 disabled:opacity-50"
               >
                 {saving ? 'Saving...' : 'Save Settings'}
               </button>
@@ -2512,13 +2504,7 @@ export default function AdminSettingsPage() {
     <Suspense
       fallback={
         <Layout>
-          <div className="flex min-h-[40vh] items-center justify-center">
-            <div
-              className="h-9 w-9 animate-spin rounded-full border-2 border-slate-200 border-t-blue-600"
-              role="status"
-              aria-label="Loading settings"
-            />
-          </div>
+          <DetailSkeleton />
         </Layout>
       }
     >

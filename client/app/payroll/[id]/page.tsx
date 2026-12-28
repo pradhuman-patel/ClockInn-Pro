@@ -4,7 +4,6 @@ import { useEffect, useMemo, useState } from 'react'
 import { useRouter, useParams } from 'next/navigation'
 import Link from 'next/link'
 import Layout from '@/components/Layout'
-import PageAtmosphere from '@/components/PageAtmosphere'
 import api from '@/lib/api'
 import { getCurrentUser } from '@/lib/auth'
 import { format, parseISO } from 'date-fns'
@@ -202,8 +201,8 @@ function StatCard({
           : 'text-slate-900'
 
   return (
-    <div className="rounded-2xl border border-slate-200/80 bg-white px-5 py-4 shadow-sm">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+    <div className="min-w-0 px-2 py-3">
+      <p className="text-xs font-medium text-foreground-muted">
         {label}
       </p>
       <p className={`mt-1 text-2xl font-semibold tracking-tight tabular-nums ${valueClass}`}>
@@ -442,13 +441,13 @@ export default function PayrollDetailsPage() {
       <Layout>
         <div className="relative mx-auto max-w-6xl py-16">
           <div className="space-y-3">
-            <div className="h-40 animate-pulse rounded-2xl bg-slate-200/80" />
+            <div className="h-40 animate-pulse rounded-lg bg-slate-200/80" />
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
               {[0, 1, 2, 3].map((i) => (
-                <div key={i} className="h-20 animate-pulse rounded-2xl bg-slate-100" />
+                <div key={i} className="h-20 animate-pulse rounded-lg bg-slate-100" />
               ))}
             </div>
-            <div className="h-72 animate-pulse rounded-2xl bg-slate-100" />
+            <div className="h-72 animate-pulse rounded-lg bg-slate-100" />
           </div>
         </div>
       </Layout>
@@ -476,9 +475,8 @@ export default function PayrollDetailsPage() {
   return (
     <Layout>
       <div className="relative mx-auto max-w-6xl">
-        <PageAtmosphere />
 
-        <div className="relative space-y-6 pb-8">
+        <div className="relative space-y-8 pb-8">
           <div>
             <Link
               href="/payroll"
@@ -488,27 +486,11 @@ export default function PayrollDetailsPage() {
             </Link>
           </div>
 
-          <header className="overflow-hidden rounded-2xl border border-slate-800/10 shadow-[0_20px_50px_-28px_rgba(15,23,42,0.45)]">
-            <div className="relative bg-slate-900 px-5 py-6 sm:px-7 sm:py-8 text-white">
-              <div
-                aria-hidden
-                className="absolute inset-0 opacity-40"
-                style={{
-                  backgroundImage:
-                    'radial-gradient(circle at 12% 20%, rgba(45,212,191,0.28), transparent 42%), radial-gradient(circle at 88% 10%, rgba(59,130,246,0.22), transparent 36%)',
-                }}
-              />
-              <div
-                aria-hidden
-                className="absolute inset-y-0 right-0 w-1/2 opacity-[0.07]"
-                style={{
-                  backgroundImage:
-                    'repeating-linear-gradient(-32deg, transparent, transparent 10px, white 10px, white 11px)',
-                }}
-              />
+          <header className="workspace-title">
+            <div>
               <div className="relative flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
                 <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">
+                  <p className="text-xs font-medium text-foreground-muted">
                     Payroll run · {payrollRun.payroll_type.toLowerCase()}
                   </p>
                   <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -518,16 +500,16 @@ export default function PayrollDetailsPage() {
                     <span
                       className={`inline-flex rounded-md px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset capitalize ${
                         payrollRun.status === 'FINALIZED'
-                          ? 'bg-emerald-400/15 text-emerald-200 ring-emerald-400/30'
+                          ? 'bg-emerald-400/15 text-emerald-800 dark:text-emerald-300 ring-emerald-400/30'
                           : payrollRun.status === 'VOID'
-                            ? 'bg-red-400/15 text-red-200 ring-red-400/30'
-                            : 'bg-amber-400/15 text-amber-100 ring-amber-400/30'
+                            ? 'bg-red-400/15 text-red-800 dark:text-red-300 ring-red-400/30'
+                            : 'bg-amber-400/15 text-amber-800 dark:text-amber-300 ring-amber-400/30'
                       }`}
                     >
                       {payrollRun.status.toLowerCase()}
                     </span>
                   </div>
-                  <p className="mt-2 text-sm text-slate-300 tabular-nums">
+                  <p className="mt-2 text-sm text-foreground-muted tabular-nums">
                     {formatPeriod(payrollRun.period_start_date, payrollRun.period_end_date)}
                     {formatPayDate(payrollRun.pay_date) ? (
                       <>
@@ -535,7 +517,7 @@ export default function PayrollDetailsPage() {
                       </>
                     ) : null}
                   </p>
-                  <p className="mt-1.5 max-w-xl text-sm text-slate-400 leading-relaxed">
+                  <p className="mt-1.5 max-w-xl text-sm text-foreground-muted leading-relaxed">
                     {payrollRun.generated_by_name
                       ? `Generated by ${payrollRun.generated_by_name}`
                       : 'Generated'}
@@ -550,7 +532,7 @@ export default function PayrollDetailsPage() {
                     {' · '}
                     {payrollRun.timezone}
                   </p>
-                  <p className="mt-3 text-sm font-medium text-teal-200/90 tabular-nums">
+                  <p className="mt-3 text-sm font-medium text-foreground-muted tabular-nums">
                     {formatCurrency(payrollRun.total_gross_pay_cents)} gross
                   </p>
                 </div>
@@ -560,7 +542,7 @@ export default function PayrollDetailsPage() {
                     type="button"
                     onClick={() => handleExport('pdf')}
                     disabled={busy}
-                    className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-3.5 py-2.5 text-sm font-medium text-slate-100 hover:bg-white/10 disabled:opacity-50"
+                    className="inline-flex items-center gap-2 rounded-lg border border-border bg-surface px-3.5 py-2.5 text-sm font-medium text-foreground-muted hover:bg-border-subtle disabled:opacity-50"
                   >
                     {exporting && <ButtonSpinner />}
                     View PDF
@@ -569,7 +551,7 @@ export default function PayrollDetailsPage() {
                     type="button"
                     onClick={() => handleExport('xlsx')}
                     disabled={busy}
-                    className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-3.5 py-2.5 text-sm font-medium text-slate-100 hover:bg-white/10 disabled:opacity-50"
+                    className="inline-flex items-center gap-2 rounded-lg border border-border bg-surface px-3.5 py-2.5 text-sm font-medium text-foreground-muted hover:bg-border-subtle disabled:opacity-50"
                   >
                     Export Excel
                   </button>
@@ -579,7 +561,7 @@ export default function PayrollDetailsPage() {
                         type="button"
                         onClick={() => setShowFinalizeConfirm(true)}
                         disabled={busy}
-                        className="inline-flex items-center gap-2 rounded-xl bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-900 shadow-sm hover:bg-slate-100 disabled:opacity-50"
+                        className="inline-flex items-center gap-2 rounded-lg bg-accent px-3.5 py-2.5 text-sm font-semibold text-white shadow-none hover:bg-accent-hover disabled:opacity-50"
                       >
                         {finalizing && <ButtonSpinner />}
                         Finalize
@@ -588,7 +570,7 @@ export default function PayrollDetailsPage() {
                         type="button"
                         onClick={() => setShowVoidModal(true)}
                         disabled={busy}
-                        className="rounded-xl border border-red-400/40 bg-red-500/10 px-3.5 py-2.5 text-sm font-semibold text-red-100 hover:bg-red-500/20 disabled:opacity-50"
+                        className="rounded-lg border border-red-400/40 bg-red-500/10 px-3.5 py-2.5 text-sm font-semibold text-red-800 dark:text-red-300 hover:bg-red-500/20 disabled:opacity-50"
                       >
                         Void
                       </button>
@@ -596,7 +578,7 @@ export default function PayrollDetailsPage() {
                         type="button"
                         onClick={() => setShowDeleteConfirm(true)}
                         disabled={busy}
-                        className="rounded-xl border border-white/15 bg-white/5 px-3.5 py-2.5 text-sm font-medium text-slate-300 hover:bg-white/10 disabled:opacity-50"
+                        className="rounded-lg border border-border bg-surface px-3.5 py-2.5 text-sm font-medium text-foreground-muted hover:bg-border-subtle disabled:opacity-50"
                       >
                         Delete
                       </button>
@@ -655,7 +637,7 @@ export default function PayrollDetailsPage() {
             />
           </div>
 
-          <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
+          <div className="overflow-hidden rounded-lg border border-border bg-surface shadow-none">
             <div className="px-5 py-3.5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <div>
                 <p className="text-sm font-semibold text-slate-900">Employee line items</p>
@@ -670,7 +652,7 @@ export default function PayrollDetailsPage() {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search employee…"
-                className="w-full sm:w-56 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-900 shadow-sm focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-300"
+                className="w-full sm:w-56 rounded-lg border border-border bg-surface px-3.5 py-2 text-sm text-slate-900 shadow-none focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-300"
               />
             </div>
 
@@ -696,28 +678,28 @@ export default function PayrollDetailsPage() {
                   </colgroup>
                   <thead>
                     <tr className="border-b border-slate-100">
-                      <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+                      <th className="px-4 py-3 text-left text-xs font-medium text-foreground-muted">
                         Employee
                       </th>
-                      <th className="px-4 py-3 text-center text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+                      <th className="px-4 py-3 text-center text-xs font-medium text-foreground-muted">
                         Hrs / Rms
                       </th>
-                      <th className="px-4 py-3 text-center text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+                      <th className="px-4 py-3 text-center text-xs font-medium text-foreground-muted">
                         OT Hrs
                       </th>
-                      <th className="px-4 py-3 text-center text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+                      <th className="px-4 py-3 text-center text-xs font-medium text-foreground-muted">
                         Rate
                       </th>
-                      <th className="px-4 py-3 text-center text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+                      <th className="px-4 py-3 text-center text-xs font-medium text-foreground-muted">
                         Reg Pay
                       </th>
-                      <th className="px-4 py-3 text-center text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+                      <th className="px-4 py-3 text-center text-xs font-medium text-foreground-muted">
                         OT Pay
                       </th>
-                      <th className="px-4 py-3 text-center text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+                      <th className="px-4 py-3 text-center text-xs font-medium text-foreground-muted">
                         Total
                       </th>
-                      <th className="px-4 py-3 text-center text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+                      <th className="px-4 py-3 text-center text-xs font-medium text-foreground-muted">
                         Exc
                       </th>
                     </tr>
@@ -759,7 +741,7 @@ export default function PayrollDetailsPage() {
                         <td className="px-4 py-3.5 align-middle text-center text-sm tabular-nums text-slate-700">
                           {formatCurrency(item.pay_rate_cents)}
                           {item.details_json?.pay_method === 'PER_ROOM' ? (
-                            <span className="text-xs text-slate-400">/rm</span>
+                            <span className="text-xs text-foreground-muted">/rm</span>
                           ) : null}
                         </td>
                         <td className="px-4 py-3.5 align-middle text-center text-sm tabular-nums text-slate-900">
@@ -782,14 +764,14 @@ export default function PayrollDetailsPage() {
                               {item.exceptions_count}
                             </button>
                           ) : (
-                            <span className="text-slate-400">—</span>
+                            <span className="text-foreground-muted">—</span>
                           )}
                         </td>
                       </tr>
                     ))}
                   </tbody>
                   <tfoot>
-                    <tr className="border-t border-slate-200 bg-slate-50/80">
+                    <tr className="border-t border-border bg-slate-50/80">
                       <td className="px-4 py-3.5 text-sm font-semibold text-slate-900">
                         Totals
                       </td>
@@ -818,11 +800,11 @@ export default function PayrollDetailsPage() {
 
         {exceptionItem && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
-            <div className="flex max-h-[85vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+            <div className="flex max-h-[85vh] w-full max-w-lg flex-col overflow-hidden rounded-lg border border-border bg-surface shadow-none">
               <div className="border-b border-slate-800/10 bg-slate-900 px-5 py-4 text-white">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-foreground-muted">
                       Exceptions
                     </p>
                     <h3 className="mt-1 text-xl font-semibold tracking-tight">
@@ -836,7 +818,7 @@ export default function PayrollDetailsPage() {
                   <button
                     type="button"
                     onClick={() => setExceptionItem(null)}
-                    className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white"
+                    className="rounded-lg p-1.5 text-foreground-muted hover:bg-white/10 hover:text-white"
                     aria-label="Close"
                   >
                     <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -855,7 +837,7 @@ export default function PayrollDetailsPage() {
                   {getExceptionDetails(exceptionItem).map((exc, idx) => (
                     <li
                       key={`${exc.entry_id || 'exc'}-${idx}`}
-                      className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3"
+                      className="rounded-lg border border-border bg-slate-50 px-4 py-3"
                     >
                       <div className="flex items-start justify-between gap-3">
                         <p className="text-sm font-semibold text-slate-900">
@@ -889,7 +871,7 @@ export default function PayrollDetailsPage() {
                 <button
                   type="button"
                   onClick={() => setExceptionItem(null)}
-                  className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                  className="w-full rounded-lg border border-border px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
                 >
                   Close
                 </button>
@@ -900,11 +882,11 @@ export default function PayrollDetailsPage() {
 
         {showVoidModal && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
-            <div className="w-full max-w-md overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+            <div className="w-full max-w-md overflow-hidden rounded-lg border border-border bg-surface shadow-none">
               <div className="border-b border-slate-800/10 bg-slate-900 px-5 py-4 text-white">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-foreground-muted">
                       Void run
                     </p>
                     <h3 className="mt-1 text-xl font-semibold tracking-tight">Void payroll</h3>
@@ -915,7 +897,7 @@ export default function PayrollDetailsPage() {
                       setShowVoidModal(false)
                       setVoidReason('')
                     }}
-                    className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white"
+                    className="rounded-lg p-1.5 text-foreground-muted hover:bg-white/10 hover:text-white"
                     aria-label="Close"
                   >
                     <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -933,14 +915,14 @@ export default function PayrollDetailsPage() {
                   onChange={(e) => setVoidReason(e.target.value)}
                   rows={4}
                   placeholder="Reason for voiding…"
-                  className="block w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm shadow-sm focus:border-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+                  className="block w-full rounded-lg border border-border px-3.5 py-2.5 text-sm shadow-none focus:border-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
                 />
                 <div className="flex gap-3 border-t border-slate-100 pt-5">
                   <button
                     type="button"
                     onClick={handleVoid}
                     disabled={voiding}
-                    className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50"
+                    className="flex-1 inline-flex items-center justify-center gap-2 rounded-lg bg-red-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50"
                   >
                     {voiding && <ButtonSpinner />}
                     Void run
@@ -951,7 +933,7 @@ export default function PayrollDetailsPage() {
                       setShowVoidModal(false)
                       setVoidReason('')
                     }}
-                    className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                    className="rounded-lg border border-border px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
                   >
                     Cancel
                   </button>

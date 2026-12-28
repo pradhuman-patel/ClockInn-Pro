@@ -58,7 +58,7 @@ export const EmployeeRow = React.memo<EmployeeRowProps>(
         <td className="px-5 py-3.5 align-middle text-left">
           <div className="flex items-center gap-3 min-w-0">
             <div className="relative flex-shrink-0">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-900 text-xs font-semibold text-white tracking-tight shadow-sm">
+              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-900 text-xs font-semibold text-white tracking-tight shadow-none">
                 {initial}
               </div>
               {employee.is_clocked_in && (
@@ -107,13 +107,13 @@ export const EmployeeRow = React.memo<EmployeeRowProps>(
               On shift
             </span>
           ) : (
-            <span className="text-xs text-slate-400">Off</span>
+            <span className="text-xs text-foreground-muted">Off</span>
           )}
         </td>
         <td className="px-4 py-3.5 align-middle text-center">
           <span
             className={`text-xs font-medium ${
-              employee.has_pin ? 'text-slate-700' : 'text-slate-400'
+              employee.has_pin ? 'text-slate-700' : 'text-foreground-muted'
             }`}
           >
             {employee.has_pin ? 'Set' : '—'}
@@ -140,7 +140,7 @@ export const EmployeeRow = React.memo<EmployeeRowProps>(
                 e.stopPropagation()
                 onEdit(employee)
               }}
-              className="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:bg-white hover:shadow-sm border border-transparent hover:border-slate-200 transition-all"
+              className="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:bg-white hover:shadow-none border border-transparent hover:border-border transition-all"
             >
               Edit
             </button>

@@ -1,11 +1,11 @@
 'use client'
 
+import { DetailSkeleton } from '@/components/ui/Skeleton'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import Layout from '@/components/Layout'
-import PageAtmosphere from '@/components/PageAtmosphere'
 import BackButton from '@/components/BackButton'
 import api from '@/lib/api'
 import { getCurrentUser } from '@/lib/auth'
@@ -100,7 +100,7 @@ export default function CreateEmployeePage() {
   if (!ready) {
     return (
       <Layout>
-        <div className="flex items-center justify-center py-20 text-sm text-slate-500">Loading…</div>
+        <DetailSkeleton />
       </Layout>
     )
   }
@@ -108,7 +108,6 @@ export default function CreateEmployeePage() {
   return (
     <Layout>
       <div className="relative max-w-6xl mx-auto px-1 pb-8">
-        <PageAtmosphere tall />
 
         <div className="relative space-y-6">
           <div>
@@ -116,35 +115,18 @@ export default function CreateEmployeePage() {
           </div>
 
           {/* Hero */}
-          <div className="overflow-hidden rounded-2xl border border-slate-800/10 shadow-[0_20px_50px_-28px_rgba(15,23,42,0.45)]">
-            <div className="relative bg-slate-900 px-5 py-6 sm:px-7 sm:py-8 text-white">
-              <div
-                aria-hidden
-                className="absolute inset-0 opacity-40"
-                style={{
-                  backgroundImage:
-                    'radial-gradient(circle at 12% 20%, rgba(45,212,191,0.28), transparent 42%), radial-gradient(circle at 88% 10%, rgba(59,130,246,0.22), transparent 36%)',
-                }}
-              />
-              <div
-                aria-hidden
-                className="absolute inset-y-0 right-0 w-1/2 opacity-[0.07]"
-                style={{
-                  backgroundImage:
-                    'repeating-linear-gradient(-32deg, transparent, transparent 10px, white 10px, white 11px)',
-                }}
-              />
+          <div className="workspace-title">
+            <div className="relative">
               <div className="relative flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
                 <div className="max-w-xl">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-foreground-muted">
                     Team · Add member
                   </p>
                   <h1 className="mt-2 text-3xl sm:text-4xl font-semibold tracking-tight">
                     New employee
                   </h1>
-                  <p className="mt-2 text-sm text-slate-300 leading-relaxed">
-                    Capture identity, role, and pay in one pass. We’ll email them a secure link to
-                    set their password.
+                  <p className="mt-2 text-sm text-foreground-muted leading-relaxed">
+                    Enter the employee’s contact details, role and pay.
                   </p>
                 </div>
                 <ol className="flex flex-wrap gap-2 text-xs">
@@ -156,10 +138,10 @@ export default function CreateEmployeePage() {
                   ].map((step) => (
                     <li
                       key={step.n}
-                      className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 ring-1 ring-inset ring-white/15"
+                      className="inline-flex items-center gap-2 rounded-md bg-surface px-3 py-1.5 ring-1 ring-inset ring-border"
                     >
-                      <span className="font-semibold tabular-nums text-teal-200">{step.n}</span>
-                      <span className="text-slate-200">{step.label}</span>
+                      <span className="font-semibold tabular-nums text-foreground-muted">{step.n}</span>
+                      <span className="text-foreground-muted">{step.label}</span>
                     </li>
                   ))}
                 </ol>
@@ -182,55 +164,47 @@ export default function CreateEmployeePage() {
             </form>
 
             {/* Live preview */}
-            <aside className="lg:sticky lg:top-6 space-y-4">
-              <div className="rounded-2xl border border-slate-200/80 bg-white shadow-sm overflow-hidden">
-                <div className="bg-slate-900 px-5 py-5 text-white relative">
-                  <div
-                    aria-hidden
-                    className="absolute inset-0 opacity-50"
-                    style={{
-                      backgroundImage:
-                        'radial-gradient(circle at 80% 20%, rgba(45,212,191,0.25), transparent 50%)',
-                    }}
-                  />
+            <aside className="lg:sticky lg:top-20 space-y-4">
+              <div className="rounded-lg border border-border bg-surface shadow-none overflow-hidden">
+                <div className="border-b border-border px-5 py-5 text-foreground">
                   <div className="relative flex items-center gap-3">
-                    <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white/10 ring-1 ring-white/20 text-lg font-semibold">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-md bg-border-subtle ring-1 ring-border text-lg font-semibold">
                       {initial}
                     </div>
                     <div className="min-w-0">
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-foreground-muted">
                         Preview
                       </p>
                       <p className="text-base font-semibold truncate">{displayName}</p>
                       {preferred && (
-                        <p className="text-xs text-slate-300 truncate">Goes by {preferred}</p>
+                        <p className="text-xs text-foreground-muted truncate">Goes by {preferred}</p>
                       )}
                     </div>
                   </div>
                 </div>
                 <dl className="px-5 py-4 space-y-3 text-sm">
                   <div className="flex justify-between gap-3">
-                    <dt className="text-slate-400">Email</dt>
+                    <dt className="text-foreground-muted">Email</dt>
                     <dd className="font-medium text-slate-800 truncate text-right">
                       {email || '—'}
                     </dd>
                   </div>
                   <div className="flex justify-between gap-3">
-                    <dt className="text-slate-400">Role</dt>
+                    <dt className="text-foreground-muted">Role</dt>
                     <dd className="font-medium text-slate-800">{roleLabel(preview.role)}</dd>
                   </div>
                   <div className="flex justify-between gap-3">
-                    <dt className="text-slate-400">Title</dt>
+                    <dt className="text-foreground-muted">Title</dt>
                     <dd className="font-medium text-slate-800 truncate text-right">
                       {jobTitle || '—'}
                     </dd>
                   </div>
                   <div className="flex justify-between gap-3">
-                    <dt className="text-slate-400">Pay method</dt>
+                    <dt className="text-foreground-muted">Pay method</dt>
                     <dd className="font-medium text-slate-800">{payMethodLabel(payMethod)}</dd>
                   </div>
                   <div className="flex justify-between gap-3">
-                    <dt className="text-slate-400">Pay</dt>
+                    <dt className="text-foreground-muted">Pay</dt>
                     <dd className="font-medium text-slate-800 tabular-nums">
                       {payRate !== undefined && payRate !== '' && !Number.isNaN(Number(payRate))
                         ? formatPayRateDisplay(Number(payRate), payMethod)
@@ -238,25 +212,25 @@ export default function CreateEmployeePage() {
                     </dd>
                   </div>
                   <div className="flex justify-between gap-3">
-                    <dt className="text-slate-400">PIN</dt>
+                    <dt className="text-foreground-muted">PIN</dt>
                     <dd className="font-medium text-slate-800">{hasPin ? 'Set' : 'Not set'}</dd>
                   </div>
                 </dl>
               </div>
 
-              <div className="rounded-2xl border border-slate-200/80 bg-slate-50 px-5 py-4 text-sm text-slate-600">
+              <div className="rounded-lg border border-border bg-slate-50 px-5 py-4 text-sm text-slate-600">
                 <p className="font-semibold text-slate-900">After you create</p>
                 <ul className="mt-2 space-y-1.5 text-xs leading-relaxed">
                   <li className="flex gap-2">
-                    <span className="text-teal-600 font-semibold">1.</span>
+                    <span className="text-foreground font-semibold">1.</span>
                     Invite email with password setup link
                   </li>
                   <li className="flex gap-2">
-                    <span className="text-teal-600 font-semibold">2.</span>
+                    <span className="text-foreground font-semibold">2.</span>
                     They appear in your employee directory
                   </li>
                   <li className="flex gap-2">
-                    <span className="text-teal-600 font-semibold">3.</span>
+                    <span className="text-foreground font-semibold">3.</span>
                     You can edit details anytime from their profile
                   </li>
                 </ul>

@@ -1,9 +1,10 @@
 'use client'
 
+import { DetailSkeleton, Skeleton } from '@/components/ui/Skeleton'
+
 import { useEffect, useState, type ReactNode } from 'react'
 import { useRouter, useParams, useSearchParams } from 'next/navigation'
 import Layout from '@/components/Layout'
-import PageAtmosphere from '@/components/PageAtmosphere'
 import api from '@/lib/api'
 import { getCurrentUser } from '@/lib/auth'
 import { format } from 'date-fns'
@@ -84,7 +85,7 @@ function roleLabel(role: string) {
 function DetailItem({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div className="min-w-0">
-      <dt className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+      <dt className="text-[11px] font-semibold uppercase tracking-[0.08em] text-foreground-muted">
         {label}
       </dt>
       <dd className="mt-1.5 text-sm font-medium text-slate-900 break-words">{value ?? '—'}</dd>
@@ -103,7 +104,7 @@ function Metric({
 }) {
   return (
     <div className="min-w-0 px-5 py-4">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-foreground-muted">
         {label}
       </p>
       <p className="mt-1 text-lg font-semibold tracking-tight text-slate-900 tabular-nums truncate">
@@ -481,7 +482,7 @@ export default function EmployeeDetailPage() {
     return (
       <Layout>
         <div className="min-h-screen flex items-center justify-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+          <DetailSkeleton />
         </div>
       </Layout>
     )
@@ -503,7 +504,6 @@ export default function EmployeeDetailPage() {
   return (
     <Layout>
       <div className="relative px-4 py-8 sm:px-6 lg:px-8 max-w-6xl mx-auto">
-        <PageAtmosphere tall />
 
         <div className="relative space-y-6">
         <div>
@@ -511,7 +511,7 @@ export default function EmployeeDetailPage() {
         </div>
 
         {error && (
-          <div className="bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-xl">
+          <div className="bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-lg">
             <p className="text-sm">{error}</p>
           </div>
         )}
@@ -519,29 +519,13 @@ export default function EmployeeDetailPage() {
         {employee && (
           <>
             {/* Profile hero */}
-            <div className="overflow-hidden rounded-2xl border border-slate-800/10 shadow-[0_20px_50px_-28px_rgba(15,23,42,0.45)]">
-              <div className="relative bg-slate-900 px-5 py-6 sm:px-7 sm:py-7 text-white">
-                <div
-                  aria-hidden
-                  className="absolute inset-0 opacity-40"
-                  style={{
-                    backgroundImage:
-                      'radial-gradient(circle at 12% 20%, rgba(45,212,191,0.28), transparent 42%), radial-gradient(circle at 88% 10%, rgba(59,130,246,0.22), transparent 36%)',
-                  }}
-                />
-                <div
-                  aria-hidden
-                  className="absolute inset-y-0 right-0 w-1/2 opacity-[0.07]"
-                  style={{
-                    backgroundImage:
-                      'repeating-linear-gradient(-32deg, transparent, transparent 10px, white 10px, white 11px)',
-                  }}
-                />
+            <div className="space-y-6">
+              <div className="relative">
 
                 <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex items-center gap-4 sm:gap-5 min-w-0">
                     <div className="relative flex-shrink-0">
-                      <div className="flex h-16 w-16 sm:h-[4.5rem] sm:w-[4.5rem] items-center justify-center rounded-2xl bg-white/10 ring-1 ring-white/20 backdrop-blur-sm text-2xl font-semibold tracking-tight">
+                      <div className="flex h-16 w-16 sm:h-[4.5rem] sm:w-[4.5rem] items-center justify-center rounded-full bg-border-subtle ring-1 ring-border text-2xl font-semibold tracking-tight">
                         {(employee.preferred_name || employee.name).charAt(0).toUpperCase()}
                       </div>
                       {employee.is_clocked_in && (
@@ -556,17 +540,17 @@ export default function EmployeeDetailPage() {
                         {employee.name}
                       </h1>
                       {employee.preferred_name && (
-                        <p className="mt-0.5 text-sm text-slate-300">
+                        <p className="mt-0.5 text-sm text-foreground-muted">
                           Goes by {employee.preferred_name}
                         </p>
                       )}
-                      <p className="mt-1 text-sm text-slate-400 truncate">{employee.email}</p>
+                      <p className="mt-1 text-sm text-foreground-muted truncate">{employee.email}</p>
                       <div className="mt-3 flex flex-wrap items-center gap-2">
                         <span
-                          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset ${
+                          className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium ring-1 ring-inset ${
                             employee.status === 'active'
-                              ? 'bg-emerald-400/15 text-emerald-200 ring-emerald-400/30'
-                              : 'bg-white/10 text-slate-300 ring-white/15'
+                              ? 'bg-emerald-400/15 text-emerald-800 dark:text-emerald-300 ring-emerald-400/30'
+                              : 'bg-surface text-foreground-muted ring-border'
                           }`}
                         >
                           <span
@@ -576,11 +560,11 @@ export default function EmployeeDetailPage() {
                           />
                           {employee.status === 'active' ? 'Active' : 'Inactive'}
                         </span>
-                        <span className="inline-flex rounded-full bg-white/10 px-2.5 py-1 text-xs font-medium text-slate-200 ring-1 ring-inset ring-white/15">
+                        <span className="inline-flex rounded-md bg-surface px-2.5 py-1 text-xs font-medium text-foreground-muted ring-1 ring-inset ring-border">
                           {roleLabel(employee.role)}
                         </span>
                         {employee.is_clocked_in && (
-                          <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-400/15 px-2.5 py-1 text-xs font-medium text-amber-100 ring-1 ring-inset ring-amber-300/30">
+                          <span className="inline-flex items-center gap-1.5 rounded-md bg-amber-400/15 px-2.5 py-1 text-xs font-medium text-amber-800 dark:text-amber-300 ring-1 ring-inset ring-amber-300/30">
                             <span className="h-1.5 w-1.5 rounded-full bg-amber-300 animate-pulse" />
                             On shift
                           </span>
@@ -598,7 +582,7 @@ export default function EmployeeDetailPage() {
                           setActiveTab('profile')
                           setShowEditEmployee(true)
                         }}
-                        className="px-4 py-2 rounded-lg bg-white text-slate-900 text-sm font-semibold hover:bg-slate-100 transition-colors"
+                        className="px-4 py-2 rounded-lg bg-surface text-slate-900 text-sm font-semibold hover:bg-slate-100 transition-colors"
                       >
                         Edit profile
                       </button>
@@ -626,7 +610,7 @@ export default function EmployeeDetailPage() {
               </div>
 
               {!showEditEmployee && (
-                <div className="grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 divide-slate-100 bg-white border-t border-slate-800/5">
+                <div className="grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 divide-slate-100 bg-surface border-t border-slate-800/5">
                   <Metric
                     label="Pay rate"
                     value={formatPayRateDisplay(employee.pay_rate, employee.pay_method)}
@@ -656,7 +640,7 @@ export default function EmployeeDetailPage() {
               )}
             </div>
 
-            <div className="rounded-2xl border border-slate-200/80 bg-white px-4 py-3 shadow-sm sm:px-5">
+            <div className="rounded-lg border border-border bg-surface px-4 py-3 shadow-none sm:px-5">
               <Tabs
                 variant="pills"
                 value={activeTab}
@@ -672,7 +656,7 @@ export default function EmployeeDetailPage() {
             {activeTab === 'profile' && (
               <>
                 {showEditEmployee ? (
-                  <div className="rounded-2xl border border-slate-200/80 bg-white/80 backdrop-blur-sm p-5 sm:p-6 shadow-sm">
+                  <div className="rounded-lg border border-border bg-white/80 backdrop-blur-sm p-5 sm:p-6 shadow-none">
                     <div className="mb-5">
                       <h2 className="text-lg font-semibold tracking-tight text-slate-900">
                         Edit employee
@@ -700,7 +684,7 @@ export default function EmployeeDetailPage() {
                     </form>
                   </div>
                 ) : (
-                  <div className="rounded-2xl border border-slate-200/80 bg-white shadow-sm overflow-hidden">
+                  <div className="rounded-lg border border-border bg-surface shadow-none overflow-hidden">
                     <div className="px-5 sm:px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
                       <div>
                         <h2 className="text-sm font-semibold text-slate-900">Profile details</h2>
@@ -763,12 +747,12 @@ export default function EmployeeDetailPage() {
         {/* Add Manual Entry Modal */}
         {showManualForm && (
           <div className="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50 flex items-center justify-center">
-            <div className="relative bg-white rounded-lg shadow-xl p-6 w-full max-w-2xl m-4">
+            <div className="relative bg-surface rounded-lg shadow-none p-6 w-full max-w-2xl m-4">
               <div className="flex justify-between items-center mb-4">
                 <h3 className="text-xl font-semibold text-slate-900">Add Manual Time Entry</h3>
                 <button
                   onClick={closeManualForm}
-                  className="text-slate-400 hover:text-slate-600 text-2xl"
+                  className="text-foreground-muted hover:text-slate-600 text-2xl"
                 >
                   ×
                 </button>
@@ -849,7 +833,7 @@ export default function EmployeeDetailPage() {
                 <div className="flex gap-3 pt-4 border-t border-slate-200">
                   <button
                     type="submit"
-                    className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-medium"
+                    className="flex-1 px-4 py-2 bg-accent text-white rounded-lg hover:bg-accent-hover font-medium"
                   >
                     Create Entry
                   </button>
@@ -869,7 +853,7 @@ export default function EmployeeDetailPage() {
         {/* Edit Entry Modal */}
         {editingEntry && (
           <div className="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50 flex items-center justify-center p-4">
-            <div className="relative bg-white rounded-xl shadow-xl w-full max-w-3xl m-4">
+            <div className="relative bg-surface rounded-lg shadow-none w-full max-w-3xl m-4">
               <div className="flex justify-between items-center px-8 py-6 border-b border-slate-200">
                 <div>
                   <h3 className="text-2xl font-bold text-slate-900">Edit Time Entry</h3>
@@ -877,7 +861,7 @@ export default function EmployeeDetailPage() {
                 </div>
                 <button
                   onClick={closeEditForm}
-                  className="text-slate-400 hover:text-slate-600 text-3xl leading-none transition-colors"
+                  className="text-foreground-muted hover:text-slate-600 text-3xl leading-none transition-colors"
                   disabled={deletingEntry}
                   aria-label="Close"
                 >
@@ -923,7 +907,7 @@ export default function EmployeeDetailPage() {
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
                       <label className="block text-sm font-semibold text-slate-700 mb-3">
-                        Date <span className="text-slate-400 text-xs font-normal">(Optional)</span>
+                        Date <span className="text-foreground-muted text-xs font-normal">(Optional)</span>
                       </label>
                       <input
                         type="date"
@@ -934,7 +918,7 @@ export default function EmployeeDetailPage() {
                     </div>
                     <div>
                       <label className="block text-sm font-semibold text-slate-700 mb-3">
-                        Time <span className="text-slate-400 text-xs font-normal">(Optional)</span>
+                        Time <span className="text-foreground-muted text-xs font-normal">(Optional)</span>
                       </label>
                       <input
                         type="time"
@@ -987,7 +971,7 @@ export default function EmployeeDetailPage() {
                   <button
                     type="submit"
                     disabled={deletingEntry}
-                    className="flex-1 px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-semibold text-sm disabled:opacity-50"
+                    className="flex-1 px-6 py-3 bg-accent text-white rounded-lg hover:bg-accent-hover font-semibold text-sm disabled:opacity-50"
                   >
                     Save Changes
                   </button>
@@ -1015,7 +999,7 @@ export default function EmployeeDetailPage() {
 
         {/* Time Entries Section */}
         {employee && activeTab === 'time' && (
-        <div className="rounded-2xl border border-slate-200/80 bg-white shadow-sm overflow-hidden">
+        <div className="rounded-lg border border-border bg-surface shadow-none overflow-hidden">
           <div className="px-5 sm:px-6 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-sm font-semibold text-slate-900">Time entries</h2>
@@ -1032,9 +1016,8 @@ export default function EmployeeDetailPage() {
           </div>
 
           {loadingEntries ? (
-            <div className="p-12 text-center">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto"></div>
-              <p className="mt-4 text-sm text-slate-600">Loading entries...</p>
+            <div className="space-y-4 p-6" role="status" aria-label="Loading entries">
+              {[0, 1, 2].map(i => <Skeleton key={i} className="h-10" />)}
             </div>
           ) : (
             <>
@@ -1065,7 +1048,7 @@ export default function EmployeeDetailPage() {
                       </th>
                     </tr>
                   </thead>
-                  <tbody className="bg-white divide-y divide-slate-200">
+                  <tbody className="bg-surface divide-y divide-slate-200">
                     {entries.length === 0 ? (
                       <tr>
                         <td colSpan={7} className="px-6 py-12 text-center">
@@ -1091,7 +1074,7 @@ export default function EmployeeDetailPage() {
                             ) : entry.clock_out_at ? (
                               format(new Date(entry.clock_out_at), 'HH:mm')
                             ) : (
-                              <span className="px-2 py-1 bg-yellow-100 text-yellow-800 rounded-full text-xs font-semibold">
+                              <span className="px-2 py-1 bg-yellow-100 text-yellow-800 rounded-md text-xs font-semibold">
                                 Open
                               </span>
                             )}
@@ -1104,7 +1087,7 @@ export default function EmployeeDetailPage() {
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap text-sm">
                             <span
-                              className={`px-2 py-1 rounded-full text-xs font-semibold ${
+                              className={`px-2 py-1 rounded-md text-xs font-semibold ${
                                 entry.status === 'closed'
                                   ? 'bg-green-100 text-green-800'
                                   : entry.status === 'open'

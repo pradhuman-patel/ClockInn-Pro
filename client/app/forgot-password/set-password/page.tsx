@@ -1,5 +1,7 @@
 'use client'
 
+import { AuthSkeleton } from '@/components/ui/Skeleton'
+
 import { useState, useEffect, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
@@ -35,14 +37,7 @@ const passwordSchema = z
 type PasswordForm = z.infer<typeof passwordSchema>
 
 function AuthLoadingFallback() {
-  return (
-    <div className="flex min-h-screen items-center justify-center bg-page">
-      <div
-        className="h-9 w-9 animate-spin rounded-full border-2 border-border border-t-accent"
-        aria-hidden
-      />
-    </div>
-  )
+  return <AuthSkeleton />
 }
 
 function SetPasswordContent() {
@@ -121,11 +116,6 @@ function SetPasswordContent() {
   if (success) {
     return (
       <AuthShell
-        eyebrow="Account recovery"
-        headline="You’re all set"
-        description="Your password has been updated. You can sign in with your new credentials."
-        bullets={[]}
-        mobileSubtitle="Password updated"
         formTitle="Password reset successfully"
         formDescription="Redirecting to sign in…"
         footer={
@@ -135,7 +125,7 @@ function SetPasswordContent() {
         }
       >
         <div className="flex flex-col items-center py-2 text-center">
-          <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500/15 ring-1 ring-inset ring-emerald-500/25">
+          <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-md bg-emerald-500/15 ring-1 ring-inset ring-emerald-500/25">
             <svg
               className="h-6 w-6 text-emerald-500"
               fill="none"
@@ -154,15 +144,6 @@ function SetPasswordContent() {
 
   return (
     <AuthShell
-      eyebrow="Account recovery"
-      headline="Choose a new password"
-      description="Pick something strong and unique. You’ll use it the next time you sign in."
-      bullets={[
-        'At least 8 characters',
-        'Include upper and lowercase letters',
-        'Include at least one number',
-      ]}
-      mobileSubtitle="Set new password"
       formTitle="Set new password"
       formDescription={
         <>
@@ -178,7 +159,7 @@ function SetPasswordContent() {
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
         {error && (
           <div
-            className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-3 dark:border-red-500/30 dark:bg-red-500/10"
+            className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-3 dark:border-red-500/30 dark:bg-red-500/10"
             role="alert"
           >
             <p className="text-sm text-red-800 dark:text-red-200">{error}</p>

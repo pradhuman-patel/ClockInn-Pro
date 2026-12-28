@@ -7,7 +7,7 @@ import { useToast } from '@/components/Toast'
 import { DeveloperAuthLoading, useDeveloperAuth } from '@/components/developer/useDeveloperAuth'
 import { PortalUserTable } from '@/components/developer/PortalUserTable'
 import { Button } from '@/components/ui/Button'
-import { Card, CardBody, CardHeader, CardTitle, CardDescription } from '@/components/ui/Card'
+import { ListRowsSkeleton } from '@/components/ui/Skeleton'
 import { Input } from '@/components/ui/Input'
 import { Modal } from '@/components/ui/Modal'
 
@@ -111,33 +111,34 @@ export default function DeveloperDevelopersPage() {
 
   return (
     <div className="mx-auto max-w-6xl">
-      <Card>
-        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <header className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <CardTitle>Developers</CardTitle>
-            <CardDescription>Platform developer accounts (no company).</CardDescription>
+            <h1 className="text-2xl font-semibold">Developers</h1>
+            <p className="mt-1 text-sm text-foreground-muted">Platform accounts with access across companies.</p>
           </div>
           <Button className="shrink-0" onClick={() => { setFormError(null); setDialogOpen(true) }}>
             Add developer
           </Button>
-        </CardHeader>
-        <CardBody>
+        </header>
+        <section>
           <div className="mb-4">
             <Input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search name or email…"
+              aria-label="Search by name or email"
+              placeholder="Search by name or email"
               className="max-w-md"
             />
           </div>
           {loading ? (
-            <p className="text-sm text-foreground-muted">Loading developers…</p>
+            <ListRowsSkeleton label="Loading developers" />
           ) : (
-            <PortalUserTable rows={rows} showCompany={false} emptyLabel="No developers found." countLabel="developer(s)" />
+            <PortalUserTable
+              clearFilters={(search) ? () => setSearch('') : undefined}
+              rows={rows} showCompany={false} emptyLabel="No developers found." countLabel="developer" />
           )}
-        </CardBody>
-      </Card>
+        </section>
 
       <Modal
         open={dialogOpen}

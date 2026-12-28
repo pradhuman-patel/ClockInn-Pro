@@ -84,11 +84,10 @@ export default function DeveloperOverviewPage() {
   if (authLoading) return <DeveloperAuthLoading />
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="mx-auto max-w-6xl space-y-8">
+      <div className="flex items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-foreground">Overview</h1>
-          <p className="text-sm text-foreground-muted">Service status, platform stats, and configuration</p>
+          <h1 className="text-2xl font-semibold text-foreground">Overview</h1>
         </div>
         <Button variant="secondary" loading={refreshing} onClick={load}>
           Refresh
@@ -96,7 +95,7 @@ export default function DeveloperOverviewPage() {
       </div>
 
       {health && (
-        <div className="grid gap-4 md:grid-cols-3">
+        <div className="grid gap-6 sm:grid-cols-2">
           <Card>
             <CardHeader>
               <CardTitle>Service</CardTitle>
@@ -139,48 +138,25 @@ export default function DeveloperOverviewPage() {
               )}
             </CardBody>
           </Card>
-          {stats && (
-            <Card>
-              <CardHeader>
-                <CardTitle>Quick stats</CardTitle>
-              </CardHeader>
-              <CardBody className="space-y-2 text-sm">
-                <div className="flex justify-between">
-                  <span className="text-foreground-muted">Users</span>
-                  <span className="font-medium">{stats.total_users}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-foreground-muted">Companies</span>
-                  <span className="font-medium">{stats.total_companies}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-foreground-muted">Sessions</span>
-                  <span className="font-medium">{stats.active_sessions}</span>
-                </div>
-              </CardBody>
-            </Card>
-          )}
         </div>
       )}
 
       {stats && (
         <>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <dl className="grid grid-cols-2 gap-6 border-y border-border py-6 lg:grid-cols-4">
             {[
               { label: 'Total users', value: stats.total_users, sub: `${stats.active_users} active` },
               { label: 'Companies', value: stats.total_companies, sub: '' },
               { label: 'Time entries', value: stats.total_time_entries, sub: `${stats.today_time_entries} today` },
               { label: 'Active sessions', value: stats.active_sessions, sub: '' },
             ].map((item) => (
-              <Card key={item.label}>
-                <CardBody>
-                  <p className="text-sm text-foreground-muted">{item.label}</p>
-                  <p className="mt-1 text-3xl font-bold text-foreground">{item.value}</p>
-                  {item.sub && <p className="mt-1 text-xs text-foreground-subtle">{item.sub}</p>}
-                </CardBody>
-              </Card>
+              <div key={item.label}>
+                <dt className="text-sm text-foreground-muted">{item.label}</dt>
+                <dd className="mt-1 text-3xl font-semibold tracking-tight">{item.value}</dd>
+                {item.sub && <dd className="mt-1 text-xs text-foreground-muted">{item.sub}</dd>}
+              </div>
             ))}
-          </div>
+          </dl>
 
           <Card>
             <CardHeader>
@@ -196,7 +172,7 @@ export default function DeveloperOverviewPage() {
                 ].map(([label, value]) => (
                   <div key={label as string}>
                     <p className="text-sm text-foreground-muted">{label}</p>
-                    <p className="text-2xl font-bold text-foreground">{value}</p>
+                    <p className="text-2xl font-semibold text-foreground">{value}</p>
                   </div>
                 ))}
               </div>

@@ -158,7 +158,7 @@ export function LogsConsole() {
   }
 
   return (
-    <div className="-mx-4 -mb-8 flex h-[calc(100vh-8.5rem)] min-h-[28rem] flex-col overflow-hidden rounded-card border border-border bg-surface sm:-mx-0">
+    <div className="flex h-[65dvh] min-h-[28rem] flex-col overflow-hidden rounded-card border border-border bg-surface sm:-mx-0">
       <LogsToolbar
         status={status}
         error={error}
@@ -222,7 +222,7 @@ export function LogsConsole() {
           <button
             type="button"
             onClick={scrollToBottom}
-            className="absolute bottom-3 right-3 rounded-full border border-white/10 bg-slate-900/90 px-3 py-1.5 text-xs font-medium text-slate-200 shadow-lifted hover:bg-slate-800"
+            className="absolute bottom-3 right-3 rounded-md border border-white/10 bg-slate-900/90 px-3 py-1.5 text-xs font-medium text-slate-200 shadow-lifted hover:bg-slate-800"
           >
             Jump to latest
           </button>

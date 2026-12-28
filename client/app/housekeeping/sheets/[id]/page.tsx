@@ -1,5 +1,6 @@
 'use client'
 
+import { ListRowsSkeleton } from '@/components/ui/Skeleton'
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
@@ -151,11 +152,11 @@ export default function HousekeepingSheetPrintPage() {
         </div>
 
         {loading ? (
-          <p className="text-sm text-slate-500">Loading…</p>
+          <ListRowsSkeleton label="Loading housekeeping sheets" count={2} />
         ) : error || !sheet || !created ? (
           <p className="text-sm text-red-600">{error || 'Not found'}</p>
         ) : (
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm print:rounded-none print:border-0 print:p-0 print:shadow-none">
+          <div className="rounded-lg border border-border bg-surface p-6 shadow-none print:rounded-none print:border-0 print:p-0 print:shadow-none">
             <header className="grid grid-cols-2 gap-3 border-b-2 border-slate-900 pb-3 text-sm font-bold uppercase tracking-wide text-slate-900">
               <div>
                 <span className="text-slate-500">Date</span>
@@ -198,7 +199,7 @@ export default function HousekeepingSheetPrintPage() {
               </table>
             </div>
 
-            <p className="mt-3 text-xs text-slate-400 print:hidden">
+            <p className="mt-3 text-xs text-foreground-muted print:hidden">
               All check-out rooms are listed first, then stayover rooms. Use Open PDF / Print to
               view in Chrome and print.
             </p>

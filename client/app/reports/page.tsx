@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Layout from '@/components/Layout'
-import PageAtmosphere from '@/components/PageAtmosphere'
 import api from '@/lib/api'
 import { useToast } from '@/components/Toast'
 import logger from '@/lib/logger'
@@ -30,8 +29,8 @@ function StatCard({
   hint?: string
 }) {
   return (
-    <div className="rounded-2xl border border-slate-200/80 bg-white px-5 py-4 shadow-sm">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">{label}</p>
+    <div className="min-w-0 px-2 py-3">
+      <p className="text-xs font-medium text-foreground-muted">{label}</p>
       <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-slate-900">{value}</p>
       {hint && <p className="mt-0.5 text-xs text-slate-500">{hint}</p>}
     </div>
@@ -196,13 +195,13 @@ export default function AdminReportsPage() {
       <Layout>
         <div className="relative mx-auto max-w-6xl py-16">
           <div className="space-y-3">
-            <div className="h-40 animate-pulse rounded-2xl bg-slate-200/80" />
+            <div className="h-40 animate-pulse rounded-lg bg-slate-200/80" />
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
               {[0, 1, 2, 3].map((i) => (
-                <div key={i} className="h-20 animate-pulse rounded-2xl bg-slate-100" />
+                <div key={i} className="h-20 animate-pulse rounded-lg bg-slate-100" />
               ))}
             </div>
-            <div className="h-72 animate-pulse rounded-2xl bg-slate-100" />
+            <div className="h-72 animate-pulse rounded-lg bg-slate-100" />
           </div>
         </div>
       </Layout>
@@ -212,34 +211,21 @@ export default function AdminReportsPage() {
   return (
     <Layout>
       <div className="relative mx-auto max-w-6xl">
-        <PageAtmosphere />
 
-        <div className="relative space-y-6 pb-8">
-          <header className="overflow-hidden rounded-2xl border border-slate-800/10 shadow-[0_20px_50px_-28px_rgba(15,23,42,0.45)]">
-            <div className="relative bg-slate-900 px-5 py-6 sm:px-7 sm:py-8 text-white">
-              <div
-                aria-hidden
-                className="absolute inset-0 opacity-40"
-                style={{
-                  backgroundImage:
-                    'radial-gradient(circle at 12% 20%, rgba(45,212,191,0.28), transparent 42%), radial-gradient(circle at 88% 10%, rgba(59,130,246,0.22), transparent 36%)',
-                }}
-              />
-              <div
-                aria-hidden
-                className="absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-white/20 to-transparent"
-              />
+        <div className="relative space-y-8 pb-8">
+          <header className="workspace-title">
+            <div>
               <div className="relative flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
                 <div className="min-w-0">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-foreground-muted">
                     Time & attendance
                   </p>
                   <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">Reports</h1>
-                  <p className="mt-2 max-w-xl text-sm text-slate-300">
+                  <p className="mt-2 max-w-xl text-sm text-foreground-muted">
                     Export punch history by date range for one employee or your whole team — PDF or
                     Excel.
                   </p>
-                  <p className="mt-3 text-sm text-slate-400">
+                  <p className="mt-3 text-sm text-foreground-muted">
                     {formatPeriodLabel(formData.start_date, formData.end_date)}
                     {periodDays > 0 ? ` · ${periodDays} day${periodDays === 1 ? '' : 's'}` : ''}
                   </p>
@@ -249,7 +235,7 @@ export default function AdminReportsPage() {
                     type="button"
                     onClick={handleExport}
                     disabled={exporting || !formData.start_date || !formData.end_date}
-                    className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 shadow-sm transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60"
+                    className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-white shadow-none transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {exporting && <ButtonSpinner />}
                     {exporting ? 'Generating…' : formData.format === 'pdf' ? 'View PDF report' : `Export ${formData.format.toUpperCase()}`}
@@ -278,7 +264,7 @@ export default function AdminReportsPage() {
             />
           </div>
 
-          <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
+          <section className="overflow-hidden rounded-lg border border-border bg-surface shadow-none">
             <div className="border-b border-slate-100 px-5 py-4 sm:px-6">
               <h2 className="text-sm font-semibold text-slate-900">Report options</h2>
               <p className="mt-0.5 text-xs text-slate-500">
@@ -288,7 +274,7 @@ export default function AdminReportsPage() {
 
             <div className="space-y-6 px-5 py-5 sm:px-6">
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+                <p className="text-xs font-medium text-foreground-muted">
                   Date range
                 </p>
                 <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -304,10 +290,10 @@ export default function AdminReportsPage() {
                             range_type: opt.value,
                           }))
                         }
-                        className={`rounded-xl border px-3 py-3 text-left transition ${
+                        className={`rounded-lg border px-3 py-3 text-left transition ${
                           active
-                            ? 'border-slate-900 bg-slate-900 text-white shadow-sm'
-                            : 'border-slate-200 bg-slate-50/80 text-slate-700 hover:border-slate-300 hover:bg-white'
+                            ? 'border-slate-900 bg-slate-900 text-white shadow-none'
+                            : 'border-border bg-slate-50/80 text-slate-700 hover:border-slate-300 hover:bg-white'
                         }`}
                       >
                         <span className="block text-sm font-semibold">{opt.label}</span>
@@ -324,18 +310,18 @@ export default function AdminReportsPage() {
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="block text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+                  <label className="block text-xs font-medium text-foreground-muted">
                     Start date
                   </label>
                   <input
                     type="date"
                     value={formData.start_date}
                     onChange={(e) => setFormData({ ...formData, start_date: e.target.value })}
-                    className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10"
+                    className="mt-1.5 block w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-slate-900 shadow-none outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+                  <label className="block text-xs font-medium text-foreground-muted">
                     End date
                   </label>
                   <input
@@ -343,10 +329,10 @@ export default function AdminReportsPage() {
                     value={formData.end_date}
                     onChange={(e) => setFormData({ ...formData, end_date: e.target.value })}
                     disabled={formData.range_type !== 'none'}
-                    className={`mt-1.5 block w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm text-slate-900 shadow-sm outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10 ${
+                    className={`mt-1.5 block w-full rounded-lg border border-border px-3 py-2.5 text-sm text-slate-900 shadow-none outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10 ${
                       formData.range_type !== 'none'
                         ? 'cursor-not-allowed bg-slate-100 text-slate-500'
-                        : 'bg-white'
+                        : 'bg-surface'
                     }`}
                   />
                   {formData.range_type !== 'none' && (
@@ -358,7 +344,7 @@ export default function AdminReportsPage() {
               </div>
 
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+                <p className="text-xs font-medium text-foreground-muted">
                   Export format
                 </p>
                 <div className="mt-2 grid grid-cols-2 gap-2 max-w-md">
@@ -374,10 +360,10 @@ export default function AdminReportsPage() {
                         key={opt.value}
                         type="button"
                         onClick={() => setFormData((prev) => ({ ...prev, format: opt.value }))}
-                        className={`rounded-xl border px-3 py-3 text-left transition ${
+                        className={`rounded-lg border px-3 py-3 text-left transition ${
                           active
-                            ? 'border-slate-900 bg-slate-900 text-white shadow-sm'
-                            : 'border-slate-200 bg-slate-50/80 text-slate-700 hover:border-slate-300 hover:bg-white'
+                            ? 'border-slate-900 bg-slate-900 text-white shadow-none'
+                            : 'border-border bg-slate-50/80 text-slate-700 hover:border-slate-300 hover:bg-white'
                         }`}
                       >
                         <span className="block text-sm font-semibold">{opt.label}</span>
@@ -394,7 +380,7 @@ export default function AdminReportsPage() {
             </div>
           </section>
 
-          <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
+          <section className="overflow-hidden rounded-lg border border-border bg-surface shadow-none">
             <div className="flex flex-col gap-3 border-b border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
               <div>
                 <h2 className="text-sm font-semibold text-slate-900">Employees</h2>
@@ -408,12 +394,12 @@ export default function AdminReportsPage() {
                   value={employeeSearch}
                   onChange={(e) => setEmployeeSearch(e.target.value)}
                   placeholder="Search name or email…"
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-2 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-slate-400 focus:bg-white focus:ring-2 focus:ring-slate-900/10 sm:w-56"
+                  className="w-full rounded-lg border border-border bg-slate-50/80 px-3 py-2 text-sm text-slate-900 outline-none transition placeholder:text-foreground-subtle focus:border-slate-400 focus:bg-white focus:ring-2 focus:ring-slate-900/10 sm:w-56"
                 />
                 <button
                   type="button"
                   onClick={selectAllVisible}
-                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                  className="rounded-lg border border-border bg-surface px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
                 >
                   Select visible
                 </button>
@@ -421,7 +407,7 @@ export default function AdminReportsPage() {
                   type="button"
                   onClick={clearSelection}
                   disabled={selectedCount === 0}
-                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-40"
+                  className="rounded-lg border border-border bg-surface px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-40"
                 >
                   Clear
                 </button>
@@ -461,7 +447,7 @@ export default function AdminReportsPage() {
                             <span className="block truncate text-xs text-slate-500">{employee.email}</span>
                           </span>
                           {checked && (
-                            <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-700 ring-1 ring-emerald-200/80">
+                            <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-700 ring-1 ring-emerald-200/80">
                               Included
                             </span>
                           )}
@@ -483,7 +469,7 @@ export default function AdminReportsPage() {
                 type="button"
                 onClick={handleExport}
                 disabled={exporting || !formData.start_date || !formData.end_date}
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+                className="inline-flex items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-none transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {exporting && <ButtonSpinner />}
                 {exporting

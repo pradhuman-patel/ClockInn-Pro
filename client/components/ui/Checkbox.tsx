@@ -85,15 +85,15 @@ export const Switch = React.forwardRef<HTMLInputElement, SwitchProps>(
           />
           <span
             className={cn(
-              'absolute inset-0 rounded-full bg-border transition-colors duration-ui',
+              'absolute inset-0 rounded-md bg-foreground-muted transition-colors duration-ui',
               'peer-checked:bg-accent peer-focus-visible:ring-2 peer-focus-visible:ring-accent peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-page'
             )}
             aria-hidden
           />
           <span
             className={cn(
-              'absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-ui',
-              'peer-checked:translate-x-4'
+              'absolute left-0.5 top-0.5 h-4 w-4 rounded-md bg-white shadow-none transition-transform duration-ui',
+              'peer-checked:translate-x-4 dark:peer-checked:bg-page'
             )}
             aria-hidden
           />

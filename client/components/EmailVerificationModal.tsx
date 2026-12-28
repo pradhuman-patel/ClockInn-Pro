@@ -144,7 +144,7 @@ export default function EmailVerificationModal({
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-lg shadow-xl max-w-md w-full p-6">
+      <div className="bg-surface rounded-lg shadow-none max-w-md w-full p-6">
         <h2 className="text-2xl font-bold text-slate-900 mb-2">Verify Your Email</h2>
         <p className="text-slate-600 mb-6">
           For your security, please verify your email to continue. Enter the 6-digit code for <strong>{email}</strong>.

@@ -111,7 +111,7 @@ export default function MyLogsPage() {
     const style = statusMap[status.toLowerCase()] || { color: 'text-slate-800', bg: 'bg-slate-100' }
     const capitalizedStatus = status ? status.charAt(0).toUpperCase() + status.slice(1).toLowerCase() : status
     return (
-      <span className={`px-2 py-1 rounded-full text-xs font-semibold ${style.bg} ${style.color}`}>
+      <span className={`px-2 py-1 rounded-md text-xs font-semibold ${style.bg} ${style.color}`}>
         {capitalizedStatus}
       </span>
     )
@@ -123,10 +123,10 @@ export default function MyLogsPage() {
 
   return (
     <Layout>
-      <div className="px-4 py-8 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-6xl">
         {/* Header */}
         <div className="mb-6">
-          <h1 className="text-2xl font-semibold text-slate-900 mb-1">My Time Logs</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground mb-1">My Time Logs</h1>
           <p className="text-sm text-slate-600">View and track your time entries</p>
         </div>
 
@@ -137,7 +137,7 @@ export default function MyLogsPage() {
         )}
 
         {/* Filters Card */}
-        <div className="bg-white rounded-lg border border-slate-200 p-4 mb-6">
+        <div className="bg-surface rounded-lg border border-border p-4 mb-6">
           <h2 className="text-sm font-medium text-slate-900 mb-3">Filter by Date</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
@@ -166,7 +166,7 @@ export default function MyLogsPage() {
           <TableSkeleton rows={10} columns={6} />
         ) : (
           <>
-            <div className="bg-white rounded-lg border border-slate-200 overflow-hidden mb-4">
+            <div className="bg-surface rounded-lg border border-border overflow-hidden mb-4">
               <div className="overflow-x-auto">
                 <table className="min-w-full divide-y divide-slate-200">
                   <thead className="bg-slate-50">
@@ -191,13 +191,18 @@ export default function MyLogsPage() {
                       </th>
                     </tr>
                   </thead>
-                  <tbody className="bg-white divide-y divide-slate-200">
+                  <tbody className="bg-surface divide-y divide-slate-200">
                     {entries.length === 0 ? (
                       <tr>
                         <td colSpan={6} className="px-6 py-12 text-center">
                           <div className="flex flex-col items-center">
                             <p className="text-slate-500 text-lg font-medium">No entries found</p>
-                            <p className="text-slate-400 text-sm mt-1">Try adjusting your date filters</p>
+                            {(fromDate || toDate) && (
+                              <button type="button" className="mt-2 min-h-11 text-sm font-medium underline underline-offset-4"
+                                onClick={() => { setFromDate(''); setToDate(''); setCurrentPage(1) }}>
+                                Clear dates
+                              </button>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -220,7 +225,7 @@ export default function MyLogsPage() {
                             ) : entry.clock_out_at ? (
                               format(new Date(entry.clock_out_at), 'HH:mm')
                             ) : (
-                              <span className="px-2 py-1 bg-yellow-100 text-yellow-800 rounded-full text-xs font-semibold">Open</span>
+                              <span className="px-2 py-1 bg-yellow-100 text-yellow-800 rounded-md text-xs font-semibold">Open</span>
                             )}
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap text-sm font-semibold text-slate-900">
@@ -242,7 +247,7 @@ export default function MyLogsPage() {
 
             {/* Pagination */}
             {total > 0 && (
-              <div className="bg-white rounded-lg border border-slate-200 p-4">
+              <div className="bg-surface rounded-lg border border-border p-4">
                 <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
                   {/* Page Info */}
                   <div className="text-sm text-slate-700">

@@ -116,7 +116,7 @@ export default function EmployeePermissionsPanel({ employeeId }: { employeeId: s
 
   if (loading) {
     return (
-      <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm">
+      <div className="rounded-lg border border-border bg-surface p-6 shadow-none">
         <div className="h-5 w-40 animate-pulse rounded bg-slate-100" />
         <div className="mt-4 space-y-2">
           <div className="h-12 animate-pulse rounded-lg bg-slate-50" />
@@ -129,7 +129,7 @@ export default function EmployeePermissionsPanel({ employeeId }: { employeeId: s
   if (!view) return null
 
   return (
-    <div className="rounded-2xl border border-slate-200/80 bg-white shadow-sm overflow-hidden">
+    <div className="rounded-lg border border-border bg-surface shadow-none overflow-hidden">
       <div className="flex flex-col gap-3 border-b border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <div>
           <h2 className="text-sm font-semibold text-slate-900">Access permissions</h2>
@@ -143,7 +143,7 @@ export default function EmployeePermissionsPanel({ employeeId }: { employeeId: s
             <button
               type="button"
               onClick={resetToRole}
-              className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
+              className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
             >
               Reset to role
             </button>
@@ -201,7 +201,7 @@ export default function EmployeePermissionsPanel({ employeeId }: { employeeId: s
                     </p>
                   )}
                 </div>
-                <div className="flex shrink-0 rounded-lg border border-slate-200 p-0.5">
+                <div className="flex shrink-0 rounded-lg border border-border p-0.5">
                   {(['inherit', 'grant', 'deny'] as Mode[]).map((m) => {
                     const lockedOut = !item.can_assign && m !== 'inherit' && mode !== m
                     return (

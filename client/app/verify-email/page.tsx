@@ -1,5 +1,7 @@
 'use client'
 
+import { Skeleton } from '@/components/ui/Skeleton'
+
 import { useState, useEffect, useRef, useCallback, Suspense } from 'react'
 import { useRouter } from 'next/navigation'
 import api from '@/lib/api'
@@ -247,7 +249,7 @@ function VerifyEmailContent() {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-teal-600 mx-auto"></div>
+          <Skeleton className="mx-auto h-3 w-40" />
           <div className="mt-4 text-slate-600">Loading...</div>
         </div>
       </div>
@@ -258,9 +260,9 @@ function VerifyEmailContent() {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50 py-12 px-4 sm:px-6 lg:px-8">
         <div className="max-w-md w-full space-y-8">
-          <div className="bg-white rounded-lg shadow-xl p-8 text-center">
+          <div className="bg-surface rounded-lg border border-border p-5 sm:p-8 text-center">
             <div className="mb-4">
-              <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-green-100">
+              <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-md bg-green-100">
                 <svg className="h-6 w-6 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                 </svg>
@@ -271,7 +273,7 @@ function VerifyEmailContent() {
               Redirecting to dashboard...
             </p>
             <div className="mt-4">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-teal-600 mx-auto"></div>
+              <Skeleton className="mx-auto h-3 w-24" />
             </div>
           </div>
         </div>
@@ -283,9 +285,9 @@ function VerifyEmailContent() {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50 py-12 px-4 sm:px-6 lg:px-8">
         <div className="max-w-md w-full space-y-8">
-          <div className="bg-white rounded-lg shadow-xl p-8 text-center">
+          <div className="bg-surface rounded-lg border border-border p-5 sm:p-8 text-center">
             <div className="mb-4">
-              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-teal-600 mx-auto"></div>
+              <Skeleton className="mx-auto h-3 w-40" />
             </div>
             <h1 className="text-2xl font-bold text-slate-900 mb-2">Verifying Email...</h1>
             <p className="text-slate-600">
@@ -300,33 +302,22 @@ function VerifyEmailContent() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-slate-50 py-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-md w-full space-y-8">
-        <div className="bg-white rounded-lg shadow-xl p-8">
-          <div className="text-center mb-8">
-            <h1 className="text-3xl font-bold text-slate-900 mb-2">Verify Your Email</h1>
-            <p className="text-slate-600">
-              For your security, please verify your email to continue.
+        <div className="bg-surface rounded-lg border border-border p-5 sm:p-8">
+          <header className="mb-8">
+            <h1 className="mb-2 text-2xl font-semibold">Verify your email</h1>
+            <p className="break-words text-sm text-foreground-muted">
+              Enter the six-digit code sent to {email || 'your registered email'}.
             </p>
-            <p className="text-sm text-slate-500 mt-2">
-              We send the verification code to your <strong className="text-slate-700">registered email</strong> only.
-            </p>
-            {email && (
-              <p className="text-sm text-slate-500 mt-1">
-                Enter the 6-digit code for <strong className="text-slate-700">{email}</strong>
-              </p>
-            )}
-          </div>
+          </header>
 
           {error && (
-            <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
+            <div role="alert" className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
               {error}
             </div>
           )}
 
           <div className="mb-6">
-            <label className="block text-sm font-medium text-slate-700 mb-3 text-center">
-              Enter 6-digit code
-            </label>
-            <div className="flex gap-3 justify-center" onPaste={handlePaste}>
+            <div role="group" aria-label="Verification code" className="grid grid-cols-6 gap-2" onPaste={handlePaste}>
               {pin.map((digit, index) => (
                 <input
                   key={index}
@@ -334,6 +325,7 @@ function VerifyEmailContent() {
                     inputRefs.current[index] = el
                   }}
                   type="text"
+                  aria-label={`Digit ${index + 1} of 6`}
                   inputMode="numeric"
                   maxLength={1}
                   value={digit}
@@ -341,7 +333,7 @@ function VerifyEmailContent() {
                   onKeyDown={(e) => handleKeyDown(index, e)}
                   disabled={loading}
                   autoFocus={index === 0}
-                  className="w-14 h-16 text-center text-3xl font-semibold border-2 border-slate-300 rounded-lg focus:border-teal-500 focus:ring-2 focus:ring-teal-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                  className="w-full min-w-0 h-12 sm:h-14 text-center text-xl font-semibold border border-border bg-page rounded-md focus:border-accent focus:ring-2 focus:ring-accent disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                 />
               ))}
             </div>
@@ -351,7 +343,7 @@ function VerifyEmailContent() {
             <button
               onClick={() => handleVerify()}
               disabled={loading || pin.some(d => d === '')}
-              className="w-full py-3 bg-teal-600 text-white rounded-lg font-semibold hover:bg-teal-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm"
+              className="w-full py-3 bg-accent text-white rounded-md font-semibold hover:bg-accent-hover disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-none"
             >
               {loading ? 'Verifying...' : 'Verify Email'}
             </button>
@@ -360,7 +352,7 @@ function VerifyEmailContent() {
               <button
                 onClick={() => handleSendPin()}
                 disabled={resendCooldown > 0 || sending}
-                className="text-sm text-teal-600 hover:text-teal-700 disabled:text-slate-400 disabled:cursor-not-allowed font-medium"
+                className="text-sm text-accent hover:text-accent-hover disabled:text-slate-400 disabled:cursor-not-allowed font-medium"
               >
                 {sending ? 'Sending...' : resendCooldown > 0 ? `Resend code in ${resendCooldown}s` : 'Resend code'}
               </button>
@@ -368,14 +360,14 @@ function VerifyEmailContent() {
 
             <div className="text-center pt-4 border-t border-slate-200">
               <BackButton fallbackHref="/login" className="text-sm text-slate-500 hover:text-slate-700">
-                Back to Login
+                Back to sign in
               </BackButton>
             </div>
           </div>
 
-          <div className="mt-6 p-4 bg-blue-50 border border-blue-200 rounded-lg">
-            <p className="text-xs text-blue-800">
-              <strong>Tip:</strong> Check your spam folder if you don&apos;t see the email. The code expires in 15 minutes.
+          <div className="mt-6">
+            <p className="text-sm text-foreground-muted">
+              The code expires in 15 minutes. Check your spam folder if it hasn’t arrived.
             </p>
           </div>
         </div>
@@ -388,7 +380,7 @@ export default function VerifyEmailPage() {
   return (
     <Suspense fallback={
       <div className="min-h-screen flex items-center justify-center bg-slate-50">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+        <Skeleton className="mx-auto h-3 w-40" />
       </div>
     }>
       <VerifyEmailContent />

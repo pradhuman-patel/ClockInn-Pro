@@ -5,7 +5,7 @@ import api from '@/lib/api'
 import logger from '@/lib/logger'
 import { DeveloperAuthLoading, useDeveloperAuth } from '@/components/developer/useDeveloperAuth'
 import { PortalUserTable } from '@/components/developer/PortalUserTable'
-import { Card, CardBody, CardHeader, CardTitle, CardDescription } from '@/components/ui/Card'
+import { ListRowsSkeleton } from '@/components/ui/Skeleton'
 import { Input, Select } from '@/components/ui/Input'
 
 export default function DeveloperTenantUsersPage() {
@@ -46,23 +46,24 @@ export default function DeveloperTenantUsersPage() {
 
   return (
     <div className="mx-auto max-w-6xl">
-      <Card>
-        <CardHeader>
-          <CardTitle>Users</CardTitle>
-          <CardDescription>
-            Company accounts only (admins, managers, and staff). Developers are listed under Developers.
-          </CardDescription>
-        </CardHeader>
-        <CardBody>
+        <header className="mb-6">
+          <h1 className="text-2xl font-semibold">Users</h1>
+          <p className="mt-1 text-sm text-foreground-muted">
+            Company admins, managers and staff.
+          </p>
+        </header>
+        <section>
           <div className="mb-4 flex flex-col gap-3 sm:flex-row">
             <Input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search name or email…"
+              aria-label="Search by name or email"
+              placeholder="Search by name or email"
               className="flex-1"
             />
             <Select
+              aria-label="Filter by role"
               value={roleFilter}
               onChange={(e) => setRoleFilter(e.target.value)}
               className="sm:w-48"
@@ -78,17 +79,17 @@ export default function DeveloperTenantUsersPage() {
             </Select>
           </div>
           {loading ? (
-            <p className="text-sm text-foreground-muted">Loading users…</p>
+            <ListRowsSkeleton label="Loading users" />
           ) : (
             <PortalUserTable
+              clearFilters={(search || roleFilter) ? () => { setSearch(''); setRoleFilter('') } : undefined}
               rows={rows}
               showCompany
               emptyLabel="No users found."
-              countLabel="user(s)"
+              countLabel="user"
             />
           )}
-        </CardBody>
-      </Card>
+        </section>
     </div>
   )
 }

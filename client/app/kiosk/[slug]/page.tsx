@@ -1,5 +1,10 @@
 'use client'
 
+import { ButtonSpinner } from '@/components/LoadingSpinner'
+
+import { KeypadSkeleton, Skeleton } from '@/components/ui/Skeleton'
+
+import { Wordmark } from '@/components/Wordmark'
 import { useState, useEffect, useCallback } from 'react'
 import { useRouter, useParams } from 'next/navigation'
 import api from '@/lib/api'
@@ -631,14 +636,14 @@ export default function KioskSlugPage() {
     return (
       <div className="min-h-screen bg-slate-950 flex items-center justify-center p-6">
         <div
-          className={`w-full max-w-md rounded-2xl border p-8 text-center ${
+          className={`w-full max-w-md rounded-lg border p-8 text-center ${
             isDisabled
               ? 'border-amber-500/30 bg-slate-900'
               : 'border-red-500/20 bg-slate-900'
           }`}
         >
           <div
-            className={`mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full ${
+            className={`mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-md ${
               isDisabled ? 'bg-amber-500/10 text-amber-400' : 'bg-red-500/10 text-red-400'
             }`}
           >
@@ -664,52 +669,42 @@ export default function KioskSlugPage() {
   // Loading state
   if (loadingCompany) {
     return (
-      <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center gap-4">
-        <div className="h-8 w-8 rounded-full border-2 border-slate-700 border-t-blue-500 animate-spin" />
-        <p className="text-sm text-slate-400">Loading…</p>
+      <div className="flex min-h-dvh flex-col items-center bg-page md:flex-row">
+        <div className="flex w-full flex-col items-center gap-4 bg-surface py-8 md:min-h-dvh md:w-[45%] md:justify-center">
+          <Wordmark /><Skeleton className="h-8 w-48" /><Skeleton className="h-5 w-36" />
+        </div>
+        <div className="w-full flex-1 py-8"><KeypadSkeleton /></div>
       </div>
     )
   }
 
   const companyName = companyInfo?.name || 'Company'
-  const kioskLocation = 'Main Office' // Could be fetched from company settings
 
   return (
-    <div className="min-h-screen bg-slate-950 flex">
-      {/* Left Panel — brand & clock */}
-      <div className="relative w-[45%] min-h-screen bg-gradient-to-br from-slate-900 to-slate-800 flex flex-col items-center justify-center px-10 border-r border-slate-700/50">
-        <div className="mb-12 flex items-center gap-3">
-          <span className="block h-3 w-3 rounded-full bg-blue-500" />
-          <span className="text-2xl font-semibold tracking-tight text-white">ClockInn</span>
-        </div>
-
-        <div className="text-center">
-          <p className="text-7xl font-light tabular-nums tracking-tight text-white">
+    <div className="flex min-h-dvh flex-col bg-page text-foreground md:flex-row">
+      <header className="flex flex-col items-center justify-center gap-3 border-b border-border bg-surface px-5 py-6 text-center md:w-[45%] md:gap-8 md:border-b-0 md:border-r md:p-10">
+        <Wordmark />
+        <h1 className="text-xl font-semibold">{companyName}</h1>
+        <div>
+          <p className="text-3xl font-medium tabular-nums tracking-tight md:text-[clamp(2rem,4vw,4rem)] md:leading-tight">
             {formatTime(currentTime)}
           </p>
-          <p className="mt-3 text-lg font-light text-slate-400">{currentDate}</p>
+          <p className="mt-2 text-sm text-foreground-muted">{currentDate}</p>
         </div>
-
-        <div className="mt-14 text-center">
-          <p className="mb-2 text-xs font-medium uppercase tracking-widest text-slate-500">Property</p>
-          <p className="text-xl font-medium text-slate-200">{companyName}</p>
-          <p className="mt-2 text-sm text-slate-500">Kiosk: {kioskLocation}</p>
-        </div>
-
         {companyInfo?.geofence_enabled && (
-          <div className="absolute bottom-8 left-0 flex w-[100%] justify-center px-4">
+          <div className="flex w-full justify-center px-4">
             <div
-              className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs ${
+              className={`inline-flex items-center gap-2 rounded-md border px-3 py-1.5 text-xs ${
                 locationLoading
-                  ? 'border-transparent bg-slate-700/50 text-slate-400'
+                  ? 'border-transparent bg-slate-700/50 text-foreground-muted'
                   : location
-                    ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-400'
+                    ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
                     : 'border-amber-500/20 bg-amber-500/10 text-amber-400'
               }`}
             >
               {locationLoading ? (
                 <>
-                  <span className="inline-block h-3 w-3 animate-spin rounded-full border-2 border-slate-500 border-t-blue-500" />
+                  <ButtonSpinner />
                   Getting location…
                 </>
               ) : location ? (
@@ -722,23 +717,23 @@ export default function KioskSlugPage() {
             </div>
           </div>
         )}
-      </div>
+      </header>
 
       {/* Right Panel — PIN */}
-      <div className="flex min-h-screen flex-1 flex-col items-center justify-center bg-slate-950 px-12">
+      <div className="flex flex-1 flex-col items-center justify-center px-5 py-8">
         <div className="w-full max-w-[320px]">
           {companyInfo?.geofence_enabled && (
-            <p className="mb-6 rounded-xl border border-amber-500/20 bg-amber-500/10 px-3 py-2 text-center text-xs text-amber-300">
+            <p className="mb-6 rounded-lg border border-amber-500/20 bg-amber-500/10 px-3 py-2 text-center text-xs text-amber-800 dark:text-amber-300">
               Punch in/out is only allowed when you are at the office.
             </p>
           )}
 
           {employeeInfo ? (
             <>
-              <h2 className="mb-2 text-center text-2xl font-semibold text-white">
+              <h2 className="mb-2 text-center text-2xl font-semibold text-foreground">
                 {isClockIn ? `Welcome, ${employeeInfo.name}!` : `Hello, ${employeeInfo.name}!`}
               </h2>
-              <p className="mb-6 text-center text-sm text-slate-400">
+              <p className="mb-6 text-center text-sm text-foreground-muted">
                 {isClockIn
                   ? 'Ready to start your shift? Please enter the starting cash amount.'
                   : `You clocked in at ${employeeInfo.clockInAt || 'earlier'}. Ready to end your shift?`}
@@ -746,18 +741,15 @@ export default function KioskSlugPage() {
             </>
           ) : (
             <div className="mb-8 text-center">
-              <h2 className="text-2xl font-semibold text-white">Welcome</h2>
-              <p className="mt-1.5 text-sm text-slate-400">Enter your PIN to clock in or out</p>
-              <p className="mt-3 text-xs text-slate-500">
-                Use your keyboard or the keypad below. 4 digits, then submit.
-              </p>
+              <h2 className="text-xl font-semibold">Enter your PIN</h2>
+              <p className="mt-2 text-sm text-foreground-muted">Use your four-digit PIN to clock in or out.</p>
             </div>
           )}
 
           {message && (
             <p
               className={`mb-4 text-center text-sm ${
-                success ? 'text-emerald-400' : 'text-red-400'
+                success ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-700 dark:text-red-400'
               }`}
             >
               {message}
@@ -771,8 +763,8 @@ export default function KioskSlugPage() {
                   key={index}
                   className={`h-4 w-4 rounded-full transition-all duration-150 ${
                     pinDisplay.length > index
-                      ? 'scale-110 bg-blue-500'
-                      : 'border border-slate-600 bg-slate-700'
+                      ? 'bg-accent'
+                      : 'border border-foreground-muted'
                   }`}
                 />
               ))}
@@ -780,8 +772,8 @@ export default function KioskSlugPage() {
           )}
 
           {checkingPin && (
-            <div className="mt-6 mb-6 flex items-center justify-center gap-2 text-sm text-slate-400">
-              <div className="h-4 w-4 animate-spin rounded-full border-2 border-slate-600 border-t-blue-500" />
+            <div className="mt-6 mb-6 flex items-center justify-center gap-2 text-sm text-foreground-muted">
+              <ButtonSpinner />
               Verifying…
             </div>
           )}
@@ -793,7 +785,7 @@ export default function KioskSlugPage() {
                 type="button"
                 onClick={() => appendPin(num.toString())}
                 disabled={loading}
-                className="h-16 rounded-2xl border border-slate-700/50 bg-slate-800 text-xl font-medium text-white transition-all duration-100 hover:border-slate-600 hover:bg-slate-700 active:scale-95 active:bg-slate-600 disabled:cursor-not-allowed disabled:opacity-40"
+                className="h-16 rounded-lg border border-border bg-surface text-xl font-medium text-foreground transition-all duration-150 hover:border-slate-600 hover:bg-border-subtle active:opacity-80 active:bg-border disabled:cursor-not-allowed disabled:opacity-40"
               >
                 {num}
               </button>
@@ -802,7 +794,7 @@ export default function KioskSlugPage() {
               type="button"
               onClick={clearPin}
               disabled={loading || pinDisplay.length === 0}
-              className="h-16 rounded-2xl border border-slate-700/30 bg-slate-800/50 text-sm font-medium text-slate-400 transition-all duration-100 hover:bg-slate-700/50 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
+              className="h-16 rounded-lg border border-border bg-surface text-sm font-medium text-foreground-muted transition-all duration-150 hover:bg-border-subtle active:opacity-80 disabled:cursor-not-allowed disabled:opacity-40"
             >
               Clear
             </button>
@@ -810,25 +802,19 @@ export default function KioskSlugPage() {
               type="button"
               onClick={() => appendPin('0')}
               disabled={loading}
-              className="h-16 rounded-2xl border border-slate-700/50 bg-slate-800 text-xl font-medium text-white transition-all duration-100 hover:border-slate-600 hover:bg-slate-700 active:scale-95 active:bg-slate-600 disabled:cursor-not-allowed disabled:opacity-40"
+              className="h-16 rounded-lg border border-border bg-surface text-xl font-medium text-foreground transition-all duration-150 hover:border-slate-600 hover:bg-border-subtle active:opacity-80 active:bg-border disabled:cursor-not-allowed disabled:opacity-40"
             >
               0
             </button>
             <button
               type="button"
+              aria-label="Submit PIN"
               onClick={() => handlePunch()}
               disabled={loading || pinDisplay.length !== 4}
-              className="flex h-16 items-center justify-center rounded-2xl bg-blue-600 text-white transition-all duration-100 hover:bg-blue-500 active:scale-95 active:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+              className="flex h-16 items-center justify-center rounded-lg bg-accent text-white transition-all duration-150 hover:bg-accent-hover active:opacity-80 active:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {loading ? (
-                <svg className="h-5 w-5 animate-spin" fill="none" viewBox="0 0 24 24">
-                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                  <path
-                    className="opacity-75"
-                    fill="currentColor"
-                    d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                  />
-                </svg>
+                <ButtonSpinner />
               ) : (
                 <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7l5 5m0 0l-5 5m5-5H6" />
@@ -837,18 +823,18 @@ export default function KioskSlugPage() {
             </button>
           </div>
 
-          <div className="mt-10 flex flex-col items-center gap-4">
+          <div className="mt-6 flex flex-col items-center gap-4">
             <button
               type="button"
               onClick={() => router.push('/login')}
-              className="text-sm text-slate-400 transition-colors hover:text-white focus:outline-none"
+              className="text-sm text-foreground-muted transition-colors hover:text-foreground"
             >
-              Reset my PIN number
+              Sign in to reset your PIN
             </button>
             <button
               type="button"
               onClick={() => router.push('/')}
-              className="flex items-center gap-1 text-sm text-slate-500 transition-colors hover:text-slate-300 focus:outline-none"
+              className="flex items-center gap-1 text-sm text-foreground-muted transition-colors hover:text-foreground"
             >
               <span>←</span> Cancel
             </button>
@@ -883,7 +869,7 @@ export default function KioskSlugPage() {
       {/* Cash Drawer Dialog */}
       {showCashDialog && (
         <div className="fixed inset-0 z-[9999] flex h-full w-full items-center justify-center overflow-y-auto bg-black/70 p-4 backdrop-blur-sm">
-          <div className="relative m-4 max-h-[90vh] w-full max-w-sm transform overflow-y-auto rounded-2xl border border-slate-700 bg-slate-900 shadow-2xl">
+          <div className="relative m-4 max-h-[90vh] w-full max-w-sm transform overflow-y-auto rounded-lg border border-slate-700 bg-slate-900 shadow-none">
             <div className="p-6">
               <h3 className="text-center text-lg font-semibold text-white">
                 {isClockIn ? 'Start Your Shift' : 'End Your Shift'}
@@ -924,7 +910,7 @@ export default function KioskSlugPage() {
                         }
                       }}
                       autoFocus
-                      className={`block w-full rounded-xl border-2 py-5 pl-12 pr-5 text-center text-3xl font-semibold tracking-wide text-white transition-all focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-0 focus:ring-offset-slate-900 ${
+                      className={`block w-full rounded-lg border-2 py-5 pl-12 pr-5 text-center text-3xl font-semibold tracking-wide text-white transition-all focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-0 focus:ring-offset-slate-900 ${
                         cashError 
                           ? 'border-red-400/50 bg-red-950/30' 
                           : 'border-slate-700 bg-slate-800'
@@ -971,7 +957,7 @@ export default function KioskSlugPage() {
                           setCashError(null)
                         }}
                         autoFocus
-                        className={`block w-full rounded-xl border-2 py-4 pl-10 pr-4 text-base text-white transition-all focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-0 focus:ring-offset-slate-900 ${
+                        className={`block w-full rounded-lg border-2 py-4 pl-10 pr-4 text-base text-white transition-all focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-0 focus:ring-offset-slate-900 ${
                           cashError 
                             ? 'border-red-400/50 bg-red-950/30' 
                             : 'border-slate-700 bg-slate-800'
@@ -1021,7 +1007,7 @@ export default function KioskSlugPage() {
                           setDropAmount(v)
                           setCashError(null)
                         }}
-                        className={`block w-full rounded-xl border-2 py-4 pl-10 pr-4 text-base text-white transition-all focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-0 focus:ring-offset-slate-900 ${
+                        className={`block w-full rounded-lg border-2 py-4 pl-10 pr-4 text-base text-white transition-all focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-0 focus:ring-offset-slate-900 ${
                           cashError 
                             ? 'border-red-400/50 bg-red-950/30' 
                             : 'border-slate-700 bg-slate-800'
@@ -1052,7 +1038,7 @@ export default function KioskSlugPage() {
                         min="0"
                         value={cashAmount}
                         readOnly
-                        className="block w-full cursor-default rounded-xl border-2 border-slate-700 bg-slate-900/80 py-4 pl-10 pr-4 text-base tabular-nums text-slate-300"
+                        className="block w-full cursor-default rounded-lg border-2 border-slate-700 bg-slate-900/80 py-4 pl-10 pr-4 text-base tabular-nums text-slate-300"
                         placeholder="0.00"
                         disabled={loading}
                       />
@@ -1088,14 +1074,11 @@ export default function KioskSlugPage() {
                         !cashAmount ||
                         parseFloat(cashAmount) < 0))
                   }
-                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 py-3 font-medium text-white transition-colors hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="flex w-full items-center justify-center gap-2 rounded-lg bg-blue-600 py-3 font-medium text-white transition-colors hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {loading ? (
                     <>
-                      <svg className="h-5 w-5 animate-spin text-white" fill="none" viewBox="0 0 24 24">
-                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                      </svg>
+                      <ButtonSpinner />
                       <span>Processing...</span>
                     </>
                   ) : (
@@ -1111,7 +1094,7 @@ export default function KioskSlugPage() {
                   type="button"
                   onClick={handleCashDialogCancel}
                   disabled={loading}
-                  className="w-full rounded-xl border border-slate-700 bg-slate-800 py-3 font-medium text-slate-300 transition-colors hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="w-full rounded-lg border border-slate-700 bg-slate-800 py-3 font-medium text-slate-300 transition-colors hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   Cancel
                 </button>

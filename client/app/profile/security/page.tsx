@@ -1,5 +1,6 @@
 'use client'
 
+import { ListRowsSkeleton } from '@/components/ui/Skeleton'
 import { useCallback, useEffect, useState } from 'react'
 import api, { setTokens } from '@/lib/api'
 import { useProfile } from '@/components/profile/ProfileContext'
@@ -157,7 +158,7 @@ export default function ProfileSecurityPage() {
 
   return (
     <>
-      <div className="space-y-6">
+      <div className="space-y-8">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between gap-4">
             <CardTitle>Password</CardTitle>
@@ -200,7 +201,7 @@ export default function ProfileSecurityPage() {
           </CardHeader>
           <CardBody className="divide-y divide-border p-0">
             {sessionsLoading ? (
-              <p className="px-6 py-4 text-sm text-foreground-muted">Loading…</p>
+              <ListRowsSkeleton label="Loading sessions" count={2} />
             ) : sessions.length === 0 ? (
               <p className="px-6 py-4 text-sm text-foreground-muted">No active sessions.</p>
             ) : (

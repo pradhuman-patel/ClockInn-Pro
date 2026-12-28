@@ -5,7 +5,7 @@ import { format, parseISO } from 'date-fns'
 import api from '@/lib/api'
 import logger from '@/lib/logger'
 import { DeveloperAuthLoading, useDeveloperAuth } from '@/components/developer/useDeveloperAuth'
-import { Card, CardBody, CardHeader, CardTitle, CardDescription } from '@/components/ui/Card'
+import { ListRowsSkeleton } from '@/components/ui/Skeleton'
 import { Input, Select } from '@/components/ui/Input'
 import { Button } from '@/components/ui/Button'
 
@@ -106,19 +106,18 @@ export default function DeveloperSupportPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-4">
-      <Card>
-        <CardHeader>
+        <header className="mb-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <CardTitle>Support inbox</CardTitle>
-              <CardDescription>
-                Contact support, feedback, and bug reports from tenants.
+              <h1 className="text-2xl font-semibold">Support inbox</h1>
+              <p className="mt-1 text-sm text-foreground-muted">
+                Questions, feedback and bug reports.
                 {openCount > 0 ? ` ${openCount} open.` : ''}
-              </CardDescription>
+              </p>
             </div>
           </div>
-        </CardHeader>
-        <CardBody className="space-y-4">
+        </header>
+        <section className="space-y-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
             <div className="min-w-0 flex-1">
               <Input
@@ -153,11 +152,17 @@ export default function DeveloperSupportPage() {
           </div>
 
           {loading ? (
-            <p className="py-10 text-center text-sm text-foreground-muted">Loading…</p>
+            <ListRowsSkeleton label="Loading support" />
           ) : items.length === 0 ? (
-            <p className="py-10 text-center text-sm text-foreground-muted">No tickets match these filters.</p>
+            <div className="space-y-3 border-y border-border py-10 text-center text-sm">
+              <p>No matching tickets</p>
+              {(search || statusFilter || typeFilter) && (
+                <button type="button" className="min-h-10 rounded-md border border-border bg-surface px-4 hover:bg-border-subtle"
+                  onClick={() => { setStatusFilter(''); setTypeFilter(''); setSearch('') }}>Clear filters</button>
+              )}
+            </div>
           ) : (
-            <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border">
+            <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border">
               {items.map((ticket) => (
                 <li key={ticket.id}>
                   <button
@@ -192,8 +197,7 @@ export default function DeveloperSupportPage() {
               ))}
             </ul>
           )}
-        </CardBody>
-      </Card>
+        </section>
 
       {selected && (
         <div
@@ -205,7 +209,7 @@ export default function DeveloperSupportPage() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="support-ticket-title"
-            className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-border bg-surface p-5 shadow-lifted"
+            className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-lg border border-border bg-surface p-5 shadow-lifted"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">

@@ -82,9 +82,9 @@ export function LogsToolbar({
           : 'bg-red-500'
 
   return (
-    <div className="sticky top-0 z-20 flex h-12 shrink-0 flex-wrap items-center gap-2 border-b border-border bg-surface px-3">
+    <div className="sticky top-0 z-20 flex min-h-12 shrink-0 flex-wrap py-2 items-center gap-2 border-b border-border bg-surface px-3">
       <div className="flex items-center gap-2">
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-border px-2 py-0.5 text-xs font-medium text-foreground">
+        <span className="inline-flex items-center gap-1.5 rounded-md border border-border px-2 py-0.5 text-xs font-medium text-foreground">
           <span
             className={cn(
               'h-1.5 w-1.5 rounded-full',
@@ -135,7 +135,7 @@ export function LogsToolbar({
         })}
       </div>
 
-      <div className="relative min-w-[12rem] flex-1 max-w-md">
+      <div className="relative min-w-0 basis-full sm:min-w-[12rem] sm:flex-1 sm:max-w-md">
         <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-foreground-subtle" />
         <input
           id="logs-search"
@@ -149,7 +149,7 @@ export function LogsToolbar({
 
       <div className="ml-auto flex items-center gap-1">
         {pendingCount > 0 && (
-          <span className="mr-1 rounded-full bg-accent/15 px-2 py-0.5 text-xs font-medium text-accent">
+          <span className="mr-1 rounded-md bg-accent/15 px-2 py-0.5 text-xs font-medium text-accent">
             {pendingCount} new
           </span>
         )}

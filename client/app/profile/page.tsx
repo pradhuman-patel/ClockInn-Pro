@@ -95,9 +95,9 @@ export default function ProfileOverviewPage() {
     <>
       <Card>
         <CardHeader>
-          <CardTitle>Profile</CardTitle>
+          <CardTitle>Personal details</CardTitle>
         </CardHeader>
-        <CardBody className="space-y-6">
+        <CardBody className="space-y-8">
           <div className="flex flex-wrap items-center gap-4">
             <ProfileAvatar userId={user.id} name={user.name} avatarUrl={user.avatar_url} size="lg" />
             <Button type="button" variant="secondary" size="sm" leftIcon={<Camera className="h-4 w-4" />} onClick={() => setAvatarOpen(true)}>

@@ -1,5 +1,7 @@
 'use client'
 
+import { WorkspaceSkeleton } from '@/components/ui/Skeleton'
+
 import { useEffect, useState, useMemo } from 'react'
 import { useRouter, usePathname } from 'next/navigation'
 import { getCurrentUser, logout, User } from '@/lib/auth'
@@ -241,14 +243,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   }
 
   if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-surface">
-        <div className="text-center" role="status" aria-live="polite" aria-label="Loading">
-          <div className="mx-auto h-9 w-9 rounded-full border-2 border-border border-t-accent animate-spin" />
-          <p className="mt-4 text-sm text-foreground-muted">Loading…</p>
-        </div>
-      </div>
-    )
+    return <WorkspaceSkeleton full />
   }
 
   if (!user) {
@@ -300,7 +295,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         <>
       <div
         role="presentation"
-        className={`fixed inset-0 z-40 bg-black/50 transition-opacity duration-200 min-[950px]:hidden ${
+        className={`fixed inset-0 z-40 bg-black/50 transition-opacity duration-150 min-[950px]:hidden ${
           sideMenuOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'
         }`}
         onClick={() => setSideMenuOpen(false)}
@@ -309,14 +304,14 @@ export default function Layout({ children }: { children: React.ReactNode }) {
 
       {/* Side menu drawer - below 950px only */}
       <aside
-        className={`fixed top-0 left-0 z-50 h-full w-72 max-w-[85vw] border-r border-border/80 bg-surface/95 shadow-lifted backdrop-blur-xl transition-transform duration-200 ease-out min-[950px]:hidden ${
+        className={`fixed top-0 left-0 z-50 h-full w-72 max-w-[85vw] border-r border-border bg-surface/95 shadow-lifted backdrop-blur-xl transition-transform duration-150 ease-out min-[950px]:hidden ${
           sideMenuOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
         aria-label="Main navigation"
         {...(sideMenuOpen ? { role: 'dialog', 'aria-modal': true as const } : {})}
       >
         <div className="flex flex-col h-full">
-          <div className="flex items-center justify-between gap-3 px-4 py-4 border-b border-border/80">
+          <div className="flex items-center justify-between gap-3 px-4 py-4 border-b border-border">
             <div className="min-w-0">
               <p className="truncate text-[15px] font-semibold tracking-tight text-foreground">ClockInn Pro</p>
               <p className="mt-0.5 truncate text-[11px] text-foreground-muted">
@@ -434,7 +429,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       </aside>
         </>
       )}
-      <main className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+      <main className="mx-auto w-full max-w-7xl px-5 py-8 sm:px-8 sm:py-10 lg:px-10 lg:py-12">
         {children}
       </main>
     </div>

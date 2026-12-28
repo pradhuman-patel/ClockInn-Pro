@@ -2,57 +2,48 @@
 @tailwind components;
 @tailwind utilities;
 
-/*
- * ClockInn design system — Linear / Vercel-style baseline
- * - Page: slate-50 (light) · Surfaces: white · Borders: slate-200
- * - Accent: blue-600 (buttons, links, focus)
- * - Cards: rounded-xl, shadow-sm only
- * - Semantic tokens support light/dark via .dark on html
- */
-
 :root {
-  --color-page: 248 250 252;
-  --color-surface: 255 255 255;
-  --color-surface-elevated: 255 255 255;
-  --color-border: 226 232 240;
-  --color-border-subtle: 241 245 249;
-  --color-text: 15 23 42;
-  --color-text-muted: 100 116 139;
-  --color-text-subtle: 148 163 184;
-  --color-accent: 37 99 235;
-  --color-accent-hover: 29 78 216;
-  --color-danger: 239 68 68;
-  --color-success: 16 185 129;
+  --color-page: 246 246 244;
+  --color-surface: 252 252 251;
+  --color-surface-elevated: 252 252 251;
+  --color-border: 229 231 235;
+  --color-border-subtle: 239 240 241;
+  --color-text: 32 33 36;
+  --color-text-muted: 96 99 107;
+  --color-text-subtle: 102 105 114;
+  --color-accent: 36 85 195;
+  --color-accent-hover: 28 67 156;
+  --color-danger: 185 28 28;
+  --color-success: 4 120 87;
   --color-warning: 245 158 11;
-  --color-info: 37 99 235;
+  --color-info: var(--color-accent);
   --radius-sm: 0.375rem;
-  --radius-md: 0.625rem;
-  --radius-lg: 0.75rem;
-  --shadow-subtle: 0 1px 2px 0 rgb(0 0 0 / 0.04), 0 1px 3px 0 rgb(0 0 0 / 0.06);
-  --shadow-lifted: 0 4px 6px -1px rgb(0 0 0 / 0.08), 0 2px 4px -2px rgb(0 0 0 / 0.06);
+  --radius-md: 0.375rem;
+  --radius-lg: 0.5rem;
+  --shadow-subtle: 0 0 transparent;
+  --shadow-lifted: 0 4px 12px rgb(20 20 24 / 0.08);
   --motion-fast: 150ms;
-  --motion-normal: 200ms;
-  --motion-slow: 300ms;
+  --motion-normal: 150ms;
+  --motion-slow: 150ms;
 }
 
 .dark {
-  /* Near-black page; surfaces stay close so white remaps don’t look “paper” */
-  --color-page: 2 6 23;
-  --color-surface: 15 23 42;
-  --color-surface-elevated: 22 32 51;
-  --color-border: 51 65 85;
-  --color-border-subtle: 30 41 59;
-  --color-text: 248 250 252;
-  --color-text-muted: 148 163 184;
-  --color-text-subtle: 100 116 139;
-  --color-accent: 59 130 246;
-  --color-accent-hover: 96 165 250;
+  --color-page: 22 22 24;
+  --color-surface: 29 29 32;
+  --color-surface-elevated: 36 36 40;
+  --color-border: 39 39 42;
+  --color-border-subtle: 43 43 47;
+  --color-text: 244 244 245;
+  --color-text-muted: 169 169 178;
+  --color-text-subtle: 158 158 169;
+  --color-accent: 135 172 255;
+  --color-accent-hover: 159 190 255;
   --color-danger: 248 113 113;
   --color-success: 52 211 153;
   --color-warning: 251 191 36;
-  --color-info: 96 165 250;
-  --shadow-subtle: 0 1px 2px 0 rgb(0 0 0 / 0.35);
-  --shadow-lifted: 0 8px 16px -4px rgb(0 0 0 / 0.45);
+  --color-info: var(--color-accent);
+  --shadow-subtle: 0 0 transparent;
+  --shadow-lifted: 0 4px 12px rgb(20 20 24 / 0.08);
 }
 
 @layer base {
@@ -125,37 +116,9 @@
     text-wrap: balance;
   }
 
-  .dashboard-reveal {
-    animation: dashboard-rise 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  }
-
-  .dashboard-reveal-delay-1 {
-    animation-delay: 70ms;
-  }
-
-  .dashboard-reveal-delay-2 {
-    animation-delay: 140ms;
-  }
-
-  .dashboard-reveal-delay-3 {
-    animation-delay: 210ms;
-  }
-
-  @keyframes dashboard-rise {
-    from {
-      opacity: 0;
-      transform: translateY(12px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
-
   @media (prefers-reduced-motion: reduce) {
     .animate-in-ui,
-    .animate-out-ui,
-    .dashboard-reveal {
+    .animate-out-ui {
       animation: none;
     }
   }
@@ -459,13 +422,46 @@
     color: #fff;
   }
 
-  /* Page heroes / panels / selected tabs — stay dark above the page */
+  /* Keep dark controls readable on both themes. */
   .bg-slate-900,
   .bg-gray-900 {
-    background-color: rgb(15 23 42);
+    background-color: rgb(33 33 37);
   }
   .hover\:bg-slate-800:hover,
   .hover\:bg-gray-800:hover {
-    background-color: rgb(30 41 59);
+    background-color: rgb(43 43 47);
   }
+}
+
+/* Workspace rhythm and interactive states */
+body { font-variant-numeric: tabular-nums; }
+h1, h2 { letter-spacing: -.032em; line-height: 1.2; overflow-wrap: anywhere; }
+:where(button, a, input, select, textarea, [role="button"], tbody tr) {
+  transition: background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out;
+}
+:where(a, button, input, textarea, select, [tabindex]):focus-visible {
+  outline: 2px solid rgb(var(--color-accent));
+  outline-offset: 3px;
+}
+:where(input, textarea, select):enabled:hover { border-color: rgb(var(--color-text-muted) / .55); }
+:where(main) :where(th, td) { font-variant-numeric: tabular-nums; }
+:where(main) :where(tbody tr:hover) { background-color: rgb(var(--color-border-subtle) / .55); }
+:where(main) :where(th) { text-align: start; }
+.dark .bg-accent.text-white, .dark .bg-accent .text-white { color: #161618; }
+.workspace-title { padding-bottom: 1.5rem; border-bottom: 1px solid rgb(var(--color-border)); }
+.workspace-title h1 { font-size: clamp(1.625rem, 2.3vw, 2rem); }
+.workspace-title :where(p) { max-width: 64ch; }
+@media (max-width: 639px) {
+  :where(input, textarea, select):not(.text-xl):not(.text-2xl):not(.text-3xl) { font-size: max(1rem, 16px); }
+  .workspace-title > div > div { min-width: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0s !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
+}
+
+:root { color-scheme: light; }
+:root.dark { color-scheme: dark; }
+:where(input, select, textarea) { accent-color: rgb(var(--color-accent)); }
+:where(input, select, textarea):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]):not([type="file"]):not([type="color"]) {
+  min-width: 0;
 }

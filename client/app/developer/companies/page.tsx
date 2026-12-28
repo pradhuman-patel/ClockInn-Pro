@@ -9,7 +9,7 @@ import { useToast } from '@/components/Toast'
 import { DeveloperAuthLoading, useDeveloperAuth } from '@/components/developer/useDeveloperAuth'
 import { CreateCompanyDialog } from '@/components/developer/CreateCompanyDialog'
 import { Button } from '@/components/ui/Button'
-import { Card, CardBody, CardHeader, CardTitle, CardDescription } from '@/components/ui/Card'
+import { Skeleton } from '@/components/ui/Skeleton'
 import { Input } from '@/components/ui/Input'
 
 const systemDefaultCompanyId = '00000000-0000-0000-0000-000000000000'
@@ -103,58 +103,63 @@ function DeveloperCompaniesPage() {
 
   return (
     <div className="mx-auto max-w-6xl">
-      <Card>
-        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div>
-            <CardTitle>All Companies</CardTitle>
-            <CardDescription>
-              Click a company name to view full info and manage users. Deletion is permanent.
-            </CardDescription>
-          </div>
+      <header className="mb-6 flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-2xl font-semibold">Companies</h1>
           <Button
             className="shrink-0"
             onClick={() => setDialogOpen(true)}
           >
             Create company
           </Button>
-        </CardHeader>
-        <CardBody>
+        </header>
+        <section aria-label="Company directory">
           <div className="mb-4">
             <Input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search name or slug…"
+              aria-label="Search companies by name or slug"
+              placeholder="Search name or slug"
               className="max-w-md"
             />
           </div>
           {loading ? (
-            <p className="text-sm text-foreground-muted">Loading companies…</p>
+            <div role="status" aria-label="Loading companies" className="space-y-3">
+              {[0, 1, 2].map(i => <Skeleton key={i} className="h-20 sm:h-12" />)}
+            </div>
           ) : companies.length === 0 ? (
-            <p className="text-sm text-foreground-muted">No companies found.</p>
+            <div className="space-y-3 border-y border-border py-10 text-center">
+              <p>{search ? 'No matching companies' : 'No companies yet'}</p>
+              {search && <Button variant="secondary" onClick={() => setSearch('')}>Clear search</Button>}
+            </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-border">
+            <div className="overflow-x-auto rounded-lg border border-border bg-surface">
+              <table aria-label="Companies" className="w-full divide-y divide-border">
                 <thead className="bg-border-subtle/50">
                   <tr>
-                    <th className="px-4 py-2 text-left text-xs font-medium uppercase text-foreground-muted">Name</th>
-                    <th className="px-4 py-2 text-left text-xs font-medium uppercase text-foreground-muted">Slug</th>
-                    <th className="px-4 py-2 text-left text-xs font-medium uppercase text-foreground-muted">Users</th>
-                    <th className="px-4 py-2 text-left text-xs font-medium uppercase text-foreground-muted">Created</th>
-                    <th className="px-4 py-2 text-right text-xs font-medium uppercase text-foreground-muted">Actions</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-foreground-muted">Name</th>
+                    <th className="hidden px-4 py-3 text-left text-xs font-medium text-foreground-muted lg:table-cell">Slug</th>
+                    <th className="hidden px-4 py-3 text-left text-xs font-medium text-foreground-muted lg:table-cell">Users</th>
+                    <th className="hidden px-4 py-3 text-left text-xs font-medium text-foreground-muted lg:table-cell">Created</th>
+                    <th className="px-4 py-3 text-right text-xs font-medium text-foreground-muted">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border-subtle">
                   {companies.map((c) => (
                     <tr key={c.id} className="hover:bg-border-subtle/40">
                       <td className="px-4 py-3">
-                        <Link href={`/developer/companies/${c.id}`} className="font-medium text-accent hover:underline">
+                        <Link href={`/developer/companies/${c.id}`} className="font-medium text-foreground hover:underline [overflow-wrap:anywhere]">
                           {c.name}
                         </Link>
+                        <p className="mt-1 break-all text-xs text-foreground-muted lg:hidden">{c.slug}</p>
+                        <p className="mt-1 text-xs text-foreground-muted lg:hidden">
+                          {c.user_count} {c.user_count === 1 ? 'user' : 'users'}
+                          {c.created_at && ' · Created ' + new Date(c.created_at).toLocaleDateString()}
+                        </p>
                       </td>
-                      <td className="px-4 py-3 text-sm text-foreground-muted">{c.slug}</td>
-                      <td className="px-4 py-3 text-sm text-foreground-muted">{c.user_count}</td>
-                      <td className="px-4 py-3 text-sm text-foreground-subtle">
+                      <td className="hidden px-4 py-3 lg:table-cell text-sm text-foreground-muted">{c.slug}</td>
+                      <td className="hidden px-4 py-3 lg:table-cell text-sm text-foreground-muted">{c.user_count}</td>
+                      <td className="hidden px-4 py-3 lg:table-cell text-sm text-foreground-subtle">
                         {c.created_at ? new Date(c.created_at).toLocaleDateString() : '—'}
                       </td>
                       <td className="px-4 py-3 text-right">
@@ -162,7 +167,8 @@ function DeveloperCompaniesPage() {
                           type="button"
                           disabled={deletingCompanyId === c.id || c.id === systemDefaultCompanyId}
                           onClick={() => handleDeleteCompany(c)}
-                          className="text-sm font-medium text-red-600 hover:text-red-800 disabled:cursor-not-allowed disabled:opacity-40 dark:text-red-400"
+                          aria-label={`Delete ${c.name}`}
+                          className="min-h-11 text-sm font-medium text-red-600 hover:text-red-800 disabled:cursor-not-allowed disabled:opacity-40 dark:text-red-400"
                         >
                           {deletingCompanyId === c.id ? 'Deleting…' : 'Delete'}
                         </button>
@@ -171,11 +177,11 @@ function DeveloperCompaniesPage() {
                   ))}
                 </tbody>
               </table>
-              <p className="mt-3 text-xs text-foreground-subtle">{companies.length} company(ies)</p>
+              <p className="border-t border-border px-4 py-3 text-xs text-foreground-muted">{companies.length} {companies.length === 1 ? 'company' : 'companies'}</p>
             </div>
           )}
-        </CardBody>
-      </Card>
+        </section>
+
 
       <CreateCompanyDialog
         open={dialogOpen}

@@ -6,7 +6,6 @@ import { usePathname } from 'next/navigation'
 import { Mail, Shield, User } from 'lucide-react'
 import { cn } from '@/lib/cn'
 import { Badge } from '@/components/ui/Badge'
-import { Card, CardBody } from '@/components/ui/Card'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { ProfileProvider, useProfile } from './ProfileContext'
 import { ProfileAvatar } from './ProfileAvatar'
@@ -28,15 +27,15 @@ function ProfileHeader() {
   const { user, loading } = useProfile()
   if (loading || !user) {
     return (
-      <Card className="mb-6">
-        <CardBody className="flex flex-col gap-4 sm:flex-row sm:items-center">
+      <header className="mb-6 border-b border-border pb-6">
+        <div className="flex items-center gap-4">
           <Skeleton className="h-16 w-16 rounded-full" />
           <div className="flex-1 space-y-2">
-            <Skeleton className="h-6 w-48" />
-            <Skeleton className="h-4 w-64" />
+            <Skeleton className="h-6 w-full max-w-48" />
+            <Skeleton className="h-4 w-full max-w-64" />
           </div>
-        </CardBody>
-      </Card>
+        </div>
+      </header>
     )
   }
 
@@ -44,12 +43,12 @@ function ProfileHeader() {
   const displayName = user.preferred_name?.trim() || user.name
 
   return (
-    <Card className="mb-6">
-      <CardBody className="flex flex-col gap-4 sm:flex-row sm:items-center">
+    <header className="mb-6 border-b border-border pb-6">
+      <div className="flex items-center gap-4">
         <ProfileAvatar userId={user.id} name={user.name} avatarUrl={user.avatar_url} size="lg" />
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-xl font-semibold tracking-tight text-foreground">{displayName}</h1>
-          <p className="truncate text-sm text-foreground-muted">{user.email}</p>
+          <h1 className="[overflow-wrap:anywhere] text-2xl font-semibold tracking-tight text-foreground">{displayName}</h1>
+          <p className="[overflow-wrap:anywhere] text-sm text-foreground-muted">{user.email}</p>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             {user.email_verified ? (
               <Badge variant="success">Verified</Badge>
@@ -64,8 +63,8 @@ function ProfileHeader() {
             Member since {formatMemberSince(user.created_at)}
           </p>
         </div>
-      </CardBody>
-    </Card>
+      </div>
+    </header>
   )
 }
 
@@ -74,7 +73,7 @@ function ProfileNav({ mobile }: { mobile?: boolean }) {
 
   const linkClass = (active: boolean) =>
     cn(
-      'flex items-center gap-2 rounded-control px-3 py-2 text-sm font-medium transition-colors',
+      'flex min-h-11 items-center gap-2 rounded-control px-3 py-2 text-sm font-medium transition-colors',
       mobile ? 'shrink-0 whitespace-nowrap' : 'w-full',
       active
         ? 'bg-accent/10 text-accent'

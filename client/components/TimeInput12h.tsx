@@ -65,7 +65,7 @@ export default function TimeInput12h({ value, onChange, id, label, className = '
           value={t.hour12}
           onChange={(e) => handleChange({ hour12: Number(e.target.value) })}
           disabled={disabled}
-          className="px-2.5 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white min-w-[4rem]"
+          className="px-2.5 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-surface min-w-[4rem]"
           aria-label="Hour"
         >
           {HOURS_12.map((h) => (
@@ -79,7 +79,7 @@ export default function TimeInput12h({ value, onChange, id, label, className = '
           value={t.minute}
           onChange={(e) => handleChange({ minute: Number(e.target.value) })}
           disabled={disabled}
-          className="px-2.5 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white min-w-[4rem]"
+          className="px-2.5 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-surface min-w-[4rem]"
           aria-label="Minute"
         >
           {MINUTES.map((m) => (
@@ -92,7 +92,7 @@ export default function TimeInput12h({ value, onChange, id, label, className = '
           value={t.ampm}
           onChange={(e) => handleChange({ ampm: e.target.value as 'AM' | 'PM' })}
           disabled={disabled}
-          className="px-2.5 py-2 border border-slate-300 rounded-lg text-sm font-medium focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white min-w-[4.5rem]"
+          className="px-2.5 py-2 border border-slate-300 rounded-lg text-sm font-medium focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-surface min-w-[4.5rem]"
           aria-label="AM/PM"
         >
           <option value="AM">AM</option>

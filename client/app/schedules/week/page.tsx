@@ -1,5 +1,7 @@
 'use client'
 
+import { DetailSkeleton } from '@/components/ui/Skeleton'
+
 import { useState, useEffect, useMemo, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Layout from '@/components/Layout'
@@ -265,16 +267,16 @@ function BulkWeekShiftContent() {
   
   return (
     <Layout>
-      <div className="container mx-auto px-4 py-8 max-w-7xl">
+      <div className="mx-auto max-w-7xl">
         <div className="mb-8">
           <BackButton fallbackHref="/schedules" className="mb-4 inline-flex items-center gap-1.5 text-slate-600 hover:text-slate-900">
             Back to Schedule
           </BackButton>
-          <h1 className="text-3xl font-bold text-slate-900 mb-2">Create Shifts for Week</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground mb-2">Create Shifts for Week</h1>
           <p className="text-slate-600">Create shifts for an employee for an entire week</p>
         </div>
         
-        <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6 mb-6">
+        <div className="bg-surface rounded-lg shadow-none border border-border p-6 mb-6">
           {/* Week Picker */}
           <div className="mb-6">
             <label className="block text-sm font-semibold text-slate-700 mb-2">
@@ -339,7 +341,7 @@ function BulkWeekShiftContent() {
             <select
               value={selectedEmployeeId}
               onChange={(e) => setSelectedEmployeeId(e.target.value)}
-              className="block w-full md:w-64 px-4 py-2.5 border border-slate-300 rounded-lg bg-white text-slate-900 shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
+              className="block w-full md:w-64 px-4 py-2.5 border border-slate-300 rounded-lg bg-surface text-slate-900 shadow-none focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
               required
             >
               <option value="">Select Employee</option>
@@ -430,7 +432,7 @@ function BulkWeekShiftContent() {
               <label className="block text-sm font-semibold text-slate-700 mb-3">Day Configuration</label>
               <div className="space-y-3">
                 {dayLabels.map(({ key, label }) => (
-                  <div key={key} className="flex items-center gap-4 p-3 border border-slate-200 rounded-lg">
+                  <div key={key} className="flex items-center gap-4 p-3 border border-border rounded-lg">
                     <label className="flex items-center space-x-2 min-w-[120px]">
                       <input
                         type="checkbox"
@@ -447,7 +449,7 @@ function BulkWeekShiftContent() {
                           onChange={(v) => updateDay(key, { start_time: v })}
                           className="flex-shrink-0"
                         />
-                        <span className="text-slate-400">–</span>
+                        <span className="text-foreground-muted">–</span>
                         <TimeInput12h
                           value={days[key].end_time || '17:00'}
                           onChange={(v) => updateDay(key, { end_time: v })}
@@ -527,7 +529,7 @@ function BulkWeekShiftContent() {
             <button
               onClick={handleCreate}
               disabled={previewing || creating}
-              className="px-6 py-2.5 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700 disabled:opacity-50"
+              className="px-6 py-2.5 bg-accent text-white font-medium rounded-lg hover:bg-accent-hover disabled:opacity-50"
             >
               {creating ? 'Creating...' : 'Create Shifts'}
             </button>
@@ -536,7 +538,7 @@ function BulkWeekShiftContent() {
         
         {/* Preview Results */}
         {preview && (
-          <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+          <div className="bg-surface rounded-lg shadow-none border border-border p-6">
             <h2 className="text-xl font-bold text-slate-900 mb-4">Preview Results</h2>
             
             <div className="mb-4 grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -598,8 +600,8 @@ export default function BulkWeekShiftPage() {
     <Suspense
       fallback={
         <Layout>
-          <div className="container mx-auto px-4 py-8 max-w-7xl flex items-center justify-center min-h-[200px]">
-            <div className="animate-spin rounded-full h-10 w-10 border-2 border-blue-500/60 border-t-transparent" />
+          <div className="mx-auto max-w-7xl flex items-center justify-center min-h-[200px]">
+            <DetailSkeleton schedule />
           </div>
         </Layout>
       }

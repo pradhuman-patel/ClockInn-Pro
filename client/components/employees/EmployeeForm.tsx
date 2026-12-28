@@ -139,14 +139,14 @@ function Section({
   children: ReactNode
 }) {
   return (
-    <section className="rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-sm">
+    <section className="rounded-lg border border-border bg-surface p-5 sm:p-6 shadow-none">
       <div className="mb-5 flex items-start gap-3">
         {step ? (
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-[11px] font-semibold tabular-nums text-white">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-900 text-[11px] font-semibold tabular-nums text-white">
             {step}
           </span>
         ) : (
-          <div className="mt-0.5 h-8 w-1 rounded-full bg-slate-900 shrink-0" aria-hidden />
+          <div className="mt-0.5 h-8 w-1 rounded-sm bg-slate-900 shrink-0" aria-hidden />
         )}
         <div>
           <h2 className="text-sm font-semibold tracking-tight text-slate-900">{title}</h2>
@@ -350,28 +350,15 @@ export default function EmployeeForm({
       </Section>
 
       {isCreate && (
-        <div className="rounded-2xl border border-slate-800/10 bg-slate-900 px-5 py-4 text-sm text-slate-200 shadow-sm relative overflow-hidden">
-          <div
-            aria-hidden
-            className="absolute inset-0 opacity-40"
-            style={{
-              backgroundImage:
-                'radial-gradient(circle at 90% 0%, rgba(45,212,191,0.25), transparent 45%)',
-            }}
-          />
-          <div className="relative flex gap-3">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white/10 text-[11px] font-semibold tabular-nums text-teal-200">
-              04
-            </span>
-            <div>
-              <p className="font-semibold text-white">Password invite</p>
-              <p className="mt-1 text-slate-300 leading-relaxed">
-                After you create this employee, they receive an email with a link to set their
-                password. No temporary password is shown here.
-              </p>
-            </div>
+        <section className="flex gap-3 border-t border-border py-6 text-sm">
+          <span className="grid size-8 shrink-0 place-items-center rounded-md bg-border-subtle text-xs font-semibold">04</span>
+          <div>
+            <h2 className="font-semibold">Password invite</h2>
+            <p className="mt-1 leading-relaxed text-foreground-muted">
+              We’ll email the employee a link to set their password when you create the account.
+            </p>
           </div>
-        </div>
+        </section>
       )}
 
       {showActions && (
@@ -381,7 +368,7 @@ export default function EmployeeForm({
               type="button"
               onClick={onCancel}
               disabled={submitting}
-              className="px-4 py-2.5 bg-white/95 backdrop-blur border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-medium rounded-xl transition-colors disabled:opacity-50 shadow-sm"
+              className="px-4 py-2.5 bg-white/95 backdrop-blur border border-border hover:bg-slate-50 text-slate-700 text-sm font-medium rounded-lg transition-colors disabled:opacity-50 shadow-none"
             >
               {cancelLabel}
             </button>
@@ -389,7 +376,7 @@ export default function EmployeeForm({
           <button
             type="submit"
             disabled={submitting}
-            className="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold rounded-xl transition-colors disabled:opacity-50 flex items-center justify-center gap-2 shadow-lg shadow-slate-900/20"
+            className="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold rounded-lg transition-colors disabled:opacity-50 flex items-center justify-center gap-2 shadow-none shadow-slate-900/20"
           >
             {submitting && <ButtonSpinner />}
             {submitting

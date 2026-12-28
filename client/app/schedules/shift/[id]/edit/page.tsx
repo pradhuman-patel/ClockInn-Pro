@@ -1,5 +1,7 @@
 'use client'
 
+import { DetailSkeleton } from '@/components/ui/Skeleton'
+
 import { useEffect, useState } from 'react'
 import { useRouter, useParams } from 'next/navigation'
 import Layout from '@/components/Layout'
@@ -165,8 +167,8 @@ export default function EditShiftPage() {
   if (loading) {
     return (
       <Layout>
-        <div className="min-h-screen flex items-center justify-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600" />
+        <div className="min-h-48 flex items-center justify-center">
+          <DetailSkeleton />
         </div>
       </Layout>
     )
@@ -189,15 +191,15 @@ export default function EditShiftPage() {
 
   return (
     <Layout>
-      <div className="px-4 py-6 sm:px-0 max-w-2xl">
+      <div className="mx-auto max-w-2xl">
         <BackButton className="text-blue-600 hover:text-blue-800 mb-4 flex items-center gap-1.5">
           Back to Shift
         </BackButton>
 
-        <h1 className="text-2xl font-bold text-slate-900 mb-2">Edit Shift</h1>
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground mb-2">Edit Shift</h1>
         <p className="text-sm text-slate-600 mb-6">{shift.employee_name}</p>
 
-        <form onSubmit={handleSubmit} className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+        <form onSubmit={handleSubmit} className="bg-surface rounded-lg shadow-none border border-border overflow-hidden">
           <div className="p-6 space-y-5">
             {Object.keys(fieldErrors).length > 0 && (
               <div className="rounded-lg bg-red-50 border border-red-200 p-3 text-sm text-red-800">
@@ -300,7 +302,7 @@ export default function EditShiftPage() {
             </div>
           </div>
 
-          <div className="px-6 py-4 bg-slate-50 border-t border-slate-200 flex justify-end gap-3">
+          <div className="px-6 py-4 bg-slate-50 border-t border-border flex justify-end gap-3">
             <button
               type="button"
               onClick={() => router.back()}
@@ -311,7 +313,7 @@ export default function EditShiftPage() {
             <button
               type="submit"
               disabled={saving}
-              className="px-4 py-2.5 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 disabled:opacity-50"
+              className="px-4 py-2.5 bg-accent text-white rounded-lg font-medium hover:bg-accent-hover disabled:opacity-50"
             >
               {saving ? 'Saving...' : 'Save changes'}
             </button>

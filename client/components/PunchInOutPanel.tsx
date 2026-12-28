@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react'
 import { createPortal } from 'react-dom'
 import Link from 'next/link'
 import ConfirmationDialog from '@/components/ConfirmationDialog'
-import { Button } from '@/components/ui/Button'
+import { Marketplace, PaymentDialog } from './Marketplace'
 import { InfoTip } from '@/components/ui/InfoTip'
 import api from '@/lib/api'
 import type { User } from '@/lib/auth'
@@ -85,59 +85,6 @@ type MarketplaceState = {
   last_shift?: LastShiftSummary | null
   active_drawer?: ActiveDrawerInfo | null
   clocked_in: boolean
-}
-
-/** Distinct button colors — assigned uniquely per marketplace item (no repeats in view). */
-const MARKETPLACE_BUTTON_COLORS = [
-  'border-sky-300 bg-sky-50 text-sky-900 hover:bg-sky-100',
-  'border-emerald-300 bg-emerald-50 text-emerald-900 hover:bg-emerald-100',
-  'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100',
-  'border-rose-300 bg-rose-50 text-rose-900 hover:bg-rose-100',
-  'border-teal-300 bg-teal-50 text-teal-900 hover:bg-teal-100',
-  'border-indigo-300 bg-indigo-50 text-indigo-900 hover:bg-indigo-100',
-  'border-orange-300 bg-orange-50 text-orange-900 hover:bg-orange-100',
-  'border-cyan-300 bg-cyan-50 text-cyan-900 hover:bg-cyan-100',
-  'border-lime-300 bg-lime-50 text-lime-900 hover:bg-lime-100',
-  'border-fuchsia-300 bg-fuchsia-50 text-fuchsia-900 hover:bg-fuchsia-100',
-  'border-blue-300 bg-blue-50 text-blue-900 hover:bg-blue-100',
-  'border-red-300 bg-red-50 text-red-900 hover:bg-red-100',
-  'border-violet-300 bg-violet-50 text-violet-900 hover:bg-violet-100',
-  'border-yellow-300 bg-yellow-50 text-yellow-900 hover:bg-yellow-100',
-  'border-slate-300 bg-slate-100 text-slate-900 hover:bg-slate-200',
-  'border-pink-300 bg-pink-50 text-pink-900 hover:bg-pink-100',
-] as const
-
-function hashSeed(s: string): number {
-  let h = 2166136261
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i)
-    h = Math.imul(h, 16777619)
-  }
-  return h >>> 0
-}
-
-function assignMarketplaceButtonColors(itemIds: string[]): Record<string, string> {
-  const colors = [...MARKETPLACE_BUTTON_COLORS]
-  let seed = hashSeed(itemIds.slice().sort().join('|') || 'marketplace')
-  for (let i = colors.length - 1; i > 0; i--) {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
-    const j = seed % (i + 1)
-    const tmp = colors[i]
-    colors[i] = colors[j]
-    colors[j] = tmp
-  }
-  const map: Record<string, string> = {}
-  itemIds.forEach((id, index) => {
-    if (index < colors.length) {
-      map[id] = colors[index]
-      return
-    }
-    // Extra items beyond the palette: unique HSL tints (still no class reuse)
-    const hue = (hashSeed(id) * 47) % 360
-    map[id] =
-      `border-transparent text-slate-900 hover:brightness-95 [background-color:hsl(${hue}_70%_88%)] [border-color:hsl(${hue}_45%_70%)]`
-  })
-  return map
 }
 
 function CashInfoLabel({
@@ -386,12 +333,6 @@ export default function PunchInOutPanel({ user, compact = false }: PunchInOutPan
     expectedStartCashCents != null &&
     enteredStartCashCents != null &&
     enteredStartCashCents !== expectedStartCashCents
-  const marketplaceRowIdsKey = catalogItems.map((row) => row.id).join(',')
-  const marketplaceButtonColors = useMemo(
-    () => assignMarketplaceButtonColors(marketplaceRowIdsKey ? marketplaceRowIdsKey.split(',') : []),
-    [marketplaceRowIdsKey]
-  )
-
   /** Prefill drop = current − starting; after drop = current − drop */
   const startCashForEndCents = marketplace?.start_cash_cents ?? 0
 
@@ -748,6 +689,7 @@ export default function PunchInOutPanel({ user, compact = false }: PunchInOutPan
   }
 
   const confirmPay = async () => {
+    if (finalizingPayment || marketplaceBusyId) return
     const cashDollars = parseFloat(payCashAmount || '0')
     const cardDollars = parseFloat(payCardAmount || '0')
     if (!Number.isFinite(cashDollars) || cashDollars < 0) {
@@ -899,13 +841,13 @@ export default function PunchInOutPanel({ user, compact = false }: PunchInOutPan
       )}
 
       {geofenceRequired && (
-        <p className="rounded-xl border border-amber-200/80 bg-amber-50/90 px-3 py-2 text-sm text-amber-800">
+        <p className="rounded-lg border border-amber-200/80 bg-amber-50/90 px-3 py-2 text-sm text-amber-800">
           Punch in/out is only allowed when you are at the office.
         </p>
       )}
 
       {/* Top row — Punch in / out */}
-      <div className="overflow-hidden rounded-2xl border border-border/80 bg-surface shadow-sm">
+      <div className="overflow-hidden rounded-lg border border-border bg-surface shadow-none">
         <div className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6 sm:p-5">
           <div className="min-w-0">
             <p className="text-xs font-medium uppercase tracking-[0.14em] text-foreground-subtle">Punch in / out</p>
@@ -913,7 +855,6 @@ export default function PunchInOutPanel({ user, compact = false }: PunchInOutPan
               {currentStatus === 'in' ? (
                 <div className="flex items-center gap-2">
                   <span className="relative flex h-2 w-2">
-                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" />
                     <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
                   </span>
                   <span className="text-lg font-semibold tracking-tight text-foreground">Clocked in</span>
@@ -931,7 +872,7 @@ export default function PunchInOutPanel({ user, compact = false }: PunchInOutPan
               ) : null}
               <span
                 className={`text-xs ${
-                  locationLoading ? 'text-slate-400' : location ? 'text-emerald-600' : 'text-amber-600'
+                  locationLoading ? 'text-foreground-muted' : location ? 'text-emerald-600' : 'text-amber-600'
                 }`}
               >
                 {locationLoading ? 'Finding you…' : location ? 'At location' : 'No location'}
@@ -944,7 +885,7 @@ export default function PunchInOutPanel({ user, compact = false }: PunchInOutPan
               type="button"
               onClick={handlePunch}
               disabled={loading || showPunchConfirm || showCashDialog}
-              className="w-full shrink-0 rounded-xl bg-slate-900 px-6 py-3 text-sm font-semibold text-white transition-all hover:bg-slate-800 active:scale-[0.99] disabled:cursor-not-allowed disabled:bg-slate-300 sm:w-auto sm:min-w-[140px]"
+              className="w-full shrink-0 rounded-lg bg-slate-900 px-6 py-3 text-sm font-semibold text-white transition-all hover:bg-slate-800 active:scale-[0.99] disabled:cursor-not-allowed disabled:bg-slate-300 sm:w-auto sm:min-w-[140px]"
             >
               {loading ? 'Processing…' : 'Clock out'}
             </button>
@@ -953,7 +894,7 @@ export default function PunchInOutPanel({ user, compact = false }: PunchInOutPan
               type="button"
               onClick={handlePunch}
               disabled={loading || showPunchConfirm || showCashDialog || currentStatus === null}
-              className="w-full shrink-0 rounded-xl bg-emerald-600 px-6 py-3 text-sm font-semibold text-white transition-all hover:bg-emerald-700 active:scale-[0.99] disabled:cursor-not-allowed disabled:bg-slate-300 sm:w-auto sm:min-w-[140px]"
+              className="w-full shrink-0 rounded-lg bg-accent px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-accent-hover active:scale-[0.99] disabled:cursor-not-allowed disabled:bg-slate-300 sm:w-auto sm:min-w-[140px]"
             >
               {loading ? 'Processing…' : 'Clock in'}
             </button>
@@ -962,12 +903,12 @@ export default function PunchInOutPanel({ user, compact = false }: PunchInOutPan
       </div>
 
       {message && (
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50/90 p-2.5 text-center text-sm text-emerald-700">
+        <div role="status" className="rounded-md border border-emerald-600/30 bg-emerald-500/10 p-3 text-center text-sm font-medium text-emerald-800 dark:text-emerald-300">
           {message}
         </div>
       )}
       {error && (
-        <div className="rounded-xl border border-red-200 bg-red-50/90 p-2.5 text-center text-sm text-red-600">
+        <div role="alert" className="rounded-md border border-red-600/30 bg-red-500/10 p-3 text-center text-sm text-danger">
           {error}
         </div>
       )}
@@ -976,174 +917,24 @@ export default function PunchInOutPanel({ user, compact = false }: PunchInOutPan
         currentStatus === 'in' &&
         marketplaceConfigured &&
         ownsActiveDrawer && (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_14rem]">
-          <div className="overflow-hidden rounded-2xl border border-border/80 bg-surface p-4 shadow-sm sm:p-5">
-            <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:gap-6">
-              {/* Current cart + pay */}
-              <div className="rounded-xl border border-border bg-border-subtle/70 p-3 sm:p-4">
-                <div className="mb-2 flex items-center justify-between gap-2">
-                  <h3 className="text-sm font-semibold text-foreground">Current cart</h3>
-                  {cartRows.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => void clearCart()}
-                      disabled={Boolean(marketplaceBusyId) || finalizingPayment}
-                      className="text-xs font-medium text-slate-400 hover:text-red-600 disabled:opacity-50"
-                    >
-                      Clear
-                    </button>
-                  )}
-                </div>
-                {cartRows.length === 0 ? (
-                  <p className="py-4 text-center text-sm text-slate-400">No items yet</p>
-                ) : (
-                  <ul className="max-h-48 space-y-1.5 overflow-y-auto">
-                    {cartRows.map((row) => (
-                      <li
-                        key={`cart-${row.id}`}
-                        className="flex items-center justify-between gap-2 text-sm"
-                      >
-                        <span className="min-w-0 truncate font-medium text-slate-800">
-                          {row.label}{' '}
-                          <span className="font-normal text-slate-400">× {row.qty}</span>
-                        </span>
-                        <div className="flex shrink-0 items-center gap-2">
-                          <span className="tabular-nums text-slate-600">
-                            {formatCurrencyCents(row.qty * row.price_cents)}
-                          </span>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            disabled={Boolean(marketplaceBusyId) || finalizingPayment}
-                            onClick={() => void adjustCartQty(row.id, -1)}
-                            aria-label={`Remove one ${row.label}`}
-                            className="h-7 w-7 px-0"
-                          >
-                            −
-                          </Button>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                <div className="mt-3 flex items-baseline justify-between border-t border-slate-200 pt-3">
-                  <span className="text-sm font-semibold text-foreground">Due</span>
-                  <span className="text-base font-semibold tabular-nums text-slate-900">
-                    {formatCurrencyCents(cartTotalCents)}
-                  </span>
-                </div>
-                <div className="mt-3 grid grid-cols-1 gap-2">
-                  <button
-                    type="button"
-                    disabled={cartTotalCents <= 0 || Boolean(marketplaceBusyId) || finalizingPayment}
-                    onClick={() => openPayDialog()}
-                    className="rounded-xl bg-slate-900 px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    Take payment
-                  </button>
-                </div>
-              </div>
-
-              {/* Items → cart */}
-              <div>
-                <h3 className="mb-1 text-sm font-semibold text-foreground">Marketplace</h3>
-                <p className="mb-3 text-xs text-slate-400">Tap items to add to the current cart</p>
-                <div className="flex flex-wrap gap-2">
-                  {catalogItems.map((item) => (
-                    <button
-                      key={`btn-${item.id}`}
-                      type="button"
-                      disabled={Boolean(marketplaceBusyId) || finalizingPayment}
-                      onClick={() => void adjustCartQty(item.id, 1)}
-                      className={`inline-flex h-9 items-center justify-center rounded-lg border px-3 text-xs font-medium transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 ${
-                        marketplaceButtonColors[item.id] ||
-                        'border-slate-300 bg-white text-slate-800 hover:bg-slate-50'
-                      }`}
-                    >
-                      {item.label}
-                      <span className="ml-1.5 tabular-nums opacity-70">
-                        {formatCurrencyCents(item.price_cents)}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            {/* Shift sales (finalized) */}
-            <div className="mt-5 border-t border-slate-100 pt-4">
-              <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-                <h3 className="text-sm font-semibold text-foreground">Today&apos;s sales</h3>
-                <p className="text-sm font-semibold tabular-nums text-slate-900">
-                  {formatCurrencyCents(marketplaceTotalCents)}
-                </p>
-              </div>
-              <div className="flex flex-wrap gap-4 text-xs text-slate-500">
-                <span>
-                  Cash{' '}
-                  <span className="font-medium tabular-nums text-emerald-700">
-                    {formatCurrencyCents(marketplaceCashCents)}
-                  </span>
-                </span>
-                <span>
-                  Card{' '}
-                  <span className="font-medium tabular-nums text-sky-700">
-                    {formatCurrencyCents(marketplaceCardCents)}
-                  </span>
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Last shift summary */}
-          <div className="overflow-hidden rounded-2xl border border-border/80 bg-surface p-4 shadow-sm">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">
-              Last shift
-            </p>
-            {lastShift ? (
-              <div className="mt-3 space-y-3">
-                <div className="rounded-xl border border-border-subtle bg-border-subtle/80 px-3 py-2.5">
-                  <p className="text-xs text-slate-500">Drawer balance</p>
-                  <p className="mt-0.5 text-lg font-semibold tabular-nums tracking-tight text-foreground">
-                    {lastShift.end_cash_cents != null
-                      ? formatCurrencyCents(lastShift.end_cash_cents)
-                      : '—'}
-                  </p>
-                </div>
-                <div className="rounded-xl border border-border-subtle bg-border-subtle/80 px-3 py-2.5">
-                  <p className="text-xs text-slate-500">Sales</p>
-                  <p className="mt-0.5 text-lg font-semibold tabular-nums tracking-tight text-foreground">
-                    {formatCurrencyCents(lastShift.marketplace_sales_cents)}
-                  </p>
-                  <div className="mt-1 space-y-0.5 text-[11px] text-slate-500">
-                    <div className="flex justify-between gap-2">
-                      <span>Cash</span>
-                      <span className="tabular-nums text-emerald-700">
-                        {formatCurrencyCents(lastShift.marketplace_cash_cents ?? 0)}
-                      </span>
-                    </div>
-                    <div className="flex justify-between gap-2">
-                      <span>Card</span>
-                      <span className="tabular-nums text-sky-700">
-                        {formatCurrencyCents(lastShift.marketplace_card_cents ?? 0)}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <p className="mt-3 text-sm text-slate-400">No previous shift yet.</p>
-            )}
-          </div>
-        </div>
-      )}
+          <Marketplace
+            items={catalogItems}
+            cart={cartRows}
+            due={cartTotalCents}
+            busy={Boolean(marketplaceBusyId) || finalizingPayment}
+            onAdjust={adjustCartQty}
+            onClear={clearCart}
+            onPay={openPayDialog}
+            sales={{ total: marketplaceTotalCents, cash: marketplaceCashCents, card: marketplaceCardCents }}
+            previous={lastShift}
+          />
+        )}
 
       {user.role === 'FRONTDESK' &&
         currentStatus === 'in' &&
         drawerHeldByOther &&
         !ownsActiveDrawer && (
-          <div className="rounded-2xl border border-slate-200 bg-slate-50/90 px-4 py-3 text-sm text-slate-600">
+          <div className="rounded-lg border border-border bg-slate-50/90 px-4 py-3 text-sm text-slate-600">
             Cash drawer is already activated by{' '}
             <span className="font-medium text-slate-800">{drawerHeldByOther}</span>. Marketplace
             sales are managed on their shift.
@@ -1151,7 +942,7 @@ export default function PunchInOutPanel({ user, compact = false }: PunchInOutPan
         )}
 
       {user.role === 'FRONTDESK' && currentStatus === 'in' && !marketplaceConfigured && (
-        <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50/80 px-4 py-3 text-sm text-slate-500">
+        <div className="rounded-lg border border-dashed border-border bg-slate-50/80 px-4 py-3 text-sm text-slate-500">
           {marketplace?.marketplace_enabled === false
             ? 'Marketplace is turned off. An admin can enable it in Settings → Marketplace.'
             : 'Marketplace buttons appear here after an admin adds items in Settings → Marketplace.'}
@@ -1160,7 +951,7 @@ export default function PunchInOutPanel({ user, compact = false }: PunchInOutPan
 
       {/* Bottom row — Recent activity | Schedule */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <div className="flex min-h-[260px] flex-col overflow-hidden rounded-2xl border border-border/80 bg-surface shadow-sm">
+        <div className="flex min-h-[260px] flex-col overflow-hidden rounded-lg border border-border bg-surface shadow-none">
           <div className="border-b border-border-subtle px-4 py-3 sm:px-5">
             <h3 className="text-sm font-semibold text-foreground">Recent activity</h3>
           </div>
@@ -1173,7 +964,7 @@ export default function PunchInOutPanel({ user, compact = false }: PunchInOutPan
               </div>
             ) : entries.length === 0 ? (
               <div className="flex h-full items-center justify-center px-4 py-10 text-center">
-                <p className="text-sm text-slate-400">No punches yet</p>
+                <p className="text-sm text-foreground-muted">No punches yet</p>
               </div>
             ) : (
               <ul className="divide-y divide-slate-100">
@@ -1181,7 +972,7 @@ export default function PunchInOutPanel({ user, compact = false }: PunchInOutPan
                   <li key={entry.id} className="flex items-center justify-between gap-3 px-4 py-3 sm:px-5">
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium text-slate-800">{formatDate(entry)}</p>
-                      <p className="mt-0.5 text-xs tabular-nums text-slate-400">
+                      <p className="mt-0.5 text-xs tabular-nums text-foreground-muted">
                         {formatTime(entry, 'clock_in_at')}
                         <span className="mx-1 text-slate-300">→</span>
                         {formatTime(entry, 'clock_out_at')}
@@ -1204,7 +995,7 @@ export default function PunchInOutPanel({ user, compact = false }: PunchInOutPan
           </div>
         </div>
 
-        <div className="flex min-h-[260px] flex-col overflow-hidden rounded-2xl border border-border/80 bg-surface shadow-sm">
+        <div className="flex min-h-[260px] flex-col overflow-hidden rounded-lg border border-border bg-surface shadow-none">
           <div className="flex items-center justify-between gap-3 border-b border-border-subtle px-4 py-3 sm:px-5">
             <h3 className="text-sm font-semibold text-foreground">Schedule</h3>
             <Link href="/my-schedule" className="text-xs font-medium text-blue-600 hover:text-blue-700">
@@ -1220,7 +1011,7 @@ export default function PunchInOutPanel({ user, compact = false }: PunchInOutPan
               </div>
             ) : shifts.length === 0 ? (
               <div className="flex h-full items-center justify-center px-4 py-10 text-center">
-                <p className="text-sm text-slate-400">No shifts in the next 7 days</p>
+                <p className="text-sm text-foreground-muted">No shifts in the next 7 days</p>
               </div>
             ) : (
               <ul className="divide-y divide-slate-100">
@@ -1258,7 +1049,7 @@ export default function PunchInOutPanel({ user, compact = false }: PunchInOutPan
                           className={
                             isToday
                               ? 'mt-0.5 text-xs tabular-nums text-sky-700/80'
-                              : 'mt-0.5 text-xs tabular-nums text-slate-400'
+                              : 'mt-0.5 text-xs tabular-nums text-foreground-muted'
                           }
                         >
                           {formatShiftTime(shift.start_time)}
@@ -1282,7 +1073,7 @@ export default function PunchInOutPanel({ user, compact = false }: PunchInOutPan
                           className={
                             isToday
                               ? 'mt-0.5 text-xs font-medium uppercase tracking-wide text-sky-600'
-                              : 'mt-0.5 text-xs capitalize text-slate-400'
+                              : 'mt-0.5 text-xs capitalize text-foreground-muted'
                           }
                         >
                           {isToday ? 'Today' : shift.status}
@@ -1317,95 +1108,27 @@ export default function PunchInOutPanel({ user, compact = false }: PunchInOutPan
         onCancel={cancelPunchConfirm}
       />
 
-      {showPayDialog &&
-        typeof document !== 'undefined' &&
-        createPortal(
-          <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/40 p-4">
-            <div className="w-full max-w-sm rounded-2xl border border-border bg-surface p-5 shadow-xl">
-              <h3 className="text-lg font-semibold text-slate-900">Take payment</h3>
-              <p className="mt-1 text-sm text-slate-500">
-                Cart total {formatCurrencyCents(cartTotalCents)}. Split across cash and
-                card — amounts must add up to the total.
-              </p>
-              <div className="mt-3 flex gap-2">
-                <button
-                  type="button"
-                  onClick={setPayAllCash}
-                  disabled={finalizingPayment}
-                  className="flex-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1.5 text-xs font-medium text-emerald-800 hover:bg-emerald-100"
-                >
-                  All cash
-                </button>
-                <button
-                  type="button"
-                  onClick={setPayAllCard}
-                  disabled={finalizingPayment}
-                  className="flex-1 rounded-lg border border-sky-200 bg-sky-50 px-2 py-1.5 text-xs font-medium text-sky-800 hover:bg-sky-100"
-                >
-                  All card
-                </button>
-              </div>
-              <label className="mt-4 block text-sm">
-                <span className="text-emerald-800">Cash ($)</span>
-                <input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={payCashAmount}
-                  onChange={(e) => onPayCashChange(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-emerald-200 px-3 py-2.5 text-sm tabular-nums"
-                  disabled={finalizingPayment}
-                  autoFocus
-                />
-              </label>
-              <label className="mt-3 block text-sm">
-                <span className="text-sky-800">Card ($)</span>
-                <input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={payCardAmount}
-                  onChange={(e) => onPayCardChange(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-sky-200 px-3 py-2.5 text-sm tabular-nums"
-                  disabled={finalizingPayment}
-                />
-              </label>
-              <p className="mt-2 text-xs text-slate-500">
-                Entering one amount auto-fills the other to match the cart total.
-              </p>
-              {payError && (
-                <p className="mt-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600">
-                  {payError}
-                </p>
-              )}
-              <div className="mt-5 flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowPayDialog(false)}
-                  disabled={finalizingPayment}
-                  className="flex-1 rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void confirmPay()}
-                  disabled={finalizingPayment}
-                  className="flex-1 rounded-xl bg-slate-900 px-3 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
-                >
-                  {finalizingPayment ? 'Recording…' : 'Confirm sale'}
-                </button>
-              </div>
-            </div>
-          </div>,
-          document.body
-        )}
+      {showPayDialog && (
+        <PaymentDialog
+          due={cartTotalCents}
+          cash={payCashAmount}
+          card={payCardAmount}
+          onCash={onPayCashChange}
+          onCard={onPayCardChange}
+          allCash={setPayAllCash}
+          allCard={setPayAllCard}
+          error={payError}
+          pending={finalizingPayment}
+          cancel={() => setShowPayDialog(false)}
+          confirm={confirmPay}
+        />
+      )}
 
       {showCashDialog &&
         typeof document !== 'undefined' &&
         createPortal(
           <div className="fixed inset-0 z-[9999] flex h-full w-full items-center justify-center overflow-y-auto bg-black/40 p-4">
-            <div className="relative m-4 w-full max-w-md rounded-2xl border border-border bg-surface shadow-xl">
+            <div className="relative m-4 w-full max-w-md rounded-lg border border-border bg-surface shadow-none">
               <div className="border-b border-border-subtle px-5 py-4 sm:px-6">
                 <h3 className="text-lg font-semibold text-slate-900">
                   {currentStatus === 'in' ? 'Ending cash count' : 'Starting cash count'}
@@ -1421,7 +1144,7 @@ export default function PunchInOutPanel({ user, compact = false }: PunchInOutPan
                 {currentStatus === 'out' ? (
                   <div className="space-y-4">
                     {expectedStartCashCents != null && (
-                      <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-3">
+                      <div className="rounded-lg border border-border bg-slate-50 px-3 py-3">
                         <p className="text-xs font-medium text-slate-500">Previous shift ending balance</p>
                         <p className="mt-1 text-xl font-semibold tabular-nums text-slate-900">
                           {formatCurrencyCents(expectedStartCashCents)}
@@ -1435,7 +1158,7 @@ export default function PunchInOutPanel({ user, compact = false }: PunchInOutPan
                         required
                       />
                       <div className="relative">
-                        <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-sm text-slate-400">
+                        <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-sm text-foreground-muted">
                           $
                         </span>
                         <input
@@ -1449,7 +1172,7 @@ export default function PunchInOutPanel({ user, compact = false }: PunchInOutPan
                           }}
                           onKeyDown={(e) => e.key === 'Enter' && handleCashDialogSubmit()}
                           autoFocus
-                          className={`block w-full rounded-xl border py-2.5 pl-7 pr-3 text-sm font-semibold tabular-nums text-slate-900 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+                          className={`block w-full rounded-lg border py-2.5 pl-7 pr-3 text-sm font-semibold tabular-nums text-slate-900 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-blue-500 ${
                             cashError || startCashMismatch ? 'border-amber-400' : 'border-slate-200'
                           }`}
                           placeholder="0.00"
@@ -1524,7 +1247,7 @@ export default function PunchInOutPanel({ user, compact = false }: PunchInOutPan
                       >
                         <CashInfoLabel label={field.label} hint={field.hint} required={!field.readOnly} />
                         <div className="relative">
-                          <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-sm text-slate-400">
+                          <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-sm text-foreground-muted">
                             $
                           </span>
                           <input
@@ -1539,9 +1262,9 @@ export default function PunchInOutPanel({ user, compact = false }: PunchInOutPan
                               field.set(e.target.value)
                               if (field.label !== 'Drop amount') setCashError(null)
                             }}
-                            className={`block w-full rounded-xl border py-2.5 pl-7 pr-3 text-sm tabular-nums text-slate-900 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+                            className={`block w-full rounded-lg border py-2.5 pl-7 pr-3 text-sm tabular-nums text-slate-900 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-blue-500 ${
                               field.readOnly
-                                ? 'cursor-default border-slate-200 bg-slate-50 text-slate-700'
+                                ? 'cursor-default border-border bg-slate-50 text-slate-700'
                                 : cashError
                                   ? 'border-red-300'
                                   : 'border-slate-200'
@@ -1554,7 +1277,7 @@ export default function PunchInOutPanel({ user, compact = false }: PunchInOutPan
                     ))}
 
                     {marketplaceConfigured && (
-                      <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-3">
+                      <div className="space-y-2 rounded-lg border border-border bg-slate-50/80 px-3 py-3">
                         <div className="grid grid-cols-1 items-center gap-2 sm:grid-cols-[minmax(0,1fr)_9.5rem] sm:gap-4">
                           <CashInfoLabel
                             label="Marketplace sales"
@@ -1564,7 +1287,7 @@ export default function PunchInOutPanel({ user, compact = false }: PunchInOutPan
                             {formatCurrencyCents(marketplaceTotalCents)}
                           </p>
                         </div>
-                        <div className="flex justify-between gap-3 border-t border-slate-200/80 pt-2 text-xs text-slate-500">
+                        <div className="flex justify-between gap-3 border-t border-border pt-2 text-xs text-slate-500">
                           <span>
                             Cash{' '}
                             <span className="font-medium tabular-nums text-emerald-700">
@@ -1606,7 +1329,7 @@ export default function PunchInOutPanel({ user, compact = false }: PunchInOutPan
                         parseFloat(dropAmount) > parseFloat(currentCashAmount) ||
                         autoEndCashCents == null))
                   }
-                  className="flex w-full items-center justify-center rounded-xl bg-blue-600 py-3 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="flex w-full items-center justify-center rounded-lg bg-accent py-3 text-sm font-medium text-white hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {loading ? 'Processing…' : 'Continue'}
                 </button>

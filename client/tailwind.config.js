@@ -1,4 +1,5 @@
 /** @type {import('tailwindcss').Config} */
+const { zinc } = require('tailwindcss/colors')
 module.exports = {
   darkMode: 'class',
   content: [
@@ -10,6 +11,9 @@ module.exports = {
   theme: {
     extend: {
       colors: {
+        slate: { ...zinc, 50: '#f6f6f4', 200: '#e5e7eb', 500: '#60636b', 900: '#202124', 950: '#161618' },
+        gray: zinc,
+        blue: { 500: '#3564cc', 600: '#2455c3', 700: '#1c439c' },
         page: 'rgb(var(--color-page) / <alpha-value>)',
         surface: {
           DEFAULT: 'rgb(var(--color-surface) / <alpha-value>)',

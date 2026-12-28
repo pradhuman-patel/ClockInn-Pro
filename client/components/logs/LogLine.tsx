@@ -115,7 +115,7 @@ export function LogLineRow({
         <span
           className={cn(
             'w-14 shrink-0 font-semibold uppercase tracking-wide',
-            LEVEL_CLASS[line.level] || 'text-slate-400'
+            LEVEL_CLASS[line.level] || 'text-foreground-muted'
           )}
         >
           {line.level.slice(0, 5)}
