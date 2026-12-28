@@ -11,6 +11,8 @@ class RegisterCompanyRequest(BaseModel):
 
 
 class LoginRequest(BaseModel):
+    mfa_code: Optional[str] = Field(None, max_length=32)
+    resend: bool = False
     email: EmailStr
     password: str = Field(..., min_length=1, max_length=255)
 

@@ -1,3 +1,27 @@
+# ClockInn Pro security release 058
+
+## Before deploying
+
+1. Confirm a recent backup under Supabase Database → Backups. Record its time and retention. Restore a copy to an isolated database with email delivery and workers disabled. Compare the schema version, row counts and sample shift totals, including an open shift. Record restore duration and restrict or remove the test copy under your data policy. A local synthetic restore does not validate hosted backups.
+2. Set a stable, independent `MFA_ENCRYPTION_KEY` in Render secrets. Generate it in a private environment with `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`. Back up the key separately. Replacing it without re-encrypting enrollment records will lock enrolled accounts out, including recovery codes. Confirm that privileged users can receive enrollment mail.
+3. Use `ENVIRONMENT=production`, a unique random `SECRET_KEY` of at least 32 characters, shared `REDIS_URL`, enabled rate limits, HTTPS `FRONTEND_URL` and exact HTTPS `CORS_ORIGINS` without trailing slashes. Keep `COOKIE_SAMESITE=lax` and leave `COOKIE_DOMAIN` unset. Render automatically selects production mode. Set `NEXT_PUBLIC_API_URL` to the HTTPS backend origin at frontend build time.
+4. Test both the runtime and migration connections against the intended Supabase hostname. Mount the project CA certificate as a secret file and set `SUPABASE_CA_FILE` if the system roots do not trust it. Both clients verify server identity.
+5. Verify the actual ingress chain before relying on IP restrictions. By default the API uses the ASGI client address. Set `TRUSTED_PROXY_HOPS` only for a controlled ingress that appends that many addresses to X-Forwarded-For and prevents direct traffic. Check both the frontend session proxy and direct kiosk route. Shared proxy addresses can group users into one rate limit.
+6. Run `alembic upgrade head` from server with the release dependencies, or use `RUN_MIGRATIONS=true` on a single deployment. Confirm `058_session_mfa`. Coordinate frontend and API rollout. Existing users may need to sign in again. Avoid downgrading the schema after enrollment because that drops authenticator records.
+
+## Acceptance checks
+
+- Confirm employee sign-in, refresh after reload, multiple tabs, sign-out and password reset. API access checks a live session on each authenticated request. Browser access tokens stay in memory. The first-party session proxy handles the HttpOnly refresh cookie in production.
+- Verify developer, admin and manager enrollment with email and an authenticator app. Save the eight recovery codes privately. Test one recovery code and confirm reuse fails. Local enrollment is opt-in through `REQUIRE_PRIVILEGED_MFA=true` with a dedicated test key.
+- Check Developer → Logs for session counts. Tenant audit events cover enrollment, recovery, MFA lockouts and credential revocations. Platform events go to application logs. Application logs mask common sensitive fields. Keep infrastructure logs restricted.
+- Test kiosk PIN rejection and office allowlists. PIN checks allow five failed attempts by default per five-minute window per employee or kiosk company and client address. In multi-company databases, legacy `/time/punch-by-pin` clients must send `company_slug`. Kiosk forms clear after 90 seconds of inactivity.
+- Test both punch directions and their individual maps. Under Settings → Punch Location, turn off storage or map emails as needed. Both default on for compatibility. Disabling storage discards new coordinates after location checks. It does not erase earlier records or emails. Geofenced punches require timestamps no more than two minutes old or 30 seconds ahead. Browser coordinates are self-reported.
+- The enforcing frontend policy blocks framing, object embeds and cross-origin form submissions. Stricter script restrictions remain report-only pending browser compatibility testing.
+
+## Earlier assessment
+
+The following historical findings predate release 058. Use the checks above for current behavior.
+
 # ClockInn-Pro — Security Review
 
 This document summarizes security-related findings from a full-app review. Address high/critical items first; medium/low can be scheduled as improvements.

@@ -53,7 +53,7 @@ async def _check_kiosk_network(
         return
     allowed = settings.get("kiosk_allowed_ips") or []
     if not allowed:
-        return
+        raise HTTPException(403, KIOSK_NETWORK_MESSAGE)
     client_ip = get_client_ip(request)
     if not is_ip_in_allowed_list(client_ip, allowed):
         if send_warning_email:
@@ -206,12 +206,16 @@ async def check_kiosk_pin(
     employees = result.scalars().all()
     
     # Find employee by verifying PIN (only within this company)
+    from app.core.pin_attempts import reserve
+    success = await reserve(f"kiosk:{company.id}:{get_client_ip(request)}")
     matching_employee = None
     for employee in employees:
         if employee.pin_hash and verify_pin(data.pin, employee.pin_hash):
             matching_employee = employee
             break
     
+    if matching_employee:
+        await success()
     if not matching_employee:
         return KioskPinCheckResponse(valid=False)
 
@@ -389,12 +393,16 @@ async def kiosk_clock(
     employees = result.scalars().all()
     
     # Find employee by verifying PIN (only within this company)
+    from app.core.pin_attempts import reserve
+    success = await reserve(f"kiosk:{company.id}:{get_client_ip(request)}")
     matching_employee = None
     for emp in employees:
         if emp.pin_hash and verify_pin(data.pin, emp.pin_hash):
             matching_employee = emp
             break
     
+    if matching_employee:
+        await success()
     if not matching_employee:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -422,10 +430,7 @@ async def kiosk_clock(
         )
     
     # Get client IP address and user agent
-    client_ip = request.client.host if request.client else None
-    forwarded_for = request.headers.get("X-Forwarded-For")
-    if forwarded_for:
-        client_ip = forwarded_for.split(",")[0].strip()
+    client_ip = get_client_ip(request)
     user_agent = request.headers.get("User-Agent")
     
     # Clock in/out (PIN already verified)

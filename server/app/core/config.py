@@ -2,6 +2,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from pydantic import Field, field_validator, model_validator
 from typing import List, Union, Optional
 import json
+import os
 from pathlib import Path
 
 
@@ -15,6 +16,29 @@ class Settings(BaseSettings):
     # Database
     DATABASE_URL: str
     
+    TRUSTED_PROXY_HOPS: int = Field(default=0, ge=0, le=10)
+    REQUIRE_PRIVILEGED_MFA: bool = False
+    MFA_ENCRYPTION_KEY: Optional[str] = None
+
+    @model_validator(mode="after")
+    def secure_deployment(self):
+        from cryptography.fernet import Fernet
+        if os.getenv("RENDER") == "true":
+            self.ENVIRONMENT = "production"
+        if self.ENVIRONMENT.strip().lower() in ("production", "prod"):
+            if not self.FRONTEND_URL.startswith("https://"):
+                raise ValueError("Production requires HTTPS FRONTEND_URL")
+            self.REQUIRE_PRIVILEGED_MFA = True
+            if (not self.RATE_LIMIT_ENABLED or len(self.SECRET_KEY.strip()) < 32
+                    or self.SECRET_KEY.startswith(("your-secret-key", "ci-test-secret"))
+                    or self.SECRET_KEY == self.MFA_ENCRYPTION_KEY):
+                raise ValueError("Production requires rate limiting and a strong session secret")
+        if self.REQUIRE_PRIVILEGED_MFA and not self.MFA_ENCRYPTION_KEY:
+            raise ValueError("Configure MFA_ENCRYPTION_KEY before enabling privileged MFA")
+        if self.MFA_ENCRYPTION_KEY:
+            Fernet(self.MFA_ENCRYPTION_KEY.encode())
+        return self
+
     # JWT
     SECRET_KEY: str
     ALGORITHM: str = "HS256"  # HS256 is fine; for very high security consider RS256 with key rotation
@@ -79,33 +103,15 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def cors_origins_trusted_in_production(self) -> "Settings":
-        """
-        In production, only allow https:// origins except localhost / 127.0.0.1 (dev-style URLs).
-        Ensures CORS_ORIGINS lists real trusted front-end bases, not accidental http:// production URLs.
-        """
-        env = (self.ENVIRONMENT or "").strip().lower()
-        if env not in ("prod", "production"):
+        if self.ENVIRONMENT.strip().lower() not in ("prod", "production"):
             return self
+        from urllib.parse import urlsplit
         for origin in self.CORS_ORIGINS:
-            o = origin.strip()
-            if not o:
-                continue
-            lower = o.lower()
-            if not (lower.startswith("http://") or lower.startswith("https://")):
-                raise ValueError(
-                    f"CORS_ORIGINS entries must be absolute origins (http:// or https://). Invalid: {origin!r}"
-                )
-            if lower.startswith("https://"):
-                continue
-            # http:// allowed only for local development hosts
-            if lower.startswith("http://") and (
-                "localhost" in lower or lower.startswith("http://127.0.0.1")
-            ):
-                continue
-            raise ValueError(
-                "In production (ENVIRONMENT=production), CORS_ORIGINS must use https:// for every "
-                f"non-localhost origin. Only list trusted front-end URLs (e.g. https://app.example.com). Offending entry: {origin!r}"
-            )
+            parsed = urlsplit(origin)
+            if (parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password
+                    or parsed.path or parsed.fragment or parsed.query or "*" in origin
+                    or parsed.hostname in ("localhost", "127.0.0.1", "::1")):
+                raise ValueError("Production requires exact trusted HTTPS origins without paths")
         return self
 
     @model_validator(mode="after")
@@ -117,6 +123,8 @@ class Settings(BaseSettings):
             self.COOKIE_SECURE = True
         samesite = (self.COOKIE_SAMESITE or "lax").strip().lower()
         self.COOKIE_SAMESITE = samesite
+        if samesite not in ("lax", "strict", "none"):
+            raise ValueError("Invalid COOKIE_SAMESITE")
         if samesite == "none" and not self.COOKIE_SECURE:
             raise ValueError(
                 "COOKIE_SAMESITE=none requires COOKIE_SECURE=true (cross-site cookies over HTTPS)."

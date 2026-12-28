@@ -85,7 +85,8 @@ async def register_company_endpoint(
             detail="Public company registration is disabled. Contact your administrator.",
         )
     user, access_token, refresh_token = await register_company(db, request)
-    _set_refresh_cookie(response, refresh_token)
+    if refresh_token:
+        _set_refresh_cookie(response, refresh_token)
     return TokenResponse(
         access_token=access_token,
         refresh_token=None,
@@ -101,7 +102,8 @@ async def login_endpoint(
     db: AsyncSession = Depends(get_db),
 ):
     """Login with email and password. Sets refresh token in HttpOnly cookie. Credentials in body only."""
-    ip = request.client.host if request.client else None
+    from app.core.network import get_client_ip
+    ip = get_client_ip(request)
     user_agent = request.headers.get("user-agent")
     user, access_token, refresh_token = await login(db, login_data, ip=ip, user_agent=user_agent)
     _set_refresh_cookie(response, refresh_token)
@@ -302,7 +304,7 @@ async def get_password_setup_info(
         )
     
     result = await db.execute(
-        select(User).where(User.id == user_uuid)
+        select(User).where(User.id == user_uuid).with_for_update()
     )
     user = result.scalar_one_or_none()
     
@@ -403,7 +405,7 @@ async def set_password_endpoint(
         )
     
     result = await db.execute(
-        select(User).where(User.id == user_uuid)
+        select(User).where(User.id == user_uuid).with_for_update()
     )
     user = result.scalar_one_or_none()
     
@@ -439,6 +441,8 @@ async def set_password_endpoint(
                 )
     
     # Set password and invalidate invite token
+    from app.services.session_security import invalidate_credentials
+    await invalidate_credentials(db, user)
     user.password_hash = get_password_hash(request.password)
     user.password_setup_token_hash = None
     user.password_setup_expires_at = None

@@ -43,14 +43,9 @@ async def get_engine(db_url: str):
         db_url = db_url.replace("postgresql://", "postgresql+asyncpg://", 1)
     
     # Configure SSL for Supabase
-    connect_args = {}
-    if "supabase.co" in db_url or "supabase" in db_url.lower() or "pooler.supabase.com" in db_url:
-        import ssl
-        ssl_context = ssl.create_default_context()
-        ssl_context.check_hostname = False
-        ssl_context.verify_mode = ssl.CERT_NONE
-        connect_args = {"ssl": ssl_context}
-    
+    from app.core.postgres_tls import connection_options
+    db_url, connect_args = connection_options(db_url)
+
     return create_async_engine(db_url, connect_args=connect_args, echo=False)
 
 

@@ -48,7 +48,12 @@ async def test_concurrent_punch_and_delivery():
         mailer = AsyncMock()
         mailer.send_shift_summary_to_admins.return_value = False
         async with AsyncSessionLocal.begin() as db:
+            company = await db.get(Company, company_id)
+            company.settings_json = {**company.settings_json, "punch_map_emails": False}
+            await db.flush()
             assert await process_one(db, mailer)
+            for side in ("in", "out"):
+                assert mailer.send_shift_summary_to_admins.await_args.kwargs[f"clock_{side}_location"] == (None, None)
             assert mailer.send_shift_summary_to_admins.await_args.kwargs["clock_out_at"] is None
             assert await db.scalar(text("SELECT max(attempts) FROM punch_notifications WHERE entry_id=:id"),
                                    {"id": closed.id}) == 1

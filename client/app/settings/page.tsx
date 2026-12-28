@@ -144,6 +144,8 @@ const marketplaceSettingsSchema = z.object({
 })
 
 const geofenceSettingsSchema = z.object({
+  retain_punch_location: z.boolean(),
+  punch_map_emails: z.boolean(),
   geofence_enabled: z.boolean(),
   office_latitude: z.union([
     z.string().transform((s) => (s === '' ? undefined : parseFloat(s))),
@@ -194,6 +196,8 @@ interface CompanySettings {
   marketplace_items?: { id: string; label: string; price_cents: number }[]
   schedule_day_start_hour?: number
   schedule_day_end_hour?: number
+  retain_punch_location?: boolean
+  punch_map_emails?: boolean
   geofence_enabled?: boolean
   office_latitude?: number | null
   office_longitude?: number | null
@@ -307,6 +311,8 @@ function AdminSettingsPageInner() {
   } = useForm<GeofenceSettingsForm>({
     resolver: zodResolver(geofenceSettingsSchema),
     defaultValues: {
+      retain_punch_location: true,
+      punch_map_emails: true,
       geofence_enabled: false,
       office_latitude: undefined,
       office_longitude: undefined,
@@ -466,6 +472,8 @@ function AdminSettingsPageInner() {
             response.data.settings.marketplace_enabled ?? items.length > 0,
         })
         resetGeofence({
+          retain_punch_location: response.data.settings.retain_punch_location ?? true,
+          punch_map_emails: response.data.settings.punch_map_emails ?? true,
           geofence_enabled: response.data.settings.geofence_enabled ?? false,
           office_latitude: response.data.settings.office_latitude ?? undefined,
           office_longitude: response.data.settings.office_longitude ?? undefined,
@@ -696,6 +704,8 @@ function AdminSettingsPageInner() {
     setSaving(true)
     try {
       const updateData: any = {
+        retain_punch_location: data.retain_punch_location,
+        punch_map_emails: data.punch_map_emails,
         geofence_enabled: data.geofence_enabled,
         geofence_radius_meters: data.geofence_radius_meters,
       }
@@ -711,6 +721,8 @@ function AdminSettingsPageInner() {
       const response = await api.put('/admin/company/settings', updateData)
       setCompanyInfo(response.data)
       resetGeofence({
+        retain_punch_location: response.data.settings.retain_punch_location ?? true,
+        punch_map_emails: response.data.settings.punch_map_emails ?? true,
         geofence_enabled: response.data.settings.geofence_enabled ?? false,
         office_latitude: response.data.settings.office_latitude ?? undefined,
         office_longitude: response.data.settings.office_longitude ?? undefined,
@@ -2194,6 +2206,18 @@ function AdminSettingsPageInner() {
             </SectionTitle>
             <form onSubmit={handleSubmitGeofence(onSubmitGeofence)} className="space-y-6 px-5 py-5 sm:px-6">
               <div>
+                <Controller name="retain_punch_location" control={controlGeofence} render={({ field }) => (
+                  <label className="mb-3 flex items-center gap-2 text-sm text-slate-700">
+                    <input type="checkbox" checked={field.value} onChange={field.onChange} />
+                    Save punch coordinates after location checks
+                  </label>
+                )} />
+                <Controller name="punch_map_emails" control={controlGeofence} render={({ field }) => (
+                  <label className="mb-3 flex items-center gap-2 text-sm text-slate-700">
+                    <input type="checkbox" checked={field.value} onChange={field.onChange} />
+                    Include saved coordinates and maps in punch emails to admins
+                  </label>
+                )} />
                 <Controller
                   name="geofence_enabled"
                   control={controlGeofence}

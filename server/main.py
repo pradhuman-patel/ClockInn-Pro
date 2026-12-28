@@ -223,6 +223,9 @@ async def log_requests(request: Request, call_next):
 # Security headers (add before CORS so they apply to all responses)
 @app.middleware("http")
 async def add_security_headers(request: Request, call_next):
+    origin = request.headers.get("origin")
+    if request.cookies and request.method not in ("OPTIONS", "GET", "HEAD") and origin and origin not in settings.CORS_ORIGINS:
+        return JSONResponse({"detail": "Untrusted origin"}, status_code=403)
     from fastapi.responses import RedirectResponse
 
     is_production = is_production_environment()
@@ -237,6 +240,8 @@ async def add_security_headers(request: Request, call_next):
         return RedirectResponse(url=f"https://{host}{path}", status_code=301)
 
     response = await call_next(request)
+    if request.url.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "private, no-store"
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["X-XSS-Protection"] = "1; mode=block"

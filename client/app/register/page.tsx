@@ -92,8 +92,8 @@ export default function RegisterPage() {
     setError(null)
     setLoading(true)
     try {
-      await register(data)
-      router.push('/dashboard')
+      const registered = await register(data)
+      router.push(registered.access_token ? '/dashboard' : '/login?enroll=1')
     } catch (err: any) {
       setError(err.response?.data?.detail || 'Registration failed. Please try again.')
     } finally {

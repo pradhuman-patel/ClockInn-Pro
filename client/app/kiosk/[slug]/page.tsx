@@ -552,6 +552,40 @@ export default function KioskSlugPage() {
     setSuccess(false)
   }, [])
 
+  useEffect(() => {
+    if (loading || checkingPin || (!pinDisplay && !showCashDialog && !showPunchConfirm && !employeeInfo)) return
+    let timer: ReturnType<typeof setTimeout>
+    const restart = () => {
+      clearTimeout(timer)
+      timer = setTimeout(() => {
+        clearPin()
+        setShowCashDialog(false)
+        setShowPunchConfirm(false)
+        setPunchConfirmNext(null)
+        setPendingPunch(false)
+        setEmployeeInfo(null)
+        setEmployeeName(null)
+        setCashAmount('')
+        setCurrentCashAmount('')
+        setDropAmount('')
+        setCashError(null)
+        setDrawerActiveBy(null)
+        setStartCashCents(0)
+        setMarketplaceCashCents(0)
+        setLocation(null)
+        setLocationError(null)
+      }, 90000)
+    }
+    restart()
+    window.addEventListener('keydown', restart)
+    window.addEventListener('pointerdown', restart)
+    return () => {
+      clearTimeout(timer)
+      window.removeEventListener('keydown', restart)
+      window.removeEventListener('pointerdown', restart)
+    }
+  }, [checkingPin, clearPin, employeeInfo, loading, pinDisplay, showCashDialog, showPunchConfirm])
+
   // Handle keyboard input for PIN entry
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {

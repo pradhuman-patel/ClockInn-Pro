@@ -10,4 +10,4 @@ if [ "${RUN_MIGRATIONS}" = "true" ]; then
 fi
 
 echo "Starting API..."
-exec uvicorn main:app --host 0.0.0.0 --port ${PORT:-8000} --timeout-graceful-shutdown 10
+exec uvicorn main:app --no-access-log --host 0.0.0.0 --port ${PORT:-8000} --timeout-graceful-shutdown 10

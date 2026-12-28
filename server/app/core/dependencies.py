@@ -1,7 +1,7 @@
 from typing import Optional
 import uuid
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Request, Depends, HTTPException, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.ext.asyncio import AsyncSession
 from jose import JWTError
@@ -15,6 +15,7 @@ security = HTTPBearer()
 
 
 async def get_current_user(
+    request: Request,
     credentials: HTTPAuthorizationCredentials = Depends(security),
     db: AsyncSession = Depends(get_db),
 ) -> User:
@@ -52,8 +53,23 @@ async def get_current_user(
         )
 
     from sqlalchemy import select
-    result = await db.execute(select(User).where(User.id == user_uuid))
-    user = result.scalar_one_or_none()
+    from sqlalchemy import func
+    from app.models.session import Session
+    try:
+        sid = uuid.UUID(str(payload["sid"]))
+    except (KeyError, ValueError):
+        raise HTTPException(401, "Please refresh your session.")
+    result = await db.execute(
+        select(User, Session.mfa_verified_at).join(Session, Session.user_id == User.id).where(
+            User.id == user_uuid, Session.id == sid, Session.revoked_at.is_(None),
+            Session.expires_at > func.now(), Session.company_id.is_not_distinct_from(User.company_id),
+        )
+    )
+    row = result.one_or_none()
+    user = row[0] if row else None
+    from app.services.mfa import required
+    if user and required(user) and row[1] is None:
+        raise HTTPException(401, "Sign in with your authenticator.")
     
     if user is None or user.status != UserStatus.ACTIVE:
         raise HTTPException(
@@ -64,6 +80,10 @@ async def get_current_user(
     # Check and update verification status (respects company email_verification_required)
     from app.services.verification_service import check_verification_required_for_user
     if await check_verification_required_for_user(db, user):
+        if request.url.path.rstrip("/") not in {
+            "/api/v1/auth/send-verification-pin", "/api/v1/auth/verify-email", "/api/v1/users/me"
+        } or (request.url.path.rstrip("/").endswith("/users/me") and request.method != "GET"):
+            raise HTTPException(403, {"error": "EMAIL_VERIFICATION_REQUIRED", "message": "Verify your email."})
         user.verification_required = True
         db.add(user)
         await db.flush()

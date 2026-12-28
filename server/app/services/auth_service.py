@@ -84,6 +84,10 @@ async def register_company(
     db.add(user)
     await db.flush()
     
+    if settings.REQUIRE_PRIVILEGED_MFA:
+        await db.commit()
+        return user, "", ""
+
     # Create session with refresh token (session_start for sliding + absolute max)
     now_ts = datetime.utcnow()
     refresh_token = create_refresh_token({
@@ -118,6 +122,7 @@ async def register_company(
         # Don't fail registration if email sending fails
     
     access_token = create_access_token({
+        "sid": str(session.id),
         "sub": str(user.id),
         "company_id": jwt_company_id_claim(company.id),
         "role": user.role.value,
@@ -149,7 +154,7 @@ async def login(
     
     # Query with limit to prevent MultipleResultsFound error if duplicates exist
     result = await db.execute(
-        select(User).where(User.email == normalized_email).limit(1)
+        select(User).where(User.email == normalized_email).limit(1).with_for_update()
     )
     user = result.scalar_one_or_none()
     
@@ -191,6 +196,11 @@ async def login(
             detail="Your account has been deactivated. Please contact your administrator.",
         )
     
+    from app.services.mfa import required, verify_login
+    needs_mfa = required(user)
+    if needs_mfa:
+        await verify_login(db, user, request)
+
     # Check verification status and update if needed (but still allow login so they can verify)
     from app.services.verification_service import check_verification_required_for_user
     if await check_verification_required_for_user(db, user):
@@ -221,6 +231,7 @@ async def login(
         user_id=user.id,
         company_id=user.company_id,
         refresh_token_hash=refresh_token_hash,
+        mfa_verified_at=now if needs_mfa else None,
         expires_at=now + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS),
         ip=ip,
         user_agent=user_agent,
@@ -233,6 +244,7 @@ async def login(
     await db.refresh(user)
     
     access_token = create_access_token({
+        "sid": str(session.id),
         "sub": str(user.id),
         "company_id": jwt_company_id_claim(user.company_id),
         "role": user.role.value,
@@ -286,7 +298,7 @@ async def refresh_access_token(
     else:
         session_filters.append(Session.company_id == uuid.UUID(str(company_id)))
 
-    result = await db.execute(select(Session).where(*session_filters))
+    result = await db.execute(select(Session).where(*session_filters).order_by(Session.id).with_for_update())
     sessions = result.scalars().all()
     
     matching_session = None
@@ -308,10 +320,6 @@ async def refresh_access_token(
             detail="Invalid or reused refresh token. All sessions revoked.",
         )
     
-    # Revoke old session
-    matching_session.revoked_at = datetime.utcnow()
-    await db.flush()
-    
     # Get user
     result = await db.execute(
         select(User).where(User.id == uuid.UUID(user_id))
@@ -324,24 +332,10 @@ async def refresh_access_token(
             detail="User not found or inactive",
         )
     
-    # Check verification status - block token refresh if verification required
-    from app.services.verification_service import check_verification_required_for_user
-    if await check_verification_required_for_user(db, user):
-        # Update database
-        user.verification_required = True
-        db.add(user)
-        await db.flush()
-        
-        # Block token refresh if verification is required
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail={
-                "error": "EMAIL_VERIFICATION_REQUIRED",
-                "message": "Please verify your email to continue.",
-                "email": user.email,
-            }
-        )
-    
+    from app.services.mfa import required
+    if required(user) and not matching_session.mfa_verified_at:
+        raise HTTPException(401, "Sign in again with your authenticator.")
+
     # Create new session with new refresh token (keep same session_start for absolute max)
     session_start = payload.get("session_start")
     if session_start is None:
@@ -368,22 +362,21 @@ async def refresh_access_token(
 
     from app.core.device_label import device_label_from_ua
     now = datetime.utcnow()
-    new_session = Session(
-        id=uuid.uuid4(),
-        user_id=user.id,
-        company_id=user.company_id,
-        refresh_token_hash=new_refresh_token_hash,
-        expires_at=now + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS),
-        ip=ip or matching_session.ip,
-        user_agent=user_agent or matching_session.user_agent,
-        device_label=device_label_from_ua(user_agent or matching_session.user_agent),
-        last_used_at=now,
+    # Rotate the credential in place. Tabs sharing this session retain valid access.
+    matching_session.refresh_token_hash = new_refresh_token_hash
+    matching_session.expires_at = min(
+        now + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS),
+        datetime.utcfromtimestamp(session_start) + timedelta(days=settings.REFRESH_TOKEN_ABSOLUTE_MAX_DAYS),
     )
-    db.add(new_session)
-    
+    matching_session.last_used_at = now
+    matching_session.ip = ip or matching_session.ip
+    if user_agent:
+        matching_session.user_agent = user_agent
+        matching_session.device_label = device_label_from_ua(user_agent)
     await db.commit()
-    
+
     access_token = create_access_token({
+        "sid": str(matching_session.id),
         "sub": str(user.id),
         "company_id": jwt_company_id_claim(user.company_id),
         "role": user.role.value,
@@ -421,7 +414,7 @@ async def logout(
     else:
         session_filters.append(Session.company_id == uuid.UUID(str(company_id)))
 
-    result = await db.execute(select(Session).where(*session_filters))
+    result = await db.execute(select(Session).where(*session_filters).order_by(Session.id).with_for_update())
     sessions = result.scalars().all()
     
     for session in sessions:

@@ -51,6 +51,6 @@ jobs:
         run: alembic upgrade head
         working-directory: server
 
-      - name: Run pytest
+      - name: Run security and regression tests
         run: python -m pytest -q
         working-directory: server

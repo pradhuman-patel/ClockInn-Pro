@@ -23,7 +23,7 @@ if db_url.startswith("postgresql+asyncpg://"):
 elif db_url.startswith("postgresql://"):
     # Already sync URL, use as is
     pass
-config.set_main_option("sqlalchemy.url", db_url)
+config.set_main_option("sqlalchemy.url", db_url.replace("%", "%%"))
 
 # Interpret the config file for Python logging.
 if config.config_file_name is not None:
@@ -62,13 +62,8 @@ def run_migrations_online() -> None:
     if db_url.startswith("postgresql+asyncpg://"):
         db_url = db_url.replace("postgresql+asyncpg://", "postgresql://", 1)
     
-    # Check if Supabase connection and add SSL
-    connect_args = {}
-    if "supabase.co" in db_url or "supabase" in db_url.lower() or "pooler.supabase.com" in db_url:
-        # Supabase requires SSL connections
-        # For psycopg2 (sync driver), use sslmode parameter
-        connect_args = {"sslmode": "require"}
-    
+    from app.core.postgres_tls import connection_options
+    db_url, connect_args = connection_options(db_url, sync=True)
     # Create engine with SSL if needed
     if connect_args:
         from sqlalchemy import create_engine

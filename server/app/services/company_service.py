@@ -196,6 +196,8 @@ def get_company_settings(company: Company) -> Dict:
         "schedule_day_start_hour": settings.get("schedule_day_start_hour", DEFAULT_SCHEDULE_DAY_START_HOUR),
         "schedule_day_end_hour": settings.get("schedule_day_end_hour", DEFAULT_SCHEDULE_DAY_END_HOUR),
         "email_verification_required": settings.get("email_verification_required", DEFAULT_EMAIL_VERIFICATION_REQUIRED),
+        "punch_map_emails": settings.get("punch_map_emails", True),
+        "retain_punch_location": settings.get("retain_punch_location", True),
         "geofence_enabled": settings.get("geofence_enabled", DEFAULT_GEOFENCE_ENABLED),
         "office_latitude": settings.get("office_latitude"),
         "office_longitude": settings.get("office_longitude"),
@@ -334,6 +336,9 @@ async def update_company_settings(
         current_settings["schedule_day_end_hour"] = data.schedule_day_end_hour
     if data.email_verification_required is not None:
         current_settings["email_verification_required"] = data.email_verification_required
+    for key in ("retain_punch_location", "punch_map_emails"):
+        if getattr(data, key) is not None:
+            current_settings[key] = getattr(data, key)
     if data.geofence_enabled is not None:
         current_settings["geofence_enabled"] = data.geofence_enabled
     if data.office_latitude is not None:

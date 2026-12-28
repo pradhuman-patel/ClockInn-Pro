@@ -5,31 +5,18 @@ from fastapi import Request
 
 
 def get_client_ip(request: Request) -> Optional[str]:
-    """
-    Get the real client IP from the request.
-    Checks common proxy headers so different networks (or proxies) report the correct client IP:
-    - CF-Connecting-IP (Cloudflare)
-    - X-Real-IP (nginx, many reverse proxies)
-    - X-Forwarded-For (first value = original client when chain is client, proxy1, proxy2)
-    - request.client.host (direct connection; may be same for all if behind one proxy)
-    """
-    # Cloudflare sends the connecting client IP here
-    cf = request.headers.get("CF-Connecting-IP")
-    if cf:
-        return cf.strip()
-    # nginx and many reverse proxies set this to the client IP
-    real = request.headers.get("X-Real-IP")
-    if real:
-        return real.strip()
-    # Standard: X-Forwarded-For can be "client, proxy1, proxy2" – first is original client
-    forwarded = request.headers.get("X-Forwarded-For")
-    if forwarded:
-        first = forwarded.split(",")[0].strip()
-        if first:
-            return first
-    if request.client:
-        return request.client.host
-    return None
+    """Use ASGI peer unless a controlled ingress appends a known number of hops."""
+    from app.core.config import settings
+    hops = settings.TRUSTED_PROXY_HOPS
+    if hops:
+        chain = request.headers.get("x-forwarded-for", "").split(",")
+        if len(chain) >= hops:
+            try:
+                return str(ipaddress.ip_address(chain[-hops].strip()))
+            except ValueError:
+                pass
+        return None
+    return request.client.host if request.client else None
 
 
 def is_ip_in_allowed_list(client_ip: Optional[str], allowed: List[str]) -> bool:
