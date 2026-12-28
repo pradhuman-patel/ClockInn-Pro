@@ -193,11 +193,11 @@ function StatCard({
 }) {
   const valueClass =
     tone === 'warning'
-      ? 'text-amber-600'
+      ? 'text-amber-800'
       : tone === 'success'
-        ? 'text-emerald-600'
+        ? 'text-emerald-700'
         : tone === 'danger'
-          ? 'text-red-600'
+          ? 'text-danger'
           : 'text-slate-900'
 
   return (
@@ -758,7 +758,7 @@ export default function PayrollDetailsPage() {
                             <button
                               type="button"
                               onClick={() => setExceptionItem(item)}
-                              className="font-semibold text-red-600 underline decoration-red-300 underline-offset-2 hover:text-red-700"
+                              className="font-semibold text-danger underline decoration-red-300 underline-offset-2 hover:text-red-700"
                               title="View exception details"
                             >
                               {item.exceptions_count}

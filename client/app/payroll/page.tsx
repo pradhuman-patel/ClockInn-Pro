@@ -128,11 +128,11 @@ function StatCard({
 }) {
   const valueClass =
     tone === 'warning'
-      ? 'text-amber-600'
+      ? 'text-amber-800'
       : tone === 'success'
-        ? 'text-emerald-600'
+        ? 'text-emerald-700'
         : tone === 'danger'
-          ? 'text-red-600'
+          ? 'text-danger'
           : 'text-slate-900'
 
   return (

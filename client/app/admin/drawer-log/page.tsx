@@ -115,11 +115,11 @@ function StatCard({
 }) {
   const valueClass =
     tone === 'warning'
-      ? 'text-amber-600'
+      ? 'text-amber-800'
       : tone === 'success'
-        ? 'text-emerald-600'
+        ? 'text-emerald-700'
         : tone === 'danger'
-          ? 'text-red-600'
+          ? 'text-danger'
           : 'text-slate-900'
 
   return (
@@ -429,8 +429,8 @@ export default function AdminShiftLogPage() {
 
   const getDeltaColor = (deltaCents: number | null) => {
     if (deltaCents === null) return 'text-slate-500'
-    if (deltaCents > 0) return 'text-emerald-600'
-    if (deltaCents < 0) return 'text-red-600'
+    if (deltaCents > 0) return 'text-emerald-700'
+    if (deltaCents < 0) return 'text-danger'
     return 'text-slate-900'
   }
 
@@ -862,7 +862,7 @@ export default function AdminShiftLogPage() {
                                 <button
                                   type="button"
                                   onClick={() => handleDelete(session)}
-                                  className="rounded-lg p-1.5 text-red-500 hover:bg-red-50"
+                                  className="rounded-lg p-1.5 text-danger hover:bg-red-50"
                                   title="Delete"
                                 >
                                   <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -990,7 +990,7 @@ export default function AdminShiftLogPage() {
                             {detailSession.clock_out_at ? (
                               format(new Date(detailSession.clock_out_at), 'h:mm a')
                             ) : (
-                              <span className="text-amber-600">Open</span>
+                              <span className="text-amber-800">Open</span>
                             )}
                           </>
                         ) : (
@@ -1168,7 +1168,7 @@ export default function AdminShiftLogPage() {
                       placeholder="Enter reason for editing"
                     />
                     {editForm.formState.errors.reason && (
-                      <p className="mt-1 text-sm text-red-600">
+                      <p className="mt-1 text-sm text-danger">
                         {editForm.formState.errors.reason.message}
                       </p>
                     )}

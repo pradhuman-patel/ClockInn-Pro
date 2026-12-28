@@ -336,7 +336,7 @@ function BulkWeekShiftContent() {
           {/* Employee Selection */}
           <div className="mb-6">
             <label className="block text-sm font-semibold text-slate-700 mb-2">
-              Employee <span className="text-red-500">*</span>
+              Employee <span className="text-danger">*</span>
             </label>
             <select
               value={selectedEmployeeId}
@@ -548,7 +548,7 @@ function BulkWeekShiftContent() {
               </div>
               <div className="p-3 bg-red-50 rounded-lg">
                 <div className="text-sm text-slate-600">Conflicts</div>
-                <div className="text-2xl font-bold text-red-600">{preview.total_conflicts}</div>
+                <div className="text-2xl font-bold text-danger">{preview.total_conflicts}</div>
               </div>
             </div>
             

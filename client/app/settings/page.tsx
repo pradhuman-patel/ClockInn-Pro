@@ -2477,7 +2477,7 @@ function AdminSettingsPageInner() {
                     className="mt-1.5 block w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-slate-900 shadow-none outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-accent font-mono"
                   />
                   <p className="mt-1 text-xs text-slate-500">Examples: 192.168.1.0/24 (entire subnet), 10.0.0.1 (single IP). Use “Add my current IP” when at the office to add this device.</p>
-                  <p className="mt-1 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-1">If the same IP is added from different networks, configure your reverse proxy to send the real client IP (e.g. nginx: <code className="bg-amber-100 px-1">proxy_set_header X-Real-IP $remote_addr</code>; Cloudflare uses CF-Connecting-IP automatically).</p>
+                  <p className="mt-1 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-1">If the same IP is added from different networks, configure your reverse proxy to send the real client IP (e.g. nginx: <code className="bg-amber-100 dark:bg-amber-950 px-1">proxy_set_header X-Real-IP $remote_addr</code>; Cloudflare uses CF-Connecting-IP automatically).</p>
                 </div>
               </div>
             </div>

@@ -75,11 +75,11 @@ function StatCard({
 }) {
   const valueClass =
     tone === 'warning'
-      ? 'text-amber-600'
+      ? 'text-amber-800'
       : tone === 'success'
-        ? 'text-emerald-600'
+        ? 'text-emerald-700'
         : tone === 'danger'
-          ? 'text-red-600'
+          ? 'text-danger'
           : 'text-slate-900'
 
   return (
@@ -424,7 +424,7 @@ export default function AdminLeavePage() {
                                   type="button"
                                   onClick={() => openReject(request)}
                                   disabled={busy}
-                                  className="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-red-600 hover:bg-red-50 border border-transparent hover:border-red-100 disabled:opacity-50 transition-all"
+                                  className="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-danger hover:bg-red-50 border border-transparent hover:border-red-100 disabled:opacity-50 transition-all"
                                 >
                                   Reject
                                 </button>

@@ -1,6 +1,7 @@
 'use client'
 
 import React from 'react'
+import { useVisibleSelection } from '@/hooks/useVisibleSelection'
 import { cn } from '@/lib/cn'
 import { focusRing, transitionUi } from './variants'
 
@@ -20,11 +21,12 @@ export interface TabsProps {
 }
 
 export function Tabs({ tabs, value, onChange, className, variant = 'underline' }: TabsProps) {
+  const selectedRef = useVisibleSelection()
   if (variant === 'pills') {
     return (
       <div
         role="tablist"
-        className={cn('inline-flex gap-1 rounded-control bg-border-subtle/60 p-1', className)}
+        className={cn('inline-flex flex-wrap gap-1 rounded-control bg-border-subtle/60 p-1', className)}
       >
         {tabs.map((tab) => {
           const selected = tab.id === value
@@ -55,19 +57,20 @@ export function Tabs({ tabs, value, onChange, className, variant = 'underline' }
   }
 
   return (
-    <div role="tablist" className={cn('flex gap-6 border-b border-border', className)}>
+    <div role="tablist" data-selection-strip className={cn('flex max-w-full gap-4 overflow-x-auto border-b border-border px-1 pt-1 sm:gap-6', className)}>
       {tabs.map((tab) => {
         const selected = tab.id === value
         return (
           <button
             key={tab.id}
+            ref={selected ? selectedRef : undefined}
             type="button"
             role="tab"
             aria-selected={selected}
             disabled={tab.disabled}
             onClick={() => onChange(tab.id)}
             className={cn(
-              '-mb-px border-b-2 px-1 pb-3 text-sm font-medium',
+              'shrink-0 whitespace-nowrap border-b-2 px-1 py-3 text-sm font-medium',
               focusRing,
               transitionUi,
               selected

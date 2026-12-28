@@ -99,9 +99,9 @@ export function PortalUserTable({
               <td className="px-3 py-3 [overflow-wrap:anywhere] text-sm capitalize text-foreground-muted">{u.status}</td>
               <td className="px-3 py-3 [overflow-wrap:anywhere] text-sm">
                 {u.email_verified ? (
-                  <span className="text-emerald-600 dark:text-emerald-400">Yes</span>
+                  <span className="text-emerald-700 dark:text-emerald-400">Yes</span>
                 ) : (
-                  <span className="text-amber-600 dark:text-amber-400">No</span>
+                  <span className="text-amber-800 dark:text-amber-400">No</span>
                 )}
               </td>
             </tr>

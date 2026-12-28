@@ -151,7 +151,7 @@ export const EmployeeRow = React.memo<EmployeeRowProps>(
                 onDelete(employee.id, employee.name)
               }}
               disabled={deletingEmployee === employee.id}
-              className="px-2.5 py-1.5 rounded-lg text-xs font-medium text-red-600 hover:bg-red-50 border border-transparent hover:border-red-100 transition-all disabled:opacity-50"
+              className="px-2.5 py-1.5 rounded-lg text-xs font-medium text-danger hover:bg-red-50 border border-transparent hover:border-red-100 transition-all disabled:opacity-50"
             >
               {deletingEmployee === employee.id ? '…' : 'Delete'}
             </button>

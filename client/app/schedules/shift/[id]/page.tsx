@@ -160,7 +160,7 @@ export default function ShiftDetailPage() {
         <div className="mx-auto">
           <div className="bg-red-50 border border-red-200 rounded-lg p-4">
             <p className="text-red-800">{error || 'Shift not found'}</p>
-            <BackButton fallbackHref="/schedules" className="mt-4 text-blue-600 hover:text-blue-800">
+            <BackButton fallbackHref="/schedules" className="mt-4 text-accent hover:text-accent-hover">
               ← Back to Schedules
             </BackButton>
           </div>
@@ -179,7 +179,7 @@ export default function ShiftDetailPage() {
       <div className="mx-auto">
         {/* Header */}
         <div className="mb-6">
-          <BackButton fallbackHref="/schedules" className="text-blue-600 hover:text-blue-800 mb-4 flex items-center gap-1.5">
+          <BackButton fallbackHref="/schedules" className="text-accent hover:text-accent-hover mb-4 flex items-center gap-1.5">
             Back to Schedules
           </BackButton>
           <div className="flex justify-between items-center">

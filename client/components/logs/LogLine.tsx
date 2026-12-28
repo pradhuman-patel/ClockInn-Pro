@@ -7,7 +7,7 @@ import type { LogLine } from './useLogStream'
 import type { LogsDisplaySettings } from './LogsSettings'
 
 const LEVEL_CLASS: Record<string, string> = {
-  DEBUG: 'text-slate-500',
+  DEBUG: 'text-zinc-400',
   INFO: 'text-sky-400',
   WARNING: 'text-amber-400',
   ERROR: 'text-red-400',
@@ -37,7 +37,7 @@ function highlightMessage(message: string) {
     if (!m) return <span key={i}>{part}</span>
     return (
       <span key={i}>
-        <span className="text-slate-500">{m[1]}=</span>
+        <span className="text-zinc-400">{m[1]}=</span>
         <span className="text-slate-200">{m[2]}</span>
       </span>
     )
@@ -108,7 +108,7 @@ export function LogLineRow({
         )}
       >
         {settings.showTimestamps && (
-          <span className="w-[96px] shrink-0 text-slate-500 tabular-nums">
+          <span className="w-[96px] shrink-0 text-zinc-400 tabular-nums">
             {formatTs(line.timestamp, settings.timestampFormat)}
           </span>
         )}
@@ -121,7 +121,7 @@ export function LogLineRow({
           {line.level.slice(0, 5)}
         </span>
         {settings.showLogger && (
-          <span className="w-32 shrink-0 truncate text-slate-500" title={line.logger}>
+          <span className="w-32 shrink-0 truncate text-zinc-400" title={line.logger}>
             {line.logger}
           </span>
         )}
@@ -136,7 +136,7 @@ export function LogLineRow({
         </span>
         <button
           type="button"
-          className="absolute right-2 top-0.5 hidden shrink-0 rounded p-1 text-slate-500 hover:bg-white/10 hover:text-slate-200 group-hover:block"
+          className="absolute right-2 top-0.5 hidden shrink-0 rounded p-1 text-zinc-400 hover:bg-white/10 hover:text-slate-200 group-hover:block"
           aria-label="Copy line"
           onClick={(e) => {
             e.stopPropagation()
@@ -154,17 +154,17 @@ export function LogLineRow({
         >
           <div className="rounded border border-white/10 bg-black/30 px-3 py-2">
             <dl className="grid gap-1 sm:grid-cols-[7rem_minmax(0,1fr)]">
-              <dt className="text-slate-500">Timestamp</dt>
+              <dt className="text-zinc-400">Timestamp</dt>
               <dd className="min-w-0 break-all font-mono">{line.timestamp}</dd>
-              <dt className="text-slate-500">Level</dt>
+              <dt className="text-zinc-400">Level</dt>
               <dd>{line.level}</dd>
-              <dt className="text-slate-500">Logger</dt>
+              <dt className="text-zinc-400">Logger</dt>
               <dd className="min-w-0 break-all font-mono">{line.logger}</dd>
-              <dt className="text-slate-500">Message</dt>
+              <dt className="text-zinc-400">Message</dt>
               <dd className="min-w-0 whitespace-pre-wrap break-words font-mono">{line.message}</dd>
               {kv.map((pair) => (
                 <div key={pair.key} className="contents">
-                  <dt className="text-slate-500">{pair.key}</dt>
+                  <dt className="text-zinc-400">{pair.key}</dt>
                   <dd className="min-w-0 break-all font-mono">{pair.value}</dd>
                 </div>
               ))}

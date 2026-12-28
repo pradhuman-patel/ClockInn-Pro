@@ -590,7 +590,7 @@ export default function EmployeeDetailPage() {
                         type="button"
                         onClick={handleResetPassword}
                         disabled={resettingPassword}
-                        className="px-4 py-2 rounded-lg bg-white/10 text-white text-sm font-medium ring-1 ring-inset ring-white/20 hover:bg-white/15 transition-colors disabled:opacity-50"
+                        className="px-4 py-2 rounded-lg bg-surface text-foreground text-sm font-medium ring-1 ring-inset ring-border hover:bg-border-subtle transition-colors disabled:opacity-50"
                       >
                         {resettingPassword ? 'Resetting…' : 'Reset password'}
                       </button>
@@ -599,7 +599,7 @@ export default function EmployeeDetailPage() {
                           type="button"
                           onClick={handleResendPasswordSetup}
                           disabled={resendingSetup}
-                          className="px-4 py-2 rounded-lg bg-white/10 text-white text-sm font-medium ring-1 ring-inset ring-white/20 hover:bg-white/15 transition-colors disabled:opacity-50"
+                          className="px-4 py-2 rounded-lg bg-surface text-foreground text-sm font-medium ring-1 ring-inset ring-border hover:bg-border-subtle transition-colors disabled:opacity-50"
                         >
                           {resendingSetup ? 'Sending…' : 'Resend invite'}
                         </button>

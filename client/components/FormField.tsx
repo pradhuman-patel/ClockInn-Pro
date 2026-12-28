@@ -25,7 +25,7 @@ export const FormField: React.FC<FormFieldProps> = ({
       <div className="mb-1.5 flex items-center gap-1">
         <label className="block text-sm font-medium text-slate-700">
           {label}
-          {required && <span className="text-red-500 ml-1">*</span>}
+          {required && <span className="text-danger ml-1">*</span>}
         </label>
         {hint && !error && <InfoTip content={hint} label={`About ${label}`} />}
       </div>

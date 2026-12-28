@@ -72,9 +72,9 @@ function StatCard({
 }) {
   const valueClass =
     tone === 'success'
-      ? 'text-emerald-600 dark:text-emerald-400'
+      ? 'text-emerald-700 dark:text-emerald-400'
       : tone === 'warning'
-        ? 'text-amber-600 dark:text-amber-400'
+        ? 'text-amber-800 dark:text-amber-400'
         : 'text-foreground'
 
   const inner = (

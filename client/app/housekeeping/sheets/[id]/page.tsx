@@ -154,7 +154,7 @@ export default function HousekeepingSheetPrintPage() {
         {loading ? (
           <ListRowsSkeleton label="Loading housekeeping sheets" count={2} />
         ) : error || !sheet || !created ? (
-          <p className="text-sm text-red-600">{error || 'Not found'}</p>
+          <p className="text-sm text-danger">{error || 'Not found'}</p>
         ) : (
           <div className="rounded-lg border border-border bg-surface p-6 shadow-none print:rounded-none print:border-0 print:p-0 print:shadow-none">
             <header className="grid grid-cols-2 gap-3 border-b-2 border-slate-900 pb-3 text-sm font-bold uppercase tracking-wide text-slate-900">

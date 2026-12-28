@@ -194,12 +194,12 @@ export function LogsConsole() {
           aria-live="off"
         >
           {visible.length === 0 ? (
-            <div className="flex h-full flex-col items-center justify-center gap-2 text-slate-500">
+            <div className="flex h-full flex-col items-center justify-center gap-2 text-zinc-400">
               <span className="inline-flex items-center gap-2 text-sm">
                 <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500/80" />
                 Waiting for logs…
               </span>
-              <p className="text-xs text-slate-600">Actions in your app will appear here as they happen.</p>
+              <p className="text-xs text-zinc-400">Actions in your app will appear here as they happen.</p>
             </div>
           ) : (
             visible.map((line, idx) => (
