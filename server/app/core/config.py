@@ -29,10 +29,17 @@ class Settings(BaseSettings):
             if not self.FRONTEND_URL.startswith("https://"):
                 raise ValueError("Production requires HTTPS FRONTEND_URL")
             self.REQUIRE_PRIVILEGED_MFA = True
-            if (not self.RATE_LIMIT_ENABLED or len(self.SECRET_KEY.strip()) < 32
-                    or self.SECRET_KEY.startswith(("your-secret-key", "ci-test-secret"))
-                    or self.SECRET_KEY == self.MFA_ENCRYPTION_KEY):
-                raise ValueError("Production requires rate limiting and a strong session secret")
+            problems = []
+            if not self.RATE_LIMIT_ENABLED:
+                problems.append("set RATE_LIMIT_ENABLED=true")
+            if len(self.SECRET_KEY.strip()) < 32 or self.SECRET_KEY.startswith(("your-secret-key", "ci-test-secret")):
+                problems.append("set SECRET_KEY to a random secret of at least 32 characters")
+            if not self.MFA_ENCRYPTION_KEY:
+                problems.append("configure MFA_ENCRYPTION_KEY with a Fernet key")
+            elif self.SECRET_KEY == self.MFA_ENCRYPTION_KEY:
+                problems.append("SECRET_KEY and MFA_ENCRYPTION_KEY must be different")
+            if problems:
+                raise ValueError("Production configuration: " + ", ".join(problems))
         if self.REQUIRE_PRIVILEGED_MFA and not self.MFA_ENCRYPTION_KEY:
             raise ValueError("Configure MFA_ENCRYPTION_KEY before enabling privileged MFA")
         if self.MFA_ENCRYPTION_KEY:
@@ -194,6 +201,7 @@ class Settings(BaseSettings):
         env_file=Path(__file__).parent.parent.parent / ".env",
         env_file_encoding='utf-8',
         case_sensitive=True,
+        hide_input_in_errors=True,
         extra='ignore'  # Ignore extra environment variables (like POSTGRES_USER, POSTGRES_DB, etc.)
     )
 
