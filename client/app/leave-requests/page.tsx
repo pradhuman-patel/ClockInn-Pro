@@ -385,7 +385,7 @@ export default function AdminLeavePage() {
                             <span className="font-medium text-slate-800">
                               {formatDate(request.start_date)}
                             </span>
-                            <span className="mx-1.5 text-slate-300">→</span>
+                            <span className="mx-1.5 text-foreground-muted">→</span>
                             <span className="font-medium text-slate-800">
                               {formatDate(request.end_date)}
                             </span>

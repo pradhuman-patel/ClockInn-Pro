@@ -968,22 +968,22 @@ export default function SchedulesPage() {
             onClick={() => setShowCreateModal(false)}
           >
             <div
-              className="w-full max-w-md overflow-hidden rounded-lg border border-border bg-surface shadow-none"
+              className="w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-lg border border-border bg-surface shadow-none"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="border-b border-slate-100 bg-slate-900 px-5 py-4 text-white">
+              <div className="border-b border-border bg-surface px-5 py-4 text-foreground">
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-foreground-muted">
                       New assignment
                     </p>
                     <h2 className="mt-1 text-xl font-semibold tracking-tight">Create shift</h2>
-                    <p className="mt-1 text-sm text-slate-300">Schedule one employee for a day</p>
+                    <p className="mt-1 text-sm text-foreground-muted">Schedule one employee for a day</p>
                   </div>
                   <button
                     type="button"
                     onClick={() => setShowCreateModal(false)}
-                    className="rounded-lg p-1.5 text-foreground-muted hover:bg-white/10 hover:text-white transition-colors"
+                    className="rounded-lg p-1.5 text-foreground-muted hover:bg-border-subtle hover:text-foreground transition-colors"
                     aria-label="Close"
                   >
                     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1001,7 +1001,7 @@ export default function SchedulesPage() {
                 <div className="space-y-4">
                   <div>
                     <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                      Employee <span className="text-red-500">*</span>
+                      Employee <span className="text-danger">*</span>
                     </label>
                     <select
                       value={formData.employee_id}
@@ -1019,7 +1019,7 @@ export default function SchedulesPage() {
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                      Date <span className="text-red-500">*</span>
+                      Date <span className="text-danger">*</span>
                     </label>
                     <input
                       type="date"
@@ -1088,7 +1088,7 @@ export default function SchedulesPage() {
                 <button
                   type="button"
                   onClick={handleCreateShift}
-                  className="rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-none hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-accent transition-colors"
+                  className="rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-white hover:bg-accent-hover focus:outline-none focus:ring-2 focus:ring-accent transition-colors"
                 >
                   Create shift
                 </button>
@@ -1103,17 +1103,17 @@ export default function SchedulesPage() {
             onClick={() => !bulkBusy && setShowBulkEditModal(false)}
           >
             <div
-              className="w-full max-w-md overflow-hidden rounded-lg border border-border bg-surface shadow-none"
+              className="w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-lg border border-border bg-surface shadow-none"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="border-b border-slate-100 bg-slate-900 px-5 py-4 text-white">
+              <div className="border-b border-border bg-surface px-5 py-4 text-foreground">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-foreground-muted">
                   Bulk edit
                 </p>
                 <h2 className="mt-1 text-xl font-semibold tracking-tight">
                   Edit {selectedIds.size} shift{selectedIds.size === 1 ? '' : 's'}
                 </h2>
-                <p className="mt-1 text-sm text-slate-300">
+                <p className="mt-1 text-sm text-foreground-muted">
                   Only checked fields are applied to every selected shift.
                 </p>
               </div>
@@ -1217,7 +1217,7 @@ export default function SchedulesPage() {
                   type="button"
                   disabled={bulkBusy}
                   onClick={handleBulkEdit}
-                  className="rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-none hover:bg-slate-800 disabled:opacity-50"
+                  className="rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-white hover:bg-accent-hover disabled:opacity-50"
                 >
                   {bulkBusy ? 'Saving…' : 'Apply to selected'}
                 </button>

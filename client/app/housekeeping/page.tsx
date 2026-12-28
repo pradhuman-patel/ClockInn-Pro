@@ -1037,7 +1037,7 @@ export default function HousekeepingPage() {
                         title="Assign rooms"
                         disabled={assignSelect}
                         onClick={() => openAssignDialog(selectedHousekeeper.id)}
-                        className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 text-sm font-semibold text-white shadow-none hover:bg-slate-800 disabled:opacity-40 dark:bg-accent dark:hover:bg-accent-hover"
+                        className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-accent px-3.5 text-sm font-semibold text-white hover:bg-accent-hover disabled:opacity-40"
                       >
                         <span className="text-base leading-none">+</span>
                         Assign rooms
@@ -1068,7 +1068,7 @@ export default function HousekeepingPage() {
                         dirty
                       </span>
                     )}
-                    <span className="hidden text-slate-300 sm:inline">·</span>
+                    <span className="hidden text-foreground-muted sm:inline">·</span>
                     <span className="inline-flex items-center gap-1.5">
                       <span className="h-2.5 w-2.5 rounded-sm bg-emerald-400" /> Departing
                     </span>
@@ -1271,9 +1271,9 @@ export default function HousekeepingPage() {
                   : 'No assignment sheets yet.'}
               </p>
             ) : (
-              <div className="overflow-hidden rounded-lg border border-border bg-surface shadow-none">
-                <table className="min-w-full divide-y divide-slate-100 text-sm">
-                  <thead className="bg-slate-50/80 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+              <div className="overflow-x-auto rounded-lg border border-border bg-surface shadow-none">
+                <table className="block w-full sm:table divide-y divide-slate-100 text-sm">
+                  <thead className="sr-only sm:not-sr-only bg-slate-50/80 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
                     <tr>
                       <th className="px-4 py-3">Created</th>
                       <th className="px-4 py-3">Housekeeper</th>
@@ -1282,21 +1282,21 @@ export default function HousekeepingPage() {
                       <th className="px-4 py-3" />
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="block sm:table-row-group divide-y divide-slate-100">
                     {sheets.map((s) => (
-                      <tr key={s.id}>
-                        <td className="px-4 py-3 text-slate-700">
+                      <tr key={s.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 p-4 sm:table-row sm:p-0">
+                        <td className="col-start-1 row-start-2 text-xs text-foreground-muted sm:px-4 sm:py-3 sm:text-sm">
                           {format(parseISO(s.created_at), 'MMM d, yyyy h:mm a')}
                         </td>
-                        <td className="px-4 py-3 font-medium">{s.housekeeper_name}</td>
-                        <td className="px-4 py-3">{s.items?.length ?? 0}</td>
-                        <td className="px-4 py-3 text-slate-500">{s.created_by_name || '—'}</td>
-                        <td className="px-4 py-3 text-right">
+                        <td className="col-start-1 row-start-1 break-words font-medium sm:px-4 sm:py-3">{s.housekeeper_name}</td>
+                        <td className="col-start-1 row-start-3 text-xs sm:px-4 sm:py-3 sm:text-sm"><span className="sm:hidden">Rooms </span>{s.items?.length ?? 0}</td>
+                        <td className="col-start-1 row-start-4 break-words text-xs text-foreground-muted sm:px-4 sm:py-3 sm:text-sm"><span className="sm:hidden">By </span>{s.created_by_name || '—'}</td>
+                        <td className="col-start-2 row-start-1 row-span-4 text-right sm:px-4 sm:py-3">
                           <button
                             type="button"
                             disabled={viewingSheetId === s.id}
                             onClick={() => void viewPastSheetPdf(s)}
-                            className="text-sm font-medium text-slate-900 underline-offset-2 hover:underline disabled:opacity-40"
+                            className="min-h-11 min-w-11 text-sm font-medium text-accent underline-offset-2 hover:underline disabled:opacity-40"
                           >
                             {viewingSheetId === s.id ? 'Opening…' : 'View'}
                           </button>

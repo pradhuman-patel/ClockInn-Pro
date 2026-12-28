@@ -131,17 +131,16 @@ function EditWeekShiftsContent() {
           </div>
 
           {loading ? (
-            <div className="bg-white/80 rounded-lg border border-white/60 p-8 text-center">
+            <div className="bg-surface rounded-lg border border-border p-8 text-center">
               <DetailSkeleton schedule />
-              <p className="mt-3 text-slate-600">Loading shifts...</p>
             </div>
           ) : shifts.length === 0 ? (
-            <div className="bg-white/80 rounded-lg border border-white/60 p-8 text-center">
+            <div className="bg-surface rounded-lg border border-border p-8 text-center">
               <p className="text-slate-600">No shifts this week for this employee.</p>
               <button
                 type="button"
                 onClick={() => router.push(`/schedules/week?employee_id=${employeeId}&week_start=${format(weekStart, 'yyyy-MM-dd')}`)}
-                className="mt-4 px-4 py-2 rounded-lg bg-blue-500/90 text-white text-sm font-medium hover:bg-blue-600"
+                className="mt-4 px-4 py-2 rounded-lg bg-accent text-white text-sm font-medium hover:bg-accent-hover"
               >
                 Create shifts for this week
               </button>
@@ -156,7 +155,7 @@ function EditWeekShiftsContent() {
                 .map((shift) => (
                   <li
                     key={shift.id}
-                    className="flex items-center justify-between gap-4 bg-white/80 rounded-lg border border-white/60 p-4 shadow-none"
+                    className="flex flex-wrap items-center justify-between gap-4 bg-surface rounded-lg border border-border p-4 shadow-none"
                   >
                     <div>
                       <p className="font-medium text-slate-900">
