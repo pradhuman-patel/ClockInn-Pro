@@ -290,7 +290,7 @@ export default function DeveloperCompanyPage() {
     return (
         <div className="py-4">
           <p className="text-slate-600">Company not found.</p>
-          <Link href="/developer/companies" className="text-blue-600 hover:underline mt-2 inline-block">Back to companies</Link>
+          <Link href="/developer/companies" className="text-accent hover:underline mt-2 inline-block">Back to companies</Link>
         </div>
     )
   }
@@ -473,30 +473,33 @@ export default function DeveloperCompanyPage() {
                 />
                 <span className="text-sm text-slate-700">Enabled</span>
               </label>
-              <div className="flex items-center gap-2">
+              <div className="grid w-full min-w-0 grid-cols-2 items-center gap-2 sm:flex sm:w-auto sm:flex-wrap">
                 <input
                   type="number"
                   step="any"
+                  aria-label="Latitude"
                   placeholder="Latitude"
                   value={geofenceLat}
                   onChange={(e) => setGeofenceLat(e.target.value)}
-                  className="w-28 px-2 py-1.5 border border-slate-300 rounded text-sm"
+                  className="w-full min-w-0 bg-surface px-2 sm:w-28 py-1.5 border border-slate-300 rounded text-sm"
                 />
                 <input
                   type="number"
                   step="any"
+                  aria-label="Longitude"
                   placeholder="Longitude"
                   value={geofenceLon}
                   onChange={(e) => setGeofenceLon(e.target.value)}
-                  className="w-28 px-2 py-1.5 border border-slate-300 rounded text-sm"
+                  className="w-full min-w-0 bg-surface px-2 sm:w-28 py-1.5 border border-slate-300 rounded text-sm"
                 />
                 <input
                   type="number"
                   min={10}
                   max={5000}
+                  aria-label="Radius in meters"
                   value={geofenceRadius}
                   onChange={(e) => setGeofenceRadius(parseInt(e.target.value, 10) || 100)}
-                  className="w-20 px-2 py-1.5 border border-slate-300 rounded text-sm"
+                  className="w-full min-w-0 bg-surface px-2 sm:w-20 py-1.5 border border-slate-300 rounded text-sm"
                 />
                 <span className="text-xs text-slate-500">m radius</span>
                 <button
@@ -515,7 +518,7 @@ export default function DeveloperCompanyPage() {
                       { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
                     )
                   }}
-                  className="px-3 py-1.5 text-sm bg-slate-100 text-slate-700 rounded border border-slate-300 hover:bg-slate-200 disabled:opacity-50"
+                  className="col-span-2 px-3 py-1.5 text-sm bg-slate-100 text-slate-700 rounded border border-slate-300 hover:bg-slate-200 disabled:opacity-50"
                 >
                   {geofenceGettingLocation ? 'Getting…' : 'Current location'}
                 </button>
@@ -758,15 +761,15 @@ export default function DeveloperCompanyPage() {
                       </td>
                       <td className="px-4 py-3 text-sm">
                         {u.email_verified ? (
-                          <span className="text-green-600">Yes</span>
+                          <span className="text-emerald-700">Yes</span>
                         ) : (
-                          <span className="text-amber-600">No{u.verification_required ? ' (required)' : ''}</span>
+                          <span className="text-amber-800">No{u.verification_required ? ' (required)' : ''}</span>
                         )}
                       </td>
                       <td className="px-4 py-3">
                         <Link
                           href={`/developer/users/${u.id}`}
-                          className="text-blue-600 hover:text-blue-800 font-medium text-sm"
+                          className="text-accent hover:text-accent-hover font-medium text-sm"
                         >
                           Edit
                         </Link>
