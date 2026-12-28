@@ -116,6 +116,7 @@ export function ProfileMenu({ user, onLogout }: ProfileMenuProps) {
 
           <MenuSection title="Account">
             <MenuLink href="/profile">My Profile</MenuLink>
+            <MenuItem destructive onClick={onLogout}>Sign Out</MenuItem>
           </MenuSection>
 
           {isDeveloper && (
@@ -150,15 +151,6 @@ export function ProfileMenu({ user, onLogout }: ProfileMenuProps) {
             </div>
           </MenuSection>
 
-          <MenuDivider />
-          <MenuItem
-            destructive
-            onClick={() => {
-              onLogout()
-            }}
-          >
-            Sign Out
-          </MenuItem>
         </MenuContent>
       </MenuRoot>
     </Menu>

@@ -423,6 +423,13 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               )}
             </div>
           </nav>
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="shrink-0 border-t border-border px-6 py-4 text-left text-sm font-semibold text-red-600 hover:bg-border-subtle dark:text-red-400"
+          >
+            Sign Out
+          </button>
         </div>
       </aside>
         </>
