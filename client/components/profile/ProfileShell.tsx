@@ -108,7 +108,25 @@ function ProfileNav({ mobile }: { mobile?: boolean }) {
 }
 
 function ProfileShellInner({ children }: { children: React.ReactNode }) {
-  const { error } = useProfile()
+  const { error, user, refresh } = useProfile()
+  const [retrying, setRetrying] = React.useState(false)
+
+  if (error && !user) {
+    return (
+      <section className="mx-auto max-w-5xl space-y-4">
+        <h1 className="text-2xl font-semibold tracking-tight">Profile</h1>
+        <p role="alert" className="text-sm text-danger">{error}</p>
+        <button type="button" disabled={retrying}
+          className="min-h-11 rounded-md border border-border bg-surface px-4 text-sm font-medium hover:bg-border-subtle"
+          onClick={async () => {
+            setRetrying(true)
+            try { await refresh() } finally { setRetrying(false) }
+          }}>
+          {retrying ? 'Retrying…' : 'Try again'}
+        </button>
+      </section>
+    )
+  }
 
   return (
     <div className="mx-auto max-w-5xl px-1">

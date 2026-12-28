@@ -36,7 +36,9 @@ const nextConfig = {
     return [
       { source: '/favicon.ico', destination: '/favicon.svg' },
       { source: '/session-api/auth/:path*', destination: `${api}/api/v1/auth/:path*` },
-      { source: '/session-api/me/:path*', destination: `${api}/api/v1/me/:path*` },
+      // The wildcard alone appends a slash for /me and triggers a backend redirect.
+      { source: '/session-api/me', destination: `${api}/api/v1/me` },
+      { source: '/session-api/me/:path+', destination: `${api}/api/v1/me/:path*` },
     ]
   },
   // Enable fast refresh and hot reload
