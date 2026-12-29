@@ -220,7 +220,7 @@ async def login(
         )
     
     from app.services.mfa import required, verify_login
-    needs_mfa = required(user)
+    needs_mfa = await required(db, user)
     if needs_mfa:
         await verify_login(db, user, request)
 
@@ -339,7 +339,7 @@ async def refresh_access_token(
         )
     
     from app.services.mfa import required
-    if required(user) and not matching_session.mfa_verified_at:
+    if await required(db, user) and not matching_session.mfa_verified_at:
         raise HTTPException(401, "Sign in again with your authenticator.")
 
     # Create new session with new refresh token (keep same session_start for absolute max)

@@ -68,7 +68,7 @@ async def get_current_user(
     row = result.one_or_none()
     user = row[0] if row else None
     from app.services.mfa import required
-    if user and required(user) and row[1] is None:
+    if user and await required(db, user) and row[1] is None:
         raise HTTPException(401, "Sign in with your authenticator.")
     
     if user is None or user.status != UserStatus.ACTIVE:

@@ -94,6 +94,7 @@ export default function DeveloperOverviewPage() {
         </Button>
       </div>
 
+      <CompanyChecks />
       {health && (
         <div className="grid gap-6 sm:grid-cols-2">
           <Card>
@@ -260,4 +261,56 @@ export default function DeveloperOverviewPage() {
       )}
     </div>
   )
+}
+
+const checks = {
+  company_mfa: 'Authenticator MFA for company users',
+  portal_office_punch_in: 'Portal punch-in · office network and location',
+  geofence_enabled: 'All punches · office location',
+  kiosk_network_restriction_enabled: 'Kiosk · office network',
+}
+type Check = keyof typeof checks
+type Policy = { id: string; name: string } & Record<Check, boolean | null>
+
+function CompanyChecks() {
+  const [rows, setRows] = useState<Policy[]>([])
+  const [scope, setScope] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+  async function reloadChecks() {
+    setRows((await api.get('/developer/company-checks')).data)
+  }
+  useEffect(() => { reloadChecks().catch(() => setMessage('Unable to load company checks.')) }, [])
+  const selected = rows.filter(r => !scope || r.id === scope)
+  async function update(key: Check, enabled: boolean) {
+    const target = scope ? selected[0].name : 'all ' + rows.length + ' companies'
+    if (!window.confirm((enabled ? 'Enable ' : 'Disable ') + checks[key] + ' for ' + target + '?')) return
+    setBusy(true)
+    try {
+      await api.put('/developer/company-checks', { key, enabled, company_id: scope || null })
+      setMessage('Saved.')
+      await reloadChecks()
+    } catch (err: any) {
+      setMessage(err.response?.data?.detail || 'Unable to confirm changes. Refresh and check again.')
+    } finally { setBusy(false) }
+  }
+  return <Card>
+    <CardHeader><CardTitle>Company security</CardTitle></CardHeader>
+    <CardBody className="space-y-4">
+      <select aria-label="Company scope" className="max-w-full rounded-md border border-border bg-surface p-2" disabled={busy} value={scope} onChange={e => { setScope(e.target.value); setMessage('') }}>
+        <option value="">All current companies</option>
+        {rows.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
+      </select>
+      <p className="text-sm">Developer MFA stays on. Turning off company MFA keeps authenticator enrollments.</p>
+      {(Object.keys(checks) as Check[]).map(key => {
+        const states = new Set(selected.map(r => r[key]))
+        const state = states.size === 1 ? selected[0][key] : undefined
+        return <div key={key} className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
+          <span>{checks[key]} · {!selected.length ? '—' : state === undefined ? 'Mixed' : state === null ? 'Default' : state ? 'On' : 'Off'}</span>
+          <div className="flex gap-2">{[true,false].map(value => <Button key={String(value)} variant="secondary" disabled={busy || !selected.length || state === value} onClick={() => update(key,value)}>{value ? 'Enable' : 'Disable'}</Button>)}</div>
+        </div>
+      })}
+      <p role="status">{message}</p>
+    </CardBody>
+  </Card>
 }

@@ -207,3 +207,27 @@ async def test_http_session_and_authorization():
                 await db.execute(delete(User).where(User.id == uid))
                 await db.execute(delete(Company).where(Company.id == cid))
             await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_company_mfa_switch_preserves_developer_protection():
+    from app.models.company import Company
+    from app.services.mfa import required
+    from app.api.v1.endpoints.developer import CompanyCheck, set_company_check
+    cid = uuid.uuid4()
+    developer = User(id=uuid.uuid4(), role=UserRole.DEVELOPER)
+    admin = User(role=UserRole.ADMIN, company_id=cid, mfa_state="enrolled")
+    try:
+        async with AsyncSessionLocal.begin() as db:
+            db.add(Company(id=cid, slug=cid.hex, name="Policy test", settings_json={}))
+        with patch.object(settings, "MFA_ENCRYPTION_KEY", Fernet.generate_key().decode()):
+            for enabled in (False, True):
+                async with AsyncSessionLocal() as db:
+                    await set_company_check(CompanyCheck(key="company_mfa", enabled=enabled, company_id=cid), developer, db)
+                    assert await required(db, admin) is enabled
+                    assert await required(db, developer)
+                    assert admin.mfa_state == "enrolled"
+    finally:
+        async with AsyncSessionLocal.begin() as db:
+            await db.execute(delete(Company).where(Company.id == cid))
+        await engine.dispose()

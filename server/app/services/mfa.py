@@ -18,7 +18,16 @@ from app.models.user import UserRole
 PRIVILEGED = {UserRole.DEVELOPER, UserRole.ADMIN, UserRole.MANAGER}
 
 
-def required(user):
+async def required(db, user):
+    from sqlalchemy import select
+    from app.models.company import Company
+    if user.role == UserRole.DEVELOPER:
+        return True
+    if user.company_id:
+        mode = await db.scalar(select(Company.settings_json["company_mfa"].as_boolean()).where(
+            Company.id == user.company_id))
+        if mode is not None:
+            return mode
     return bool(user.mfa_state) or (settings.REQUIRE_PRIVILEGED_MFA and user.role in PRIVILEGED)
 
 

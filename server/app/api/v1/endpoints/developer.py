@@ -1074,3 +1074,51 @@ async def update_support_ticket(
     await db.commit()
     await db.refresh(ticket)
     return _ticket_out(ticket)
+
+
+class CompanyCheck(BaseModel):
+    key: str
+    enabled: bool
+    company_id: Optional[UUID] = None
+
+
+CHECK_KEYS = ("company_mfa", "portal_office_punch_in", "geofence_enabled", "kiosk_network_restriction_enabled")
+
+
+@router.get("/company-checks")
+async def company_checks(current_user: User = Depends(get_current_developer), db: AsyncSession = Depends(get_db)):
+    companies = await db.scalars(select(Company).order_by(Company.name))
+    return [{"id": c.id, "name": c.name, **{
+        key: (c.settings_json or {}).get(key, None if key == "company_mfa" else False)
+        for key in CHECK_KEYS
+    }} for c in companies]
+
+
+@router.put("/company-checks")
+async def set_company_check(change: CompanyCheck, current_user: User = Depends(get_current_developer),
+                            db: AsyncSession = Depends(get_db)):
+    if change.key not in CHECK_KEYS:
+        raise HTTPException(422, "Unknown check.")
+    query = select(Company).order_by(Company.id).with_for_update()
+    if change.company_id:
+        query = query.where(Company.id == change.company_id)
+    companies = (await db.scalars(query)).all()
+    if not companies:
+        raise HTTPException(404, "No matching companies.")
+    for company in companies:
+        values = dict(company.settings_json or {})
+        if change.enabled:
+            if change.key in ("portal_office_punch_in", "geofence_enabled") and any(
+                values.get(k) is None for k in ("office_latitude", "office_longitude")
+            ):
+                raise HTTPException(409, f"Set office coordinates for {company.name} first.")
+            if change.key in ("portal_office_punch_in", "kiosk_network_restriction_enabled") and not values.get("kiosk_allowed_ips"):
+                raise HTTPException(409, f"Set office IPs for {company.name} first.")
+            if change.key == "company_mfa" and not settings.MFA_ENCRYPTION_KEY:
+                raise HTTPException(409, "Configure MFA encryption first.")
+        values[change.key] = change.enabled
+        company.settings_json = values
+    actor = current_user.id
+    await db.commit()
+    logger.info("Developer %s set %s=%s scope=%s", actor, change.key, change.enabled, change.company_id or "all")
+    return {"updated": len(companies)}
