@@ -22,7 +22,8 @@ from fastapi import (
     UploadFile,
     status,
 )
-from passlib.context import CryptContext
+from app.services.session_lookup import find_session
+from app.core.security import decode_token
 from PIL import Image
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -59,7 +60,6 @@ from app.services.company_service import get_company_settings
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
-token_context = CryptContext(schemes=["argon2"], deprecated="auto")
 
 SEQUENTIAL_PINS = {
     "0123",
@@ -146,20 +146,10 @@ def _validate_pin_rules(pin: str) -> Optional[str]:
 async def _find_current_session(db: AsyncSession, user: User, refresh_token: Optional[str]) -> Optional[Session]:
     if not refresh_token:
         return None
-    result = await db.execute(
-        select(Session).where(
-            Session.user_id == user.id,
-            Session.revoked_at.is_(None),
-            Session.expires_at > datetime.utcnow(),
-        )
-    )
-    for session in result.scalars().all():
-        try:
-            if token_context.verify(refresh_token, session.refresh_token_hash):
-                return session
-        except Exception:
-            continue
-    return None
+    payload = decode_token(refresh_token)
+    if not payload or payload.get("sub") != str(user.id):
+        return None
+    return await find_session(db, refresh_token, payload)
 
 
 @router.get("", response_model=UserMeResponse)

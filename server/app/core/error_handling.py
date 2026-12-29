@@ -7,6 +7,7 @@ raw exception messages. The generic handler returns a fixed message in productio
 from functools import wraps
 from typing import Callable, Any
 from uuid import UUID
+from sqlalchemy.exc import DBAPIError
 from fastapi import HTTPException, status
 import logging
 
@@ -101,6 +102,10 @@ def handle_endpoint_errors(
                 )
             except Exception as e:
                 # Catch all other unexpected exceptions. Never send stack traces or internal paths to client in production.
+                if isinstance(e, DBAPIError) and getattr(e.orig, "sqlstate", None) == "55P03":
+                    logger.warning("Database lock timeout in %s", op_name)
+                    raise HTTPException(503, "Service busy. Try again shortly.",
+                                        headers={"Retry-After": "5"}) from e
                 error_detail = str(e)
                 error_type = type(e).__name__
 

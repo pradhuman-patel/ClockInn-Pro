@@ -1,7 +1,10 @@
 from datetime import datetime, timedelta
 from typing import Optional
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func
+from sqlalchemy import select, func, text, update
+from sqlalchemy.exc import DBAPIError, TimeoutError as PoolTimeout
+import asyncio
+from app.services.session_lookup import find_session, run_hash
 from fastapi import HTTPException, status
 import logging
 
@@ -28,6 +31,25 @@ from app.core.config import settings
 from app.core.permissions import ROLE_PERMISSIONS
 from app.schemas.auth import RegisterCompanyRequest, LoginRequest
 import uuid
+
+
+async def _prepare_auth_transaction(db: AsyncSession) -> None:
+    """Only retry an initial checkout. Never replay a login, MFA check or commit."""
+    existing = db.in_transaction()
+    for attempt in range(2):
+        try:
+            await asyncio.wait_for(db.execute(text("SET LOCAL lock_timeout = '4s'")), timeout=6)
+            return
+        except (OSError, TimeoutError, PoolTimeout, DBAPIError) as exc:
+            if existing or (isinstance(exc, DBAPIError) and not exc.connection_invalidated):
+                raise
+            await db.rollback()
+            if attempt or isinstance(exc, PoolTimeout):
+                logger.warning("Auth database unavailable (%s)", type(exc).__name__)
+                raise HTTPException(503, "Login service temporarily unavailable. Try again shortly.",
+                                    headers={"Retry-After": "5"}) from exc
+            logger.warning("Retrying initial auth connection (%s)", type(exc).__name__)
+            await asyncio.sleep(0.2)
 
 
 async def register_company(
@@ -78,7 +100,7 @@ async def register_company(
         role=UserRole.ADMIN,
         name=request.admin_name,
         email=normalized_email,
-        password_hash=get_password_hash(request.admin_password),
+        password_hash=await run_hash(get_password_hash, request.admin_password),
         status=UserStatus.ACTIVE,
     )
     db.add(user)
@@ -90,17 +112,17 @@ async def register_company(
 
     # Create session with refresh token (session_start for sliding + absolute max)
     now_ts = datetime.utcnow()
+    session_id = uuid.uuid4()
     refresh_token = create_refresh_token({
+        "sid": str(session_id),
         "sub": str(user.id),
         "company_id": jwt_company_id_claim(company.id),
         "session_start": int(now_ts.timestamp()),
     })
-    from passlib.context import CryptContext
-    token_context = CryptContext(schemes=["argon2"], deprecated="auto")
-    refresh_token_hash = token_context.hash(refresh_token)
+    refresh_token_hash = await run_hash(get_password_hash, refresh_token)
     
     session = Session(
-        id=uuid.uuid4(),
+        id=session_id,
         user_id=user.id,
         company_id=company.id,
         refresh_token_hash=refresh_token_hash,
@@ -152,9 +174,10 @@ async def login(
             },
         )
     
-    # Query with limit to prevent MultipleResultsFound error if duplicates exist
+    await _prepare_auth_transaction(db)
+    # Serialize MFA and password changes without blocking foreign key checks.
     result = await db.execute(
-        select(User).where(User.email == normalized_email).limit(1).with_for_update()
+        select(User).where(User.email == normalized_email).limit(1).with_for_update(key_share=True)
     )
     user = result.scalar_one_or_none()
     
@@ -163,14 +186,14 @@ async def login(
     if not user:
         # Verify against a dummy hash to maintain constant-time operation
         # This prevents timing attacks that could reveal if email exists
-        verify_password(request.password, DUMMY_PASSWORD_HASH_FOR_TIMING)
+        await run_hash(verify_password, request.password, DUMMY_PASSWORD_HASH_FOR_TIMING)
         await record_failed_attempt(normalized_email, client_ip=ip)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password",
         )
     
-    if not verify_password(request.password, user.password_hash):
+    if not await run_hash(verify_password, request.password, user.password_hash):
         await record_failed_attempt(normalized_email, client_ip=ip)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -215,7 +238,9 @@ async def login(
     
     # Create session with refresh token (session_start for sliding + absolute max)
     now_ts = datetime.utcnow()
+    session_id = uuid.uuid4()
     refresh_token = create_refresh_token({
+        "sid": str(session_id),
         "sub": str(user.id),
         "company_id": jwt_company_id_claim(user.company_id),
         "session_start": int(now_ts.timestamp()),
@@ -227,7 +252,7 @@ async def login(
     
     now = datetime.utcnow()
     session = Session(
-        id=uuid.uuid4(),
+        id=session_id,
         user_id=user.id,
         company_id=user.company_id,
         refresh_token_hash=refresh_token_hash,
@@ -284,42 +309,23 @@ async def refresh_access_token(
             detail="Invalid token payload",
         )
     
-    # Find session by refresh token hash
-    from passlib.context import CryptContext
-    token_context = CryptContext(schemes=["argon2"], deprecated="auto")
-    
-    session_filters = [
-        Session.user_id == uuid.UUID(user_id),
-        Session.revoked_at.is_(None),
-        Session.expires_at > datetime.utcnow(),
-    ]
-    if company_id is None:
-        session_filters.append(Session.company_id.is_(None))
-    else:
-        session_filters.append(Session.company_id == uuid.UUID(str(company_id)))
-
-    result = await db.execute(select(Session).where(*session_filters).order_by(Session.id).with_for_update())
-    sessions = result.scalars().all()
-    
-    matching_session = None
-    for session in sessions:
-        try:
-            if token_context.verify(refresh_token, session.refresh_token_hash):
-                matching_session = session
-                break
-        except:
-            continue
-    
+    await _prepare_auth_transaction(db)
+    matching_session = await find_session(db, refresh_token, payload, lock=True)
     if not matching_session:
-        # Token reuse detected - revoke all sessions
-        for session in sessions:
-            session.revoked_at = datetime.utcnow()
+        # Preserve the reuse policy. Only the exceptional replay path touches
+        # other sessions, and it does so in one statement.
+        await db.execute(update(Session).where(
+            Session.user_id == uuid.UUID(user_id),
+            Session.company_id == (uuid.UUID(str(company_id)) if company_id is not None else None),
+            Session.revoked_at.is_(None),
+            Session.expires_at > datetime.utcnow(),
+        ).values(revoked_at=datetime.utcnow()))
         await db.commit()
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or reused refresh token. All sessions revoked.",
         )
-    
+
     # Get user
     result = await db.execute(
         select(User).where(User.id == uuid.UUID(user_id))
@@ -354,11 +360,12 @@ async def refresh_access_token(
         )
 
     new_refresh_token = create_refresh_token({
+        "sid": str(matching_session.id),
         "sub": str(user.id),
         "company_id": jwt_company_id_claim(user.company_id),
         "session_start": session_start,
     })
-    new_refresh_token_hash = token_context.hash(new_refresh_token)
+    new_refresh_token_hash = await run_hash(get_password_hash, new_refresh_token)
 
     from app.core.device_label import device_label_from_ua
     now = datetime.utcnow()
@@ -399,30 +406,9 @@ async def logout(
     user_id = payload.get("sub")
     if not user_id or "company_id" not in payload:
         return
-    company_id = payload.get("company_id")
-    
-    # Find and revoke session
-    from passlib.context import CryptContext
-    token_context = CryptContext(schemes=["argon2"], deprecated="auto")
-    
-    session_filters = [
-        Session.user_id == uuid.UUID(user_id),
-        Session.revoked_at.is_(None),
-    ]
-    if company_id is None:
-        session_filters.append(Session.company_id.is_(None))
-    else:
-        session_filters.append(Session.company_id == uuid.UUID(str(company_id)))
 
-    result = await db.execute(select(Session).where(*session_filters).order_by(Session.id).with_for_update())
-    sessions = result.scalars().all()
-    
-    for session in sessions:
-        try:
-            if token_context.verify(refresh_token, session.refresh_token_hash):
-                session.revoked_at = datetime.utcnow()
-                await db.commit()
-                return
-        except Exception:
-            continue
-
+    await _prepare_auth_transaction(db)
+    session = await find_session(db, refresh_token, payload, lock=True)
+    if session:
+        session.revoked_at = datetime.utcnow()
+        await db.commit()
