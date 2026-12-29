@@ -123,6 +123,7 @@ export default function PunchInOutPanel({ user, compact = false }: PunchInOutPan
   const [message, setMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [cashDrawerRequired, setCashDrawerRequired] = useState(false)
+  const [officePunchIn, setOfficePunchIn] = useState(false)
   const [geofenceRequired, setGeofenceRequired] = useState(false)
   const [cashAmount, setCashAmount] = useState('')
   const [currentCashAmount, setCurrentCashAmount] = useState('')
@@ -250,6 +251,7 @@ export default function PunchInOutPanel({ user, compact = false }: PunchInOutPan
       const cashRequired =
         cashEnabled && (requiredForAll || requiredRoles.includes(user.role))
       setCashDrawerRequired(cashRequired)
+      setOfficePunchIn(settings.portal_office_punch_in === true)
       setGeofenceRequired(settings.geofence_enabled === true)
       return cashRequired
     },
@@ -385,7 +387,7 @@ export default function PunchInOutPanel({ user, compact = false }: PunchInOutPan
     try {
       const currentLocation = await getCurrentLocation()
       setLocation(currentLocation)
-      if (geofenceRequired && !currentLocation) {
+      if ((geofenceRequired || (officePunchIn && currentStatus === 'out')) && !currentLocation) {
         setError('Location is required to punch at the office. Please enable location access and try again.')
         setLoading(false)
         return
@@ -492,6 +494,7 @@ export default function PunchInOutPanel({ user, compact = false }: PunchInOutPan
     }
   }, [
     geofenceRequired,
+    officePunchIn,
     cashDrawerRequired,
     includeCashOnPunch,
     drawerActiveNote,
@@ -840,7 +843,9 @@ export default function PunchInOutPanel({ user, compact = false }: PunchInOutPan
         </div>
       )}
 
-      {geofenceRequired && (
+      {officePunchIn && currentStatus === 'out' ? (
+        <p className="text-sm text-foreground">Connect to the office network and enable location access to punch in.</p>
+      ) : geofenceRequired && (
         <p className="rounded-lg border border-amber-200/80 bg-amber-50/90 px-3 py-2 text-sm text-amber-800">
           Punch in/out is only allowed when you are at the office.
         </p>

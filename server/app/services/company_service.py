@@ -198,6 +198,7 @@ def get_company_settings(company: Company) -> Dict:
         "email_verification_required": settings.get("email_verification_required", DEFAULT_EMAIL_VERIFICATION_REQUIRED),
         "punch_map_emails": settings.get("punch_map_emails", True),
         "retain_punch_location": settings.get("retain_punch_location", True),
+        "portal_office_punch_in": settings.get("portal_office_punch_in", False),
         "geofence_enabled": settings.get("geofence_enabled", DEFAULT_GEOFENCE_ENABLED),
         "office_latitude": settings.get("office_latitude"),
         "office_longitude": settings.get("office_longitude"),
@@ -339,6 +340,8 @@ async def update_company_settings(
     for key in ("retain_punch_location", "punch_map_emails"):
         if getattr(data, key) is not None:
             current_settings[key] = getattr(data, key)
+    if data.portal_office_punch_in is not None:
+        current_settings["portal_office_punch_in"] = data.portal_office_punch_in
     if data.geofence_enabled is not None:
         current_settings["geofence_enabled"] = data.geofence_enabled
     if data.office_latitude is not None:
@@ -351,6 +354,11 @@ async def update_company_settings(
         current_settings["kiosk_network_restriction_enabled"] = data.kiosk_network_restriction_enabled
     if data.kiosk_allowed_ips is not None:
         current_settings["kiosk_allowed_ips"] = data.kiosk_allowed_ips
+    if current_settings.get("portal_office_punch_in"):
+        if not current_settings.get("kiosk_allowed_ips"):
+            raise HTTPException(400, "Add office IP addresses in Kiosk settings first.")
+        if any(current_settings.get(key) is None for key in ("office_latitude", "office_longitude")):
+            raise HTTPException(400, "Set the office location first.")
     if data.punch_allowed_roles is not None:
         current_settings["punch_allowed_roles"] = (
             list(data.punch_allowed_roles)

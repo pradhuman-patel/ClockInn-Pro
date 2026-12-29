@@ -61,6 +61,7 @@ def _settings_response(settings: dict) -> CompanySettingsResponse:
         email_verification_required=settings.get("email_verification_required", True),
         punch_map_emails=settings.get("punch_map_emails", True),
         retain_punch_location=settings.get("retain_punch_location", True),
+        portal_office_punch_in=settings.get("portal_office_punch_in", False),
         geofence_enabled=settings.get("geofence_enabled", False),
         office_latitude=settings.get("office_latitude"),
         office_longitude=settings.get("office_longitude"),

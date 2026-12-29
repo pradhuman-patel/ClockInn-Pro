@@ -153,8 +153,24 @@ async def punch(
     employee_role_str = employee.role.value if hasattr(employee.role, 'value') else str(employee.role)
     cash_required = requires_cash_drawer(company_settings, employee_role_str)
     
-    # Geofence: require employee to be within office radius to punch
-    geofence_enabled = company_settings.get("geofence_enabled", False)
+    # Resolve legacy toggles before validation and check again under lock below.
+    if source == TimeEntrySource.WEB and company_settings.get("portal_office_punch_in"):
+        if not action:
+            active = await db.scalar(select(TimeEntry.id).where(
+                TimeEntry.employee_id == employee.id, TimeEntry.company_id == company_id,
+                TimeEntry.clock_out_at.is_(None),
+            ))
+            action_for_policy = "out" if active else "in"
+        else:
+            action_for_policy = action
+        if action_for_policy == "in":
+            from app.core.network import is_ip_in_allowed_list
+            if not ip_address or not is_ip_in_allowed_list(ip_address, company_settings.get("kiosk_allowed_ips") or []):
+                raise HTTPException(403, "Connect to the office network to punch in.")
+    else:
+        action_for_policy = None
+
+    geofence_enabled = action_for_policy == "in" or company_settings.get("geofence_enabled", False)
     office_lat = company_settings.get("office_latitude")
     office_lon = company_settings.get("office_longitude")
     radius_m = company_settings.get("geofence_radius_meters", 100)
@@ -229,7 +245,7 @@ async def punch(
     ).with_for_update().execution_options(populate_existing=True))
     now = datetime.now(timezone.utc)
     expected = "out" if open_entry else "in"
-    if action and action != expected:
+    if (action or action_for_policy) and (action or action_for_policy) != expected:
         raise HTTPException(409, "Your punch status has changed. Refresh before punching again.")
     if not action:
         # Older clients still toggle. Don't reverse an immediately repeated punch.

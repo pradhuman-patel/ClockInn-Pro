@@ -148,6 +148,7 @@ const marketplaceSettingsSchema = z.object({
 const geofenceSettingsSchema = z.object({
   retain_punch_location: z.boolean(),
   punch_map_emails: z.boolean(),
+  portal_office_punch_in: z.boolean(),
   geofence_enabled: z.boolean(),
   office_latitude: z.union([
     z.string().transform((s) => (s === '' ? undefined : parseFloat(s))),
@@ -160,7 +161,7 @@ const geofenceSettingsSchema = z.object({
   geofence_radius_meters: z.number().int().min(10).max(5000),
 }).refine(
   (data) => {
-    if (!data.geofence_enabled) return true
+    if (!data.geofence_enabled && !data.portal_office_punch_in) return true
     const lat = typeof data.office_latitude === 'number' ? data.office_latitude : parseFloat(String(data.office_latitude || ''))
     const lon = typeof data.office_longitude === 'number' ? data.office_longitude : parseFloat(String(data.office_longitude || ''))
     return !Number.isNaN(lat) && lat >= -90 && lat <= 90 && !Number.isNaN(lon) && lon >= -180 && lon <= 180
@@ -200,6 +201,7 @@ interface CompanySettings {
   schedule_day_end_hour?: number
   retain_punch_location?: boolean
   punch_map_emails?: boolean
+  portal_office_punch_in?: boolean
   geofence_enabled?: boolean
   office_latitude?: number | null
   office_longitude?: number | null
@@ -316,6 +318,7 @@ function AdminSettingsPageInner() {
     defaultValues: {
       retain_punch_location: true,
       punch_map_emails: true,
+      portal_office_punch_in: false,
       geofence_enabled: false,
       office_latitude: undefined,
       office_longitude: undefined,
@@ -477,6 +480,7 @@ function AdminSettingsPageInner() {
         resetGeofence({
           retain_punch_location: response.data.settings.retain_punch_location ?? true,
           punch_map_emails: response.data.settings.punch_map_emails ?? true,
+          portal_office_punch_in: response.data.settings.portal_office_punch_in ?? false,
           geofence_enabled: response.data.settings.geofence_enabled ?? false,
           office_latitude: response.data.settings.office_latitude ?? undefined,
           office_longitude: response.data.settings.office_longitude ?? undefined,
@@ -709,10 +713,11 @@ function AdminSettingsPageInner() {
       const updateData: any = {
         retain_punch_location: data.retain_punch_location,
         punch_map_emails: data.punch_map_emails,
+        portal_office_punch_in: data.portal_office_punch_in,
         geofence_enabled: data.geofence_enabled,
         geofence_radius_meters: data.geofence_radius_meters,
       }
-      if (data.geofence_enabled) {
+      if (data.geofence_enabled || data.portal_office_punch_in) {
         const lat = typeof data.office_latitude === 'number' ? data.office_latitude : parseFloat(String(data.office_latitude ?? ''))
         const lon = typeof data.office_longitude === 'number' ? data.office_longitude : parseFloat(String(data.office_longitude ?? ''))
         if (!Number.isNaN(lat)) updateData.office_latitude = lat
@@ -726,6 +731,7 @@ function AdminSettingsPageInner() {
       resetGeofence({
         retain_punch_location: response.data.settings.retain_punch_location ?? true,
         punch_map_emails: response.data.settings.punch_map_emails ?? true,
+        portal_office_punch_in: response.data.settings.portal_office_punch_in ?? false,
         geofence_enabled: response.data.settings.geofence_enabled ?? false,
         office_latitude: response.data.settings.office_latitude ?? undefined,
         office_longitude: response.data.settings.office_longitude ?? undefined,
@@ -2215,6 +2221,14 @@ function AdminSettingsPageInner() {
                     Include saved coordinates and maps in punch emails to admins
                   </label>
                 )} />
+                <Controller name="portal_office_punch_in" control={controlGeofence} render={({ field }) => (
+                  <label className="mb-3 flex items-start gap-2 text-sm text-foreground">
+                    <input type="checkbox" className="mt-1" checked={field.value} onChange={field.onChange} />
+                    <span>Require office network and location for portal punch-in
+                      <span className="block text-foreground-subtle">Uses the IP addresses in Kiosk settings and the radius below. Punch-out is unchanged.</span>
+                    </span>
+                  </label>
+                )} />
                 <Controller
                   name="geofence_enabled"
                   control={controlGeofence}
@@ -2227,7 +2241,7 @@ function AdminSettingsPageInner() {
                         onBlur={field.onBlur}
                         className="rounded border-slate-300 text-slate-900 focus:ring-accent"
                       />
-                      <span className="ml-1 text-sm text-slate-700">Require punch at office location</span>
+                      <span className="ml-1 text-sm text-slate-700">Require office location for all punches</span>
                       <InfoTip
                         label="Require punch at office"
                         content="When enabled, employees must be within the radius below to clock in or out."

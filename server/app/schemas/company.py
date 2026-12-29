@@ -36,6 +36,7 @@ class CompanySettingsResponse(BaseModel):
     # Geofence: require punch in/out only when at office
     punch_map_emails: bool = True
     retain_punch_location: bool = True
+    portal_office_punch_in: bool = False
     geofence_enabled: Optional[bool] = False
     office_latitude: Optional[float] = None
     office_longitude: Optional[float] = None
@@ -106,6 +107,7 @@ class CompanySettingsUpdate(BaseModel):
     email_verification_required: Optional[bool] = Field(None, description="If False, users in this company can use the app without email verification")
     punch_map_emails: Optional[bool] = None
     retain_punch_location: Optional[bool] = None
+    portal_office_punch_in: Optional[bool] = None
     geofence_enabled: Optional[bool] = Field(None, description="Require employees to be within office radius to punch in/out")
     office_latitude: Optional[float] = Field(None, ge=-90, le=90, description="Office location latitude")
     office_longitude: Optional[float] = Field(None, ge=-180, le=180, description="Office location longitude")

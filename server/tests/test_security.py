@@ -151,7 +151,7 @@ async def test_http_session_and_authorization():
                                settings_json={"email_verification_required": False}))
                 await db.flush()
                 db.add(User(id=uid, company_id=cid, email=email, name="Test", role=UserRole.HOUSEKEEPING,
-                            password_hash=get_password_hash(password)))
+                            pin_hash=get_pin_hash("1234"), password_hash=get_password_hash(password)))
             async with AsyncClient(app=app, base_url="https://example.org/api/v1/") as client:
                 response = await client.post("auth/login", json={"email": email, "password": password})
                 assert response.status_code == 200
@@ -177,7 +177,24 @@ async def test_http_session_and_authorization():
                         denied = await client.post("time/punch-me-simple", json=location)
                         assert denied.status_code == 400
                     location["captured_at"] = now.isoformat()
-                    result = await client.post("time/punch-me-simple", json=location)
+                    async with AsyncSessionLocal.begin() as db:
+                        company = await db.get(Company, cid)
+                        company.settings_json = {**company.settings_json, "geofence_enabled": False,
+                                                 "portal_office_punch_in": True, "kiosk_allowed_ips": ["192.0.2.1"]}
+                    endpoint = "time/punch-me-simple"
+                    with patch("app.api.v1.endpoints.time.get_client_ip", return_value="192.0.2.2"):
+                        assert (await client.post(endpoint, json=location)).status_code == 403
+                        assert (await client.post(endpoint, json={})).status_code == 403
+                        pin_attempt = await client.post("time/punch-me", json={**location, "pin": "1234"})
+                        assert pin_attempt.status_code == 403 and "office network" in pin_attempt.text
+                    with patch("app.api.v1.endpoints.time.get_client_ip", return_value="192.0.2.1"):
+                        assert (await client.post(endpoint, json={"action": "in"})).status_code == 400
+                        pin_attempt = await client.post("time/punch-me", json={"pin": "1234"})
+                        assert pin_attempt.status_code == 400 and "location" in pin_attempt.text
+                        with patch("app.services.company_service.get_company_admin_emails", return_value=[]):
+                            assert (await client.post(endpoint, json={**location, "latitude": "38"})).status_code == 403
+                        result = await client.post(endpoint, json=location)
+                    assert (await client.post(endpoint, json={"action": "out"})).is_success
                     assert result.is_success
                     assert result.json()["clock_in_latitude"] is None
                 assert (await client.post("auth/logout", json={})).is_success
