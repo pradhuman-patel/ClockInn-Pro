@@ -179,6 +179,7 @@ async def build_payroll_review_preview(
             period_start,
             period_end,
             company_settings,
+            straight_cash=employee.payment_method == "Cash",
             prior_week_minutes=await earlier_workweek_minutes(
                 db, company.id, employee.id, period_start, company_settings
             ),

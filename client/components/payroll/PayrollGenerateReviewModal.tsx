@@ -640,6 +640,7 @@ export default function PayrollGenerateReviewModal({
                               ? ' · open punch'
                               : ''}
                             {isPerRoomEmployee(emp) ? ' · per room' : ''}
+                            {!isPerRoomEmployee(emp) && emp.payment_method === 'Cash' ? ' · OT off' : ''}
                           </span>
                           {minutes > 0 && (
                             <span className="mt-1 block text-xs font-medium text-foreground">

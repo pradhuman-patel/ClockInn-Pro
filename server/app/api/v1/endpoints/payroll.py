@@ -27,6 +27,7 @@ from app.schemas.payroll import (
 )
 from app.services.payroll_service import (
     generate_payroll_run,
+    reprice_draft_hours,
     finalized_vacation_usage,
     vacation_details,
     get_payroll_run,
@@ -443,6 +444,7 @@ async def finalize_payroll_run_endpoint(
         current_user.company_id,
         current_user.id,
         request.note,
+        reviewed_cash_minutes=request.reviewed_cash_minutes,
     )
     
     # Load relationships for response
@@ -795,12 +797,31 @@ async def update_draft_payment_method(
     if details.get("cash_payment"):
         raise HTTPException(409, "A payment has already been recorded.")
     previous = details.get("payment_method")
-    if previous != change.payment_method:
-        item.details_json = {**details, "payment_method": change.payment_method}
+    hourly = details.get("pay_method") != "PER_ROOM"
+    is_cash = change.payment_method == "Cash"
+    if change.cash_overtime_enabled is not None and (not hourly or not is_cash or previous != "Cash"):
+        raise HTTPException(409, "Refresh payroll and select a cash hourly employee to change overtime.")
+    # Older cash drafts keep their original company OT rules until explicitly changed.
+    previous_ot = details.get("cash_overtime_enabled", True)
+    apply_ot = change.cash_overtime_enabled
+    if apply_ot is None:
+        apply_ot = previous_ot if previous == change.payment_method else not is_cash
+    if previous != change.payment_method or previous_ot != apply_ot:
+        updated = {**details, "payment_method": change.payment_method}
+        if hourly and (previous == "Cash" or is_cash):
+            updated["cash_overtime_enabled"] = apply_ot
+            lines = (await db.scalars(select(PayrollLineItem).where(
+                PayrollLineItem.payroll_run_id == run.id, PayrollLineItem.company_id == company_id
+            ))).all()
+            await reprice_draft_hours(db, run, lines, item, updated, details.get("days") or {})
+        else:
+            item.details_json = updated
+        action = "DRAFT_PAYMENT_METHOD_CHANGED" if previous != change.payment_method else "DRAFT_CASH_OVERTIME_CHANGED"
         db.add(AuditLog(company_id=company_id, actor_user_id=current_user.id,
-                        action="DRAFT_PAYMENT_METHOD_CHANGED", entity_type="payroll_line_item",
+                        action=action, entity_type="payroll_line_item",
                         entity_id=item.id, metadata_json={"run_id": str(run_id), "previous": previous,
-                                                         "payment_method": change.payment_method}))
+                                                         "payment_method": change.payment_method,
+                                                         "cash_overtime_enabled": apply_ot if is_cash and hourly else None}))
         await db.commit()
     return change
 

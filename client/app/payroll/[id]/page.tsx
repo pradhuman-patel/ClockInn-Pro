@@ -34,12 +34,15 @@ interface PayrollLineItem {
     vacation_pay_cents?: number
     vacation_rate_cents?: number | null
     payment_method?: 'Cash' | 'Check' | 'Direct Deposit' | null
+    cash_overtime_enabled?: boolean
+    cash_straight_minutes?: number
     cash_payment?: { paid_at: string; recorded_by: string; amount_cents: number }
     pay_method?: string
     rooms_cleaned?: number
     rate_cents_per_room?: number
     exceptions?: PayrollExceptionDetail[]
     week_blocks?: Array<{
+      regular_limit?: number | null
       entries?: Array<{
         entry_id?: string
         date?: string
@@ -234,19 +237,15 @@ export default function PayrollDetailsPage() {
   const [vacationItem, setVacationItem] = useState<PayrollLineItem | null>(null)
   const [editingHours, setEditingHours] = useState<PayrollLineItem | null>(null)
   const [savingMethod, setSavingMethod] = useState<string | null>(null)
-  async function saveMethod(itemId: string, value: string) {
+  async function saveMethod(itemId: string, value: string, applyOvertime?: boolean) {
     setSavingMethod(itemId)
     try {
-      const { data } = await api.put(`/admin/payroll/runs/${payrollRunId}/items/${itemId}/payment-method`, {
+      await api.put(`/admin/payroll/runs/${payrollRunId}/items/${itemId}/payment-method`, {
         payment_method: value || null,
+        cash_overtime_enabled: applyOvertime,
       })
-      setPayrollRun(run => run && run.id === payrollRunId && run.status === 'DRAFT' ? {
-        ...run,
-        line_items: run.line_items.map(line => line.id === itemId
-          ? { ...line, details_json: { ...line.details_json, payment_method: data.payment_method } }
-          : line),
-      } : run)
-      toast.success('Draft payment method saved')
+      await fetchPayrollRun(false)
+      toast.success(applyOvertime === undefined ? 'Draft payment method saved' : 'Draft overtime updated')
     } catch (error: any) {
       toast.error(error.response?.data?.detail || 'Could not confirm the change. Reloading payroll.')
       await fetchPayrollRun()
@@ -298,12 +297,13 @@ export default function PayrollDetailsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [router, payrollRunId])
 
-  const fetchPayrollRun = async () => {
-    setLoading(true)
+  const fetchPayrollRun = async (showLoader = true) => {
+    if (showLoader) setLoading(true)
     try {
       const response = await api.get(`/admin/payroll/runs/${payrollRunId}`)
       setPayrollRun(response.data)
     } catch (error: any) {
+      if (!showLoader) throw error
       logger.error('Failed to fetch payroll run', error as Error, {
         endpoint: `/admin/payroll/runs/${params.id}`,
       })
@@ -324,7 +324,9 @@ export default function PayrollDetailsPage() {
     setShowFinalizeConfirm(false)
     setFinalizing(true)
     try {
-      await api.post(`/admin/payroll/runs/${payrollRunId}/finalize`, {})
+      await api.post(`/admin/payroll/runs/${payrollRunId}/finalize`, {
+        reviewed_cash_minutes: Object.fromEntries(cashReview.map(item => [item.id, item.details_json?.cash_straight_minutes])),
+      })
       toast.success('Payroll run finalized successfully!')
       fetchPayrollRun()
     } catch (error: any) {
@@ -332,6 +334,7 @@ export default function PayrollDetailsPage() {
         endpoint: `/admin/payroll/runs/${params.id}/finalize`,
       })
       toast.error(error.response?.data?.detail || 'Failed to finalize payroll')
+      if (error.response?.status === 409) await fetchPayrollRun()
     } finally {
       setFinalizing(false)
     }
@@ -420,6 +423,8 @@ export default function PayrollDetailsPage() {
   }
 
   const lineItems = useMemo(() => payrollRun?.line_items || [], [payrollRun?.line_items])
+  const cashReview = lineItems.filter(item => item.details_json?.cash_straight_minutes)
+  const aboveThreshold = cashReview.reduce((sum, item) => sum + (item.details_json?.cash_straight_minutes ?? 0), 0)
 
   const filteredItems = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -830,6 +835,22 @@ export default function PayrollDetailsPage() {
                               ) : (
                                 <p className="text-xs text-foreground-muted">{item.details_json?.payment_method || 'Not set'}</p>
                               )}
+                              {payrollRun.status === 'DRAFT' && item.details_json?.payment_method === 'Cash' &&
+                                item.details_json.pay_method !== 'PER_ROOM' &&
+                                item.details_json.week_blocks?.some(block => block.regular_limit !== null) && (
+                                <label className="mt-2 flex items-center gap-2 text-sm text-foreground">
+                                  <input type="checkbox" disabled={busy} className="accent-accent"
+                                    aria-label={`Apply overtime for ${item.employee_name}`}
+                                    checked={item.details_json.cash_overtime_enabled ?? true}
+                                    onChange={event => saveMethod(item.id, 'Cash', event.target.checked)} />
+                                  Apply overtime
+                                </label>
+                              )}
+                              {!!item.details_json?.cash_straight_minutes && (
+                                <p className="mt-1 whitespace-normal text-xs font-medium text-amber-800 dark:text-amber-300">
+                                  {minutesToHours(item.details_json.cash_straight_minutes)}h over threshold at regular rate
+                                </p>
+                              )}
                               {payrollRun.status === 'DRAFT' && item.details_json?.pay_method !== 'PER_ROOM' && (
                                 <button type="button" disabled={busy} onClick={() => setEditingHours(item)}
                                   aria-label={`Edit hours for ${item.employee_name}`}
@@ -1109,10 +1130,12 @@ export default function PayrollDetailsPage() {
         <ConfirmationDialog
           isOpen={showFinalizeConfirm}
           title="Finalize Payroll Run"
-          message={lineItems.some(item => !item.pay_rate_cents)
-            ? 'Pay rate required. Flagged employees have $0 gross pay. To correct this, cancel, update their rates and regenerate payroll. Finalize anyway? This cannot be undone.'
-            : 'Are you sure you want to finalize this payroll run? This action cannot be undone.'}
-          confirmText="Finalize"
+          message={[
+            aboveThreshold > 0 && `${minutesToHours(aboveThreshold)} cash hours above the weekly threshold will be paid at the regular rate. Confirm that no overtime premium is owed.`,
+            lineItems.some(item => !item.pay_rate_cents) && 'Pay rate required. Cancel and update missing rates before regenerating payroll.',
+            'Finalize this payroll run? This cannot be undone.',
+          ].filter(Boolean).join(' ')}
+          confirmText={aboveThreshold > 0 ? 'Confirm and finalize' : 'Finalize'}
           cancelText="Cancel"
           type="warning"
           onConfirm={confirmFinalize}

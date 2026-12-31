@@ -252,6 +252,11 @@ async def test_draft_daily_hours_recalculate_weekly_pay_without_editing_punches(
                     await update_draft_payment_method(run.id, line.id, DraftPaymentMethod(payment_method=method), actor, db)
                     await db.refresh(line)
                     assert line.details_json["payment_method"] == method
+                    if method == "Cash":
+                        assert (line.regular_minutes, line.overtime_minutes) == (3000, 0)
+                        assert line.total_pay_cents == run.total_gross_pay_cents == 100000
+                        await update_draft_payment_method(run.id, line.id, DraftPaymentMethod(
+                            payment_method="Cash", cash_overtime_enabled=True), actor, db)
                     assert line.total_pay_cents == run.total_gross_pay_cents == 102000
                     assert (line.regular_minutes, line.overtime_minutes) == (2880, 120)
                 await db.refresh(actor)
@@ -334,9 +339,9 @@ def test_vacation_report_exports():
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("tracking", [False, True])
-@pytest.mark.parametrize("worked", [False, True])
+@pytest.mark.parametrize("worked, cash", [(False, False), (True, False), (True, True)])
 @pytest.mark.parametrize("period_total", [False, True])
-async def test_generate_with_review_vacation(tracking, worked, period_total):
+async def test_generate_with_review_vacation(tracking, worked, cash, period_total):
     from uuid import uuid4
     from fastapi import HTTPException
     from sqlalchemy import select
@@ -363,7 +368,7 @@ async def test_generate_with_review_vacation(tracking, worked, period_total):
                 for uid, role in [(admin, UserRole.ADMIN), (hourly, UserRole.FRONTDESK), (rooms, UserRole.HOUSEKEEPING)]:
                     db.add(User(id=uid, company_id=cid, email=f"{uid}@example.org", name=role.value,
                                 password_hash="unused", role=role, pay_rate_cents=1200 if uid == rooms else 2000,
-                                payment_method="Cash" if uid == rooms else "Direct Deposit",
+                                payment_method="Cash" if uid == rooms or cash else "Direct Deposit",
                                 pay_method=PayMethod.PER_ROOM if uid == rooms else PayMethod.HOURLY))
                 await db.flush()
                 shifts = []
@@ -379,6 +384,8 @@ async def test_generate_with_review_vacation(tracking, worked, period_total):
                 assert len(preview["employees"]) == 2
                 for employee in preview["employees"]:
                     assert employee["vacation_usage"] == ({"2024": 0} if tracking else None)
+                    if cash and employee["pay_method"] == "HOURLY":
+                        assert (employee["regular_minutes"], employee["overtime_minutes"]) == (2700, 0)
 
                 def request(leave):
                     return PayrollGenerateRequest.model_validate({
@@ -406,13 +413,16 @@ async def test_generate_with_review_vacation(tracking, worked, period_total):
                     str(rooms): leave("2024-01-03", 90, 1500),
                 }), actor, db)
                 lines = {line.employee_id: line for line in result.line_items}
-                wages = 95000 if worked else 0  # 40h at $20 plus 5h at $30
-                assert result.total_regular_hours == (40 if worked else 0)
-                assert result.total_overtime_hours == (5 if worked else 0)
+                wages = 90000 if cash else 95000 if worked else 0
+                assert result.total_regular_hours == (45 if cash else 40 if worked else 0)
+                assert result.total_overtime_hours == (5 if worked and not cash else 0)
                 assert result.total_rooms_cleaned == 2
                 assert sum(row.details_json["vacation_pay_cents"] for row in lines.values()) == 18250
-                by_method = {row.details_json["payment_method"]: row.total_pay_cents for row in lines.values()}
-                assert by_method == {"Cash": 4650, "Direct Deposit": wages + 16000}
+                by_method = {}
+                for row in lines.values():
+                    method = row.details_json["payment_method"]
+                    by_method[method] = by_method.get(method, 0) + row.total_pay_cents
+                assert by_method == ({"Cash": 110650} if cash else {"Cash": 4650, "Direct Deposit": wages + 16000})
                 assert sum(by_method.values()) == result.total_gross_pay_cents
                 assert lines[rooms].total_pay_cents == 2400 + 2250
                 assert lines[rooms].details_json["vacation_minutes"] == 90
@@ -422,6 +432,44 @@ async def test_generate_with_review_vacation(tracking, worked, period_total):
                     previous_days={} if period_total else {start: 480}, previous_rate_cents=2000
                 ), actor, db)
                 assert (await db.get(PayrollRun, result.id)).total_gross_pay_cents == wages + 12650
+                if cash:
+                    from app.api.v1.endpoints.payroll import update_draft_payment_method
+                    from app.schemas.payroll import DraftPaymentMethod, DraftDayEdit
+                    from app.services.payroll_service import finalize_payroll_run, update_draft_hours
+                    from app.models.payroll import PayrollLineItem
+
+                    item_id = lines[hourly].id
+                    run = await db.get(PayrollRun, result.id)
+                    item = await db.get(PayrollLineItem, item_id)
+                    assert item.details_json["cash_overtime_enabled"] is False
+                    assert item.details_json["cash_straight_minutes"] == 300
+                    for enabled in (True, False, True):
+                        change = DraftPaymentMethod(payment_method="Cash", cash_overtime_enabled=enabled)
+                        await update_draft_payment_method(result.id, item_id, change, actor, db)
+                        await db.refresh(item)
+                        await db.refresh(run)
+                        assert item.details_json["cash_overtime_enabled"] is enabled
+                        assert item.details_json["cash_straight_minutes"] == (0 if enabled else 300)
+                        assert item.details_json["vacation_pay_cents"] == 8000
+                        assert item.total_pay_cents == (103000 if enabled else 98000)
+                        assert (run.total_regular_hours, run.total_overtime_hours, run.total_gross_pay_cents) == (
+                            (40, 5, 107650) if enabled else (45, 0, 102650)
+                        )
+                    for method in ("Check", "Cash"):
+                        await update_draft_payment_method(result.id, item_id, DraftPaymentMethod(payment_method=method), actor, db)
+                        assert run.total_gross_pay_cents == (107650 if method == "Check" else 102650)
+                    await update_draft_hours(db, cid, admin, result.id, item_id, [
+                        DraftDayEdit(day=start + timedelta(days=1), previous_minutes=540, minutes=600)
+                    ])
+                    assert (run.total_regular_hours, run.total_overtime_hours, run.total_gross_pay_cents) == (46, 0, 104650)
+                    for stale in ({}, {item_id: 300}):
+                        with pytest.raises(HTTPException) as denied:
+                            await finalize_payroll_run(db, result.id, cid, admin, reviewed_cash_minutes=stale)
+                        assert denied.value.status_code == 409
+                    await finalize_payroll_run(db, result.id, cid, admin, reviewed_cash_minutes={item_id: 360})
+                    with pytest.raises(HTTPException) as locked:
+                        await update_draft_payment_method(result.id, item_id, change, actor, db)
+                    assert locked.value.status_code == 409
                 punches = await db.execute(select(TimeEntry.clock_in_at, TimeEntry.clock_out_at)
                                            .where(TimeEntry.company_id == cid).order_by(TimeEntry.clock_in_at))
                 assert punches.all() == shifts

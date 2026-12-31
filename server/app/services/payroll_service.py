@@ -222,6 +222,11 @@ def paid_days(entry, start, end, settings, override=None):
     return result
 
 
+def _split_week(minutes: int, regular_limit: Optional[int], straight_cash: bool):
+    above = 0 if regular_limit is None else max(0, minutes - regular_limit)
+    return (minutes, 0, above) if straight_cash else (minutes - above, above, 0)
+
+
 def compute_weekly_overtime_blocks(
     time_entries: List[TimeEntry],
     period_start: date,
@@ -229,6 +234,7 @@ def compute_weekly_overtime_blocks(
     company_settings: Dict,
     entry_minutes_overrides: Optional[Dict[str, int]] = None,
     prior_week_minutes: int = 0,
+    straight_cash: bool = False,
 ) -> Tuple[int, int, Dict, int]:
     """
     Compute regular and overtime minutes for a period using weekly overtime calculation.
@@ -249,6 +255,7 @@ def compute_weekly_overtime_blocks(
     
     total_regular = 0
     total_overtime = 0
+    cash_straight_minutes = 0
     week_blocks = []
     daily_breakdown = {}
     time_entry_ids = {}
@@ -319,21 +326,19 @@ def compute_weekly_overtime_blocks(
                 daily_breakdown[date_key] = daily_breakdown.get(date_key, 0) + minutes
             time_entry_ids[entry_key] = None
 
-        # Calculate overtime for this week
+        # Keep the weekly limit even when a cash draft starts at straight time.
+        remaining = None
         if company_settings["overtime_enabled"]:
             prior = prior_week_minutes if week_start == period_start else 0
             remaining = max(0, overtime_threshold_minutes - prior)
-            overtime_minutes = max(0, week_minutes - remaining)
-            regular_minutes = week_minutes - overtime_minutes
-        else:
-            overtime_minutes = 0
-            regular_minutes = week_minutes
+        regular_minutes, overtime_minutes, excluded = _split_week(week_minutes, remaining, straight_cash)
+        cash_straight_minutes += excluded
         
         total_regular += regular_minutes
         total_overtime += overtime_minutes
         
         week_blocks.append({
-            "regular_limit": remaining if company_settings["overtime_enabled"] else None,
+            "regular_limit": remaining,
             "week_start": week_start.isoformat(),
             "week_end": week_end.isoformat(),
             "regular_minutes": regular_minutes,
@@ -344,6 +349,8 @@ def compute_weekly_overtime_blocks(
     
     details = {
         "days": daily_breakdown,
+        "cash_straight_minutes": cash_straight_minutes,
+        "cash_overtime_enabled": not straight_cash,
         "week_blocks": week_blocks,
         "time_entry_ids": list(time_entry_ids),
         "exceptions": exceptions,
@@ -850,6 +857,7 @@ async def generate_payroll_run(
             period_end,
             company_settings,
             entry_minutes_overrides=entry_minutes_overrides if entry_minutes_overrides else None,
+            straight_cash=employee.payment_method == "Cash",
             prior_week_minutes=await earlier_workweek_minutes(
                 db, company_id, employee.id, period_start, company_settings
             ),
@@ -984,9 +992,12 @@ async def finalize_payroll_run(
     company_id: UUID,
     finalized_by: UUID,
     note: Optional[str] = None,
+    reviewed_cash_minutes: Optional[Dict[UUID, int]] = None,
 ) -> PayrollRun:
     """Finalize a payroll run."""
-    payroll_run = await get_payroll_run(db, payroll_run_id, company_id)
+    payroll_run = await db.scalar(select(PayrollRun).where(
+        PayrollRun.id == payroll_run_id, PayrollRun.company_id == company_id
+    ).options(selectinload(PayrollRun.line_items)).with_for_update().execution_options(populate_existing=True))
     if not payroll_run:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -1005,6 +1016,10 @@ async def finalize_payroll_run(
             detail=f"This payroll run has been voided and cannot be finalized. Please create a new payroll run if needed.",
         )
     
+    excluded = {item.id: item.details_json["cash_straight_minutes"] for item in payroll_run.line_items
+                if (item.details_json or {}).get("cash_straight_minutes")}
+    if excluded != (reviewed_cash_minutes or {}):
+        raise HTTPException(409, "Review cash hours above the overtime threshold before finalizing.")
     payroll_run.status = PayrollStatus.FINALIZED
     payroll_run.updated_at = datetime.utcnow()
 
@@ -1029,7 +1044,8 @@ async def finalize_payroll_run(
         action="PAYROLL_FINALIZE",
         entity_type="payroll_run",
         entity_id=payroll_run_id,
-        metadata_json={"note": note} if note else {},
+        metadata_json={**({"note": note} if note else {}),
+                       "reviewed_cash_minutes": {str(key): value for key, value in excluded.items()}},
     )
     db.add(audit_log)
     
@@ -1160,8 +1176,19 @@ async def update_draft_hours(db: AsyncSession, company_id: UUID, actor_id: UUID,
         edits[key] = {"from": change.previous_minutes, "to": change.minutes}
         days[key] = change.minutes
 
+    details = {**details, "original_days": details.get("original_days", original)}
+    await reprice_draft_hours(db, run, lines, item, details, days)
+    db.add(AuditLog(company_id=company_id, actor_user_id=actor_id, action="DRAFT_HOURS_CHANGED",
+                    entity_type="payroll_line_item", entity_id=item.id,
+                    metadata_json={"run_id": str(run_id), "minutes": edits}))
+    await db.commit()
+
+
+async def reprice_draft_hours(db, run, lines, item, details, days):
+    """Use the locked draft's weekly limits for hour, payment method and OT edits."""
+    company_id = run.company_id
     blocks = [dict(b) for b in details.get("week_blocks", [])]
-    if not blocks or sum(original.values()) != item.total_minutes:
+    if not blocks or sum((details.get("days") or {}).values()) != item.total_minutes:
         raise HTTPException(409, "The saved daily breakdown is incomplete. Review this draft before editing.")
     # Older drafts did not store the remaining regular allowance for a partial week.
     if any("regular_limit" not in block for block in blocks):
@@ -1172,24 +1199,21 @@ async def update_draft_hours(db: AsyncSession, company_id: UUID, actor_id: UUID,
             threshold = settings["overtime_threshold_hours_per_week"] * 60
             block["regular_limit"] = max(0, threshold - (prior if index == 0 else 0)) if settings["overtime_enabled"] else None
 
-    regular = overtime = 0
+    straight_cash = details.get("payment_method") == "Cash" and not details.get("cash_overtime_enabled", True)
+    regular = overtime = excluded = 0
     for block in blocks:
         start, end = block["week_start"], block["week_end"]
         total = sum(value for key, value in days.items() if start <= key <= end)
-        limit = block["regular_limit"]
-        if not any(start <= key <= end for key in edits):
-            regular += block["regular_minutes"]
-            overtime += block["overtime_minutes"]
-            continue
-        week_regular = total if limit is None else min(total, limit)
-        block.update(total_minutes=total, regular_minutes=week_regular, overtime_minutes=total-week_regular)
+        week_regular, week_ot, above = _split_week(total, block["regular_limit"], straight_cash)
+        block.update(total_minutes=total, regular_minutes=week_regular, overtime_minutes=week_ot)
         regular += week_regular
-        overtime += total - week_regular
+        overtime += week_ot
+        excluded += above
     if regular + overtime != sum(days.values()):
         raise HTTPException(409, "The saved weekly breakdown is incomplete.")
     # Keep shift entries intact for traceability. Daily overrides take precedence.
     item.details_json = {**details, "days": days, "week_blocks": blocks,
-                         "original_days": details.get("original_days", original)}
+                         "cash_straight_minutes": excluded}
     item.regular_minutes, item.overtime_minutes = regular, overtime
     item.total_minutes = regular + overtime
     item.regular_pay_cents, item.overtime_pay_cents, item.total_pay_cents = compute_pay_cents_decimal_safe(
@@ -1199,7 +1223,3 @@ async def update_draft_hours(db: AsyncSession, company_id: UUID, actor_id: UUID,
     run.total_overtime_hours = Decimal(sum(line.overtime_minutes for line in lines)) / 60
     run.total_gross_pay_cents = sum(line.total_pay_cents for line in lines)
     run.updated_at = datetime.utcnow()
-    db.add(AuditLog(company_id=company_id, actor_user_id=actor_id, action="DRAFT_HOURS_CHANGED",
-                    entity_type="payroll_line_item", entity_id=item.id,
-                    metadata_json={"run_id": str(run_id), "minutes": edits}))
-    await db.commit()

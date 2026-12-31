@@ -102,6 +102,7 @@ class PayrollRunSummaryResponse(BaseModel):
 
 class PayrollFinalizeRequest(BaseModel):
     note: Optional[str] = Field(None, max_length=500)
+    reviewed_cash_minutes: Dict[UUID, Annotated[int, Field(strict=True, gt=0)]] = Field(default_factory=dict)
 
 
 class PayrollVoidRequest(BaseModel):
@@ -203,6 +204,7 @@ class PayrollReviewHoursUpdate(BaseModel):
 
 class DraftPaymentMethod(BaseModel):
     payment_method: Optional[Literal["Cash", "Check", "Direct Deposit"]] = Field(...)
+    cash_overtime_enabled: Optional[bool] = Field(None, strict=True)
 
 
 class DraftDayEdit(BaseModel):
