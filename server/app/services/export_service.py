@@ -335,7 +335,9 @@ def payroll_run_to_report_rows(payroll_run) -> List[dict]:
         exceptions_count = int(item.exceptions_count or 0)
         rows.append(
             {
+                "employee_id": getattr(item, "employee_id", None),
                 "employee_name": item.employee.name if item.employee else "Unknown",
+                "payment_method": details.get("payment_method"),
                 "pay_method": pay_method,
                 "vacation_hours": (details.get("vacation_minutes") or 0) / 60,
                 "vacation_pay": (details.get("vacation_pay_cents") or 0) / 100,
@@ -377,6 +379,7 @@ def render_payroll_report_pdf(payroll_run) -> bytes:
         generated_by=generated_by_name,
         status=status_str,
         rows=payroll_run_to_report_rows(payroll_run),
+        total_gross_pay=payroll_run.total_gross_pay_cents / 100,
         pay_date=pay_date_for_run(payroll_run.period_end_date, settings),
     )
 

@@ -7,7 +7,8 @@ Clean, modern payroll export aligned with the ClockInn admin UI:
 - Refined employee earnings table
 - Confidential footer with page numbers
 """
-from typing import List, Optional, TypedDict
+from typing import List, Optional
+from html import escape as sanitize_html
 from datetime import datetime, date
 from io import BytesIO
 from reportlab.lib import colors
@@ -23,61 +24,13 @@ from reportlab.platypus import (
     Flowable,
 )
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
-import re
+from app.services.payroll_report_data import (
+    _is_per_room_row, _row_rooms, compute_payroll_report_totals, payment_groups,
+)
 
 
 # Page content width (letter with 0.55" side margins)
 CONTENT_WIDTH = 7.4 * inch
-
-
-class PayrollReportTotals(TypedDict):
-    """Aggregated values shown on the payroll PDF summary and footer row."""
-
-    employee_count: int
-    total_regular_hours: float
-    total_ot_hours: float
-    total_rooms: int
-    total_gross_pay: float
-    total_regular_pay: float
-    total_ot_pay: float
-    has_per_room: bool
-
-
-def _is_per_room_row(row: dict) -> bool:
-    return str(row.get("pay_method") or "").upper() == "PER_ROOM"
-
-
-def _row_rooms(row: dict) -> int:
-    try:
-        return int(row.get("rooms_cleaned") or 0)
-    except (TypeError, ValueError):
-        return 0
-
-
-def compute_payroll_report_totals(rows: List[dict]) -> PayrollReportTotals:
-    """Sum row fields the same way as the PDF generator (unit-test this; PDF streams may be compressed)."""
-    hourly = [row for row in rows if not _is_per_room_row(row)]
-    per_room = [row for row in rows if _is_per_room_row(row)]
-    return {
-        "employee_count": len(rows),
-        "total_regular_hours": sum(float(row.get("regular_hours", 0) or 0) for row in hourly),
-        "total_ot_hours": sum(float(row.get("ot_hours", 0) or 0) for row in hourly),
-        "total_rooms": sum(_row_rooms(row) for row in per_room),
-        "total_gross_pay": sum(float(row.get("total_pay", 0) or 0) for row in rows),
-        "total_regular_pay": sum(float(row.get("regular_pay", 0) or 0) for row in rows),
-        "total_ot_pay": sum(float(row.get("ot_pay", 0) or 0) for row in rows),
-        "has_per_room": bool(per_room),
-    }
-
-
-def sanitize_html(text: str) -> str:
-    """Sanitize text for ReportLab Paragraph (supports basic XML tags like <b>)."""
-    if not text:
-        return ""
-    text = str(text)
-    text = re.sub(r"<script[^>]*>.*?</script>", "", text, flags=re.IGNORECASE | re.DOTALL)
-    text = re.sub(r"&(?!\w+;)", "&amp;", text)
-    return text
 
 
 def get_company_initials(company_name: str) -> str:
@@ -210,8 +163,9 @@ class AccentCard(Flowable):
         c.rect(0, h - 3.5, w, 3.5, fill=1, stroke=0)
 
         c.setFillColor(colors.HexColor("#0f172a"))
-        c.setFont("Helvetica-Bold", 13)
-        vw = c.stringWidth(self.value, "Helvetica-Bold", 13)
+        size = min(13, (w - 12) / c.stringWidth(self.value, "Helvetica-Bold", 1))
+        c.setFont("Helvetica-Bold", size)
+        vw = c.stringWidth(self.value, "Helvetica-Bold", size)
         c.drawString((w - vw) / 2, h / 2 + 2, self.value)
 
         c.setFillColor(colors.HexColor("#64748b"))
@@ -230,13 +184,14 @@ def generate_payroll_report_pdf(
     status: str,
     rows: List[dict],
     pay_date: Optional[date] = None,
+    total_gross_pay: Optional[float] = None,
 ) -> bytes:
     """
     Generate professional payroll report PDF.
 
     rows keys: employee_name, regular_hours, ot_hours, rate,
                regular_pay, ot_pay, total_pay,
-               pay_method (HOURLY | PER_ROOM), rooms_cleaned (per-room)
+               pay_method (HOURLY | PER_ROOM | SALARIED), payment_method, rooms_cleaned
     """
     buffer = BytesIO()
     doc = SimpleDocTemplate(
@@ -255,16 +210,12 @@ def generate_payroll_report_pdf(
     slate_700 = colors.HexColor("#334155")
     slate_500 = colors.HexColor("#64748b")
     slate_200 = colors.HexColor("#e2e8f0")
-    slate_100 = colors.HexColor("#f1f5f9")
     slate_50 = colors.HexColor("#f8fafc")
-    sky_500 = colors.HexColor("#0ea5e9")
-    emerald_600 = colors.HexColor("#059669")
-    amber_500 = colors.HexColor("#f59e0b")
 
     period_str = f"{period_start.strftime('%b %d, %Y')} – {period_end.strftime('%b %d, %Y')}"
     pay_date_str = pay_date.strftime("%b %d, %Y") if pay_date else ""
     generated_str = generated_at.strftime("%b %d, %Y · %I:%M %p")
-    totals = compute_payroll_report_totals(rows)
+    totals = compute_payroll_report_totals(rows, total_gross_pay)
 
     # ========== HERO ==========
     story.append(
@@ -335,20 +286,10 @@ def generate_payroll_report_pdf(
     # ========== KPI CARDS ==========
     card_w = 1.775 * inch
     gap = 0.1 * inch
-    if totals["has_per_room"]:
-        kpi_items = [
-            AccentCard(f"{totals['employee_count']}", "Employees", sky_500, card_w),
-            AccentCard(f"{totals['total_regular_hours']:,.1f}", "Regular Hours", slate_700, card_w),
-            AccentCard(f"{totals['total_rooms']:,}", "Rooms Cleaned", amber_500, card_w),
-            AccentCard(f"${totals['total_gross_pay']:,.2f}", "Gross Pay", emerald_600, card_w),
-        ]
-    else:
-        kpi_items = [
-            AccentCard(f"{totals['employee_count']}", "Employees", sky_500, card_w),
-            AccentCard(f"{totals['total_regular_hours']:,.1f}", "Regular Hours", slate_700, card_w),
-            AccentCard(f"{totals['total_ot_hours']:,.1f}", "Overtime Hours", amber_500, card_w),
-            AccentCard(f"${totals['total_gross_pay']:,.2f}", "Gross Pay", emerald_600, card_w),
-        ]
+    kpi_items = [
+        AccentCard(f"${value:,.2f}" if value is not None else "—", label, slate_700, card_w)
+        for label, value in totals["kpis"]
+    ]
     kpi_row = Table(
         [kpi_items],
         colWidths=[card_w + gap] * 3 + [card_w],
@@ -366,36 +307,9 @@ def generate_payroll_report_pdf(
         )
     )
     story.append(kpi_row)
-    story.append(Spacer(1, 0.28 * inch))
-
-    # ========== SECTION TITLE ==========
-    section_style = ParagraphStyle(
-        "SectionTitle",
-        parent=styles["Normal"],
-        fontSize=10,
-        fontName="Helvetica-Bold",
-        textColor=slate_900,
-        spaceAfter=2,
-        leading=12,
-    )
-    section_sub = ParagraphStyle(
-        "SectionSub",
-        parent=styles["Normal"],
-        fontSize=7.5,
-        textColor=slate_500,
-        spaceAfter=8,
-        leading=9,
-    )
-    story.append(Paragraph("Employee earnings", section_style))
-    story.append(
-        Paragraph(
-            "Hours and pay by employee for this payroll period. Amounts shown in USD. "
-            "Per-room employees are paid rooms cleaned × rate."
-            if totals["has_per_room"]
-            else "Hours and pay by employee for this payroll period. Amounts shown in USD.",
-            section_sub,
-        )
-    )
+    if not totals["balanced"]:
+        story.append(Paragraph("Payment totals do not match gross pay. Review this run.", styles["Normal"]))
+    story.append(Spacer(1, 12))
 
     # ========== EMPLOYEE TABLE ==========
     header_cell = ParagraphStyle(
@@ -458,21 +372,18 @@ def generate_payroll_report_pdf(
         leading=10,
     )
 
-    sorted_rows = sorted(rows, key=lambda r: str(r.get("employee_name", "")).lower())
-
-    table_data = [
-        [
-            Paragraph("Employee", header_left),
-            Paragraph("Hrs / Rms", header_cell),
-            Paragraph("OT Hrs", header_cell),
-            Paragraph("Rate", header_cell),
-            Paragraph("Reg Pay", header_cell),
-            Paragraph("OT Pay", header_cell),
-            Paragraph("Total", header_cell),
-        ]
+    col_widths = [n * inch for n in (1.85, 1.00, 0.60, 0.90, 0.98, 0.92, 1.15)]
+    headers = [
+        Paragraph("Employee", header_left),
+        Paragraph("Hrs / Rms", header_cell),
+        Paragraph("OT Hrs", header_cell),
+        Paragraph("Rate", header_cell),
+        Paragraph("Reg Pay", header_cell),
+        Paragraph("OT Pay", header_cell),
+        Paragraph("Total", header_cell),
     ]
 
-    for row in sorted_rows:
+    def earnings_row(row):
         total_pay = float(row.get("total_pay", 0) or 0)
         per_room = _is_per_room_row(row)
         rooms = _row_rooms(row)
@@ -487,19 +398,42 @@ def generate_payroll_report_pdf(
             ot_cell = f"{float(row.get('ot_hours', 0) or 0):,.2f}"
             rate_cell = f"${float(row.get('rate', 0) or 0):,.2f}"
 
-        table_data.append(
-            [
-                Paragraph(sanitize_html(str(row.get("employee_name", ""))) + (
-                    f"<br/>Vacation: {row['vacation_hours']:.2f}h · ${row['vacation_pay']:,.2f}"
-                    if row.get("vacation_hours") else ""), cell_left),
-                Paragraph(hours_cell, cell_center),
-                Paragraph(ot_cell, cell_center),
-                Paragraph(rate_cell, cell_center),
-                Paragraph(f"${float(row.get('regular_pay', 0) or 0):,.2f}", cell_center),
-                Paragraph(f"${float(row.get('ot_pay', 0) or 0):,.2f}", cell_center),
-                Paragraph(f"${total_pay:,.2f}", cell_total),
-            ]
-        )
+        name = sanitize_html(str(row.get("employee_name", "")))
+        if row.get("vacation_hours"):
+            vacation = "included" if row.get("pay_method") == "SALARIED" else f"${row['vacation_pay']:,.2f}"
+            name += f"<br/>Vacation {row['vacation_hours']:.2f}h · {vacation}"
+        return [
+            Paragraph(name, cell_left),
+            Paragraph(hours_cell, cell_center),
+            Paragraph(ot_cell, cell_center),
+            Paragraph(rate_cell, cell_center),
+            Paragraph(f"${float(row.get('regular_pay', 0) or 0):,.2f}", cell_center),
+            Paragraph(f"${float(row.get('ot_pay', 0) or 0):,.2f}", cell_center),
+            Paragraph(f"${total_pay:,.2f}", cell_total),
+        ]
+
+    shared_style = [
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 5),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 5),
+        ("TOPPADDING", (0, 0), (-1, -1), 6),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+    ]
+    # Keep the payment method and column labels on every continuation page.
+    for method, group in payment_groups(rows).items():
+        heading = [
+            Paragraph(method, totals_left), "", "", "", "", "",
+            Paragraph(f"${totals['payment_totals'][method]:,.2f}", totals_center),
+        ]
+        table = Table([heading, headers, *map(earnings_row, group)], colWidths=col_widths, repeatRows=2)
+        table.setStyle(TableStyle(shared_style + [
+            ("SPAN", (0, 0), (-2, 0)),
+            ("BACKGROUND", (0, 0), (-1, 0), slate_900),
+            ("BACKGROUND", (0, 1), (-1, 1), slate_700),
+            ("ROWBACKGROUNDS", (0, 2), (-1, -1), [colors.white, slate_50]),
+            ("LINEBELOW", (0, 2), (-1, -1), 0.4, slate_200),
+        ]))
+        story.extend([table, Spacer(1, 10)])
 
     if totals["has_per_room"] and totals["total_rooms"]:
         hours_total = (
@@ -510,54 +444,18 @@ def generate_payroll_report_pdf(
     else:
         hours_total = f"{totals['total_regular_hours']:.2f}"
 
-    table_data.append(
-        [
-            Paragraph("TOTALS", totals_left),
-            Paragraph(f"<nobr>{hours_total}</nobr>", totals_center),
-            Paragraph(f"{totals['total_ot_hours']:,.2f}", totals_center),
-            Paragraph("", totals_center),
-            Paragraph(f"${totals['total_regular_pay']:,.2f}", totals_center),
-            Paragraph(f"${totals['total_ot_pay']:,.2f}", totals_center),
-            Paragraph(f"${totals['total_gross_pay']:,.2f}", totals_center),
-        ]
-    )
-
-    col_widths = [
-        1.70 * inch,
-        1.15 * inch,
-        0.70 * inch,
-        0.90 * inch,
-        0.95 * inch,
-        0.90 * inch,
-        1.10 * inch,
+    footer_row = [
+        Paragraph("TOTALS", totals_left),
+        Paragraph(hours_total, totals_center),
+        Paragraph(f"{totals['total_ot_hours']:,.2f}", totals_center),
+        "",
+        Paragraph(f"${totals['total_regular_pay']:,.2f}", totals_center),
+        Paragraph(f"${totals['total_ot_pay']:,.2f}", totals_center),
+        Paragraph(f"${totals['total_gross_pay']:,.2f}", totals_center),
     ]
-    table = Table(table_data, colWidths=col_widths, repeatRows=1)
-
-    style_cmds = [
-        # Header
-        ("BACKGROUND", (0, 0), (-1, 0), slate_900),
-        ("TOPPADDING", (0, 0), (-1, 0), 9),
-        ("BOTTOMPADDING", (0, 0), (-1, 0), 9),
-        # Body
-        ("TOPPADDING", (0, 1), (-1, -2), 7),
-        ("BOTTOMPADDING", (0, 1), (-1, -2), 7),
-        ("ROWBACKGROUNDS", (0, 1), (-1, -2), [colors.white, slate_50]),
-        ("LINEBELOW", (0, 1), (-1, -2), 0.4, slate_200),
-        # Totals
-        ("BACKGROUND", (0, -1), (-1, -1), colors.HexColor("#1e293b")),
-        ("TOPPADDING", (0, -1), (-1, -1), 10),
-        ("BOTTOMPADDING", (0, -1), (-1, -1), 10),
-        # Shared
-        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-        ("ALIGN", (0, 0), (0, -1), "LEFT"),
-        ("ALIGN", (1, 0), (-1, -1), "CENTER"),
-        ("LEFTPADDING", (0, 0), (-1, -1), 4),
-        ("RIGHTPADDING", (0, 0), (-1, -1), 4),
-        ("BOX", (0, 0), (-1, -1), 0.6, slate_200),
-    ]
-
-    table.setStyle(TableStyle(style_cmds))
-    story.append(table)
+    footer_table = Table([footer_row], colWidths=col_widths)
+    footer_table.setStyle(TableStyle(shared_style + [("BACKGROUND", (0, 0), (-1, -1), slate_900)]))
+    story.append(footer_table)
 
     # ========== FOOTER ==========
     def add_footer(canvas_obj, doc_obj):

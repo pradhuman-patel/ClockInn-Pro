@@ -18,15 +18,11 @@ from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.worksheet.page import PageMargins
 
 
-def _is_per_room_row(row: Dict[str, Any]) -> bool:
-    return str(row.get("pay_method") or "").upper() == "PER_ROOM"
+from app.services.payroll_report_data import (
+    _is_per_room_row, _row_rooms, compute_payroll_report_totals, payment_groups, payment_method,
+)
 
-
-def _row_rooms(row: Dict[str, Any]) -> int:
-    try:
-        return int(row.get("rooms_cleaned") or 0)
-    except (TypeError, ValueError):
-        return 0
+USD = '"$"#,##0.00'
 
 
 def generate_payroll_excel_report(
@@ -51,7 +47,7 @@ def generate_payroll_excel_report(
       employee_name, regular_hours, ot_hours, rate, regular_pay, ot_pay,
       total_pay, exceptions (int), days (optional dict date->minutes),
       total_minutes (optional fallback when days missing),
-      pay_method (HOURLY | PER_ROOM), rooms_cleaned, rooms_by_date
+      pay_method (HOURLY | PER_ROOM | SALARIED), payment_method, rooms_cleaned, rooms_by_date
     """
     # Palette (slate / ClockInn admin UI)
     SLATE_900 = "0F172A"
@@ -63,7 +59,6 @@ def generate_payroll_excel_report(
     WHITE = "FFFFFF"
     EMERALD = "059669"
     AMBER = "D97706"
-    SKY = "0EA5E9"
     ZEBRA = "F1F5F9"
 
     thin = Border(
@@ -82,22 +77,14 @@ def generate_payroll_excel_report(
     generated_str = generated_at.strftime("%b %d, %Y · %I:%M %p")
     prepared_by = generated_by or "System"
 
-    sorted_rows = sorted(rows, key=lambda r: str(r.get("employee_name", "")).lower())
-    employee_count = len(sorted_rows)
-    hourly_rows = [r for r in sorted_rows if not _is_per_room_row(r)]
-    per_room_rows = [r for r in sorted_rows if _is_per_room_row(r)]
-    has_per_room = bool(per_room_rows)
-
-    sum_reg_h = sum(float(r.get("regular_hours", 0) or 0) for r in hourly_rows)
-    sum_ot_h = sum(float(r.get("ot_hours", 0) or 0) for r in hourly_rows)
-    sum_rooms = sum(_row_rooms(r) for r in per_room_rows)
-    sum_reg_pay = sum(float(r.get("regular_pay", 0) or 0) for r in sorted_rows)
-    sum_ot_pay = sum(float(r.get("ot_pay", 0) or 0) for r in sorted_rows)
-    sum_gross = sum(float(r.get("total_pay", 0) or 0) for r in sorted_rows)
-
-    reg_hours = float(total_regular_hours) if total_regular_hours is not None else sum_reg_h
-    ot_hours = float(total_ot_hours) if total_ot_hours is not None else sum_ot_h
-    gross = float(total_gross_pay) if total_gross_pay is not None else sum_gross
+    totals = compute_payroll_report_totals(rows, total_gross_pay)
+    groups = payment_groups(rows)
+    sorted_rows = [row for group in groups.values() for row in group]
+    employee_count = totals["employee_count"]
+    has_per_room = totals["has_per_room"]
+    sum_rooms = totals["total_rooms"]
+    reg_hours = total_regular_hours if total_regular_hours is not None else totals["total_regular_hours"]
+    ot_hours = total_ot_hours if total_ot_hours is not None else totals["total_ot_hours"]
 
     if status_raw in ("FINALIZED", "FINAL"):
         status_fill = PatternFill(start_color=EMERALD, end_color=EMERALD, fill_type="solid")
@@ -112,11 +99,12 @@ def generate_payroll_excel_report(
     # ── Sheet 1: Payroll Report ──────────────────────────────────────────
     ws = wb.create_sheet("Payroll Report", 0)
     for col, width in {
-        "A": 26, "B": 14, "C": 11, "D": 12,
-        "E": 13, "F": 12, "G": 14, "H": 11,
+        "A": 30, "B": 19, "C": 13, "D": 14,
+        "E": 16, "F": 16, "G": 16, "H": 19,
     }.items():
         ws.column_dimensions[col].width = width
 
+    ws.sheet_view.showGridLines = False
     # Hero
     ws.merge_cells("A1:H1")
     hero = ws["A1"]
@@ -129,6 +117,7 @@ def generate_payroll_excel_report(
     ws.merge_cells("A2:H2")
     title = ws["A2"]
     title.value = company
+    title.data_type = "s"
     title.font = Font(name="Calibri", bold=True, size=20, color=WHITE)
     title.fill = PatternFill(start_color=SLATE_900, end_color=SLATE_900, fill_type="solid")
     title.alignment = Alignment(horizontal="left", vertical="center", indent=1)
@@ -166,6 +155,8 @@ def generate_payroll_excel_report(
         cell.border = thin
     for col_idx, value in enumerate(meta_values, start=1):
         cell = ws.cell(row=6, column=col_idx, value=value if value != "" else None)
+        if isinstance(value, str):
+            cell.data_type = "s"
         cell.font = Font(name="Calibri", size=10, bold=True, color=SLATE_900)
         cell.fill = PatternFill(start_color=SLATE_50, end_color=SLATE_50, fill_type="solid")
         cell.alignment = Alignment(horizontal="left", vertical="center", indent=1)
@@ -180,25 +171,20 @@ def generate_payroll_excel_report(
     ws.row_dimensions[7].height = 12
 
     # KPI cards
-    kpi_defs = [
-        ("Employees", employee_count, SKY, "0"),
-        ("Regular Hours", reg_hours, SLATE_700, "0.00"),
-        ("Rooms Cleaned" if has_per_room else "Overtime Hours", sum_rooms if has_per_room else ot_hours, AMBER, "0" if has_per_room else "0.00"),
-        ("Gross Pay", gross, EMERALD, '"$"#,##0.00'),
-    ]
-    for (c1, c2), (label, value, accent, num_fmt) in zip([(1, 2), (3, 4), (5, 6), (7, 8)], kpi_defs):
+    for c1, (label, value) in zip((1, 3, 5, 7), totals["kpis"]):
+        c2 = c1 + 1
         ws.merge_cells(start_row=8, start_column=c1, end_row=8, end_column=c2)
         ws.merge_cells(start_row=9, start_column=c1, end_row=9, end_column=c2)
 
         label_border = Border(
             left=Side(style="thin", color=SLATE_200),
             right=Side(style="thin", color=SLATE_200),
-            top=Side(style="medium", color=accent),
+            top=Side(style="medium", color=SLATE_700),
             bottom=Side(style="thin", color=SLATE_200),
         )
         label_fill = PatternFill(start_color=WHITE, end_color=WHITE, fill_type="solid")
 
-        label_cell = ws.cell(row=8, column=c1, value=label.upper())
+        label_cell = ws.cell(row=8, column=c1, value=label)
         label_cell.font = Font(name="Calibri", size=8, bold=True, color=SLATE_500)
         label_cell.fill = label_fill
         label_cell.alignment = Alignment(horizontal="center", vertical="center")
@@ -208,11 +194,11 @@ def generate_payroll_excel_report(
         partner.fill = label_fill
 
         value_fill = PatternFill(start_color=SLATE_50, end_color=SLATE_50, fill_type="solid")
-        value_cell = ws.cell(row=9, column=c1, value=value)
+        value_cell = ws.cell(row=9, column=c1, value=value if value is not None else "—")
         value_cell.font = Font(name="Calibri", size=16, bold=True, color=SLATE_900)
         value_cell.fill = value_fill
-        value_cell.alignment = Alignment(horizontal="center", vertical="center")
-        value_cell.number_format = num_fmt
+        value_cell.alignment = Alignment(horizontal="center", vertical="center", shrink_to_fit=True)
+        value_cell.number_format = USD
         value_cell.border = thin
         partner_v = ws.cell(row=9, column=c2)
         partner_v.border = thin
@@ -231,16 +217,16 @@ def generate_payroll_excel_report(
 
     ws.merge_cells("A12:H12")
     section_sub = ws["A12"]
-    section_sub.value = (
-        "Hours and pay by employee. Per-room employees are paid rooms cleaned × rate. Amounts in USD."
-        if has_per_room
-        else "Hours and pay by employee for this payroll period. Amounts in USD."
-    )
+    other = [f"{method}  ${amount:,.2f}" for method, amount in totals["payment_totals"].items()
+             if amount and method not in ("Cash", "Check")]
+    section_sub.value = "   ·   ".join(other) or "Gross pay by payment method, including vacation pay"
+    if not totals["balanced"]:
+        section_sub.value = "Payment totals do not match gross pay. Review this run."
     section_sub.font = Font(name="Calibri", size=9, color=SLATE_500)
     section_sub.alignment = Alignment(horizontal="left", vertical="center", indent=1)
     ws.row_dimensions[12].height = 16
 
-    headers = ["Employee", "Hrs / Rms", "OT Hrs", "Rate", "Reg Pay", "OT Pay", "Total Pay"]
+    headers = ["Employee", "Hrs / Rms", "OT Hrs", "Rate", "Reg Pay", "OT Pay", "Total Pay", "Payment method"]
     header_row = 13
     for col_idx, header in enumerate(headers, start=1):
         cell = ws.cell(row=header_row, column=col_idx, value=header)
@@ -282,6 +268,7 @@ def generate_payroll_excel_report(
             float(row.get("regular_pay", 0) or 0),
             float(row.get("ot_pay", 0) or 0),
             float(row.get("total_pay", 0) or 0),
+            payment_method(row),
         ]
         zebra = i % 2 == 1
         fill_color = ZEBRA if zebra else WHITE
@@ -289,6 +276,8 @@ def generate_payroll_excel_report(
 
         for col_idx, value in enumerate(values, start=1):
             cell = ws.cell(row=row_idx, column=col_idx, value=value)
+            if col_idx == 1:
+                cell.data_type = "s"
             cell.font = Font(
                 name="Calibri",
                 size=10,
@@ -318,7 +307,8 @@ def generate_payroll_excel_report(
         )
     else:
         totals_hours = reg_hours
-    totals_values = ["TOTALS", totals_hours, ot_hours, None, sum_reg_pay, sum_ot_pay, gross]
+    totals_values = ["TOTALS", totals_hours, ot_hours, None, totals["total_regular_pay"],
+                     totals["total_ot_pay"], totals["total_gross_pay"], None]
     totals_fill = PatternFill(start_color=SLATE_800, end_color=SLATE_800, fill_type="solid")
     for col_idx, value in enumerate(totals_values, start=1):
         cell = ws.cell(row=totals_row, column=col_idx, value=value)
@@ -343,15 +333,57 @@ def generate_payroll_excel_report(
 
     ws.freeze_panes = "A14"
     if sorted_rows:
-        ws.auto_filter.ref = f"A{header_row}:G{data_end}"
-    ws.print_title_rows = "1:3"
+        ws.auto_filter.ref = f"A{header_row}:H{data_end}"
+    ws.print_title_rows = "13:13"
+    ws.page_setup.orientation = "landscape"
     ws.page_margins = PageMargins(left=0.5, right=0.5, top=0.5, bottom=0.5)
     ws.page_setup.fitToPage = True
     ws.page_setup.fitToWidth = 1
     ws.page_setup.fitToHeight = 0
 
-    # ── Sheet 2: Daily Hours / Rooms ─────────────────────────────────────
-    detail = wb.create_sheet("Daily Hours", 1)
+    # Separate printable payment lists use the line amounts already included in gross.
+    for method, group in groups.items():
+        sheet = wb.create_sheet(method)
+        sheet.sheet_view.showGridLines = False
+        for col, width in zip("ABCDE", (34, 16, 16, 17, 18)):
+            sheet.column_dimensions[col].width = width
+        for idx, label in enumerate((f"{method}  ·  {status_label}", company, subtitle.value), 1):
+            sheet.merge_cells(start_row=idx, start_column=1, end_row=idx, end_column=5)
+            cell = sheet.cell(idx, 1, label)
+            cell.data_type = "s"
+            cell.font = Font(name="Calibri", size=15 if idx == 1 else 10, color=WHITE, bold=idx == 1)
+            cell.fill = PatternFill("solid", fgColor=SLATE_900)
+            cell.alignment = Alignment(vertical="center", indent=1, shrink_to_fit=True)
+            sheet.row_dimensions[idx].height = 28 if idx == 1 else 20
+
+        sheet.append(["Employee", "Regular pay", "OT pay", "Vacation pay", "Gross pay"])
+        for idx, row in enumerate(group, 5):
+            sheet.append([str(row.get("employee_name", "")), row.get("regular_pay", 0),
+                          row.get("ot_pay", 0), row.get("vacation_pay", 0), row.get("total_pay", 0)])
+            sheet.cell(idx, 1).data_type = "s"
+        sheet.append([f"{method} total", None, None, None, totals["payment_totals"][method]])
+        last_row = sheet.max_row
+        for idx, cells in enumerate(sheet.iter_rows(min_row=4), 4):
+            band = idx in (4, last_row)
+            sheet.row_dimensions[idx].height = 22 if band else 20
+            for cell in cells:
+                cell.font = Font(name="Calibri", size=10, color=WHITE if band else SLATE_900,
+                                 bold=band or cell.column == 5)
+                cell.fill = PatternFill("solid", fgColor=SLATE_700 if band else ZEBRA if idx % 2 == 0 else WHITE)
+                cell.alignment = Alignment(horizontal="left" if cell.column == 1 else "right",
+                                           vertical="center", indent=1, shrink_to_fit=True)
+                if idx > 4 and cell.column > 1:
+                    cell.number_format = USD
+        sheet.freeze_panes = "A5"
+        sheet.auto_filter.ref = f"A4:E{last_row - 1}"
+        sheet.print_title_rows = "1:4"
+        sheet.page_setup.fitToPage = True
+        sheet.page_setup.fitToWidth = 1
+        sheet.page_setup.fitToHeight = 0
+
+    # Daily hours and rooms
+    sorted_rows = sorted(rows, key=lambda row: str(row.get("employee_name", "")).casefold())
+    detail = wb.create_sheet("Daily Hours")
     for col, width in {"A": 26, "B": 14, "C": 12, "D": 14, "E": 18}.items():
         detail.column_dimensions[col].width = width
 
@@ -395,6 +427,8 @@ def generate_payroll_excel_report(
         row_fill = PatternFill(start_color=fill_hex, end_color=fill_hex, fill_type="solid")
         for col_idx, value in enumerate(values, start=1):
             cell = detail.cell(row=detail_row, column=col_idx, value=value)
+            if col_idx == 1 and value is not None:
+                cell.data_type = "s"
             cell.font = Font(
                 name="Calibri",
                 size=10,
