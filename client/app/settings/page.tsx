@@ -105,6 +105,7 @@ const companySettingsSchema = z.object({
   biweekly_anchor_date: z.string().optional().nullable(),
   last_pay_date: z.string().optional().nullable(),
   payroll_pay_type: z.enum(['WEEKLY', 'BIWEEKLY']).optional().nullable(),
+  fixed_vacation_allowance: z.boolean().optional(),
   payroll_reminder_enabled: z.boolean().optional(),
   overtime_enabled: z.boolean(),
   overtime_threshold_hours_per_week: z.number().int().min(1).max(168),
@@ -181,6 +182,7 @@ interface CompanySettings {
   biweekly_anchor_date: string | null
   last_pay_date?: string | null
   payroll_pay_type?: 'WEEKLY' | 'BIWEEKLY' | null
+  fixed_vacation_allowance?: boolean
   payroll_reminder_enabled?: boolean
   overtime_enabled: boolean
   overtime_threshold_hours_per_week: number
@@ -438,6 +440,7 @@ function AdminSettingsPageInner() {
           biweekly_anchor_date: response.data.settings.biweekly_anchor_date ? (typeof response.data.settings.biweekly_anchor_date === 'string' ? response.data.settings.biweekly_anchor_date.split('T')[0] : response.data.settings.biweekly_anchor_date) : '',
           last_pay_date: response.data.settings.last_pay_date ? (typeof response.data.settings.last_pay_date === 'string' ? response.data.settings.last_pay_date.split('T')[0] : response.data.settings.last_pay_date) : '',
           payroll_pay_type: response.data.settings.payroll_pay_type || 'WEEKLY',
+          fixed_vacation_allowance: response.data.settings.fixed_vacation_allowance === true,
           payroll_reminder_enabled: response.data.settings.payroll_reminder_enabled !== false,
           overtime_enabled: response.data.settings.overtime_enabled,
           overtime_threshold_hours_per_week: response.data.settings.overtime_threshold_hours_per_week,
@@ -534,6 +537,7 @@ function AdminSettingsPageInner() {
         biweekly_anchor_date: data.biweekly_anchor_date || null,
         last_pay_date: data.last_pay_date || null,
         payroll_pay_type: data.payroll_pay_type || 'WEEKLY',
+        fixed_vacation_allowance: data.fixed_vacation_allowance === true,
         payroll_reminder_enabled: data.payroll_reminder_enabled !== false,
         overtime_enabled: data.overtime_enabled,
         overtime_threshold_hours_per_week: data.overtime_threshold_hours_per_week,
@@ -566,6 +570,7 @@ function AdminSettingsPageInner() {
           biweekly_anchor_date: response.data.settings.biweekly_anchor_date ? (typeof response.data.settings.biweekly_anchor_date === 'string' ? response.data.settings.biweekly_anchor_date.split('T')[0] : response.data.settings.biweekly_anchor_date) : '',
           last_pay_date: response.data.settings.last_pay_date ? (typeof response.data.settings.last_pay_date === 'string' ? response.data.settings.last_pay_date.split('T')[0] : response.data.settings.last_pay_date) : '',
           payroll_pay_type: response.data.settings.payroll_pay_type || 'WEEKLY',
+          fixed_vacation_allowance: response.data.settings.fixed_vacation_allowance === true,
           payroll_reminder_enabled: response.data.settings.payroll_reminder_enabled !== false,
           overtime_enabled: response.data.settings.overtime_enabled,
           overtime_threshold_hours_per_week: response.data.settings.overtime_threshold_hours_per_week,
@@ -1495,6 +1500,18 @@ function AdminSettingsPageInner() {
               </div>
 
               <div>
+                <Controller
+                  name="fixed_vacation_allowance"
+                  control={controlSettings}
+                  render={({ field }) => (
+                    <label className="mb-5 flex items-start gap-2 text-sm text-foreground">
+                      <input type="checkbox" checked={!!field.value} onChange={field.onChange} className="mt-1" />
+                      <span>Fixed vacation allowance · 40 hours per employee per calendar year
+                        <span className="block text-foreground-muted">Show finalized vacation usage in payroll. You can always enter hours manually, even above 40 hours.</span>
+                      </span>
+                    </label>
+                  )}
+                />
                 <Controller
                   name="overtime_enabled"
                   control={controlSettings}

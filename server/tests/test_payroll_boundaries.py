@@ -166,6 +166,18 @@ async def test_missing_rates_keep_hourly_and_room_employees_in_review_and_draft(
                     assert line.details_json["rooms_cleaned"] == 2
                     assert line.total_pay_cents == run.total_gross_pay_cents == 2400
                     assert (await db.get(User, ids[2])).payment_method == "Cash"
+                from app.api.v1.endpoints.payroll import edit_draft_vacation, vacation_usage
+                from app.schemas.payroll import DraftVacation
+                leave = {MON + timedelta(days=i): 660 for i in range(4)}
+                assert (await vacation_usage(run_id, cash_id, actor, db))["annual_hours"] is None
+                with pytest.raises(HTTPException) as missing:
+                    await edit_draft_vacation(run_id, cash_id, DraftVacation(days=leave, previous_days={}), actor, db)
+                assert missing.value.status_code == 422
+                await edit_draft_vacation(run_id, cash_id, DraftVacation(
+                    days=leave, previous_days={}, hourly_rate_cents=1500), actor, db)
+                await db.refresh(actor)
+                await db.refresh(run)
+                assert run.total_gross_pay_cents == 68400
                 run.status = PayrollStatus.FINALIZED
                 await db.flush()
                 with pytest.raises(HTTPException):
@@ -174,7 +186,9 @@ async def test_missing_rates_keep_hourly_and_room_employees_in_review_and_draft(
                     await update_draft_payment_method(run_id, cash_id, change, actor, db)
                 assert locked.value.status_code == 409
                 payment = await record_cash_payment(run_id, cash_id, actor, db)
-                assert payment["amount_cents"] == 2400
+                assert payment["amount_cents"] == 68400
+                await db.refresh(actor)
+                assert (await vacation_usage(run_id, cash_id, actor, db))["used_minutes"] == {}
                 await db.refresh(actor)
                 assert await record_cash_payment(run_id, cash_id, actor, db) == payment
                 logs = await db.scalars(select(AuditLog).where(AuditLog.entity_id == cash_id))
@@ -187,7 +201,8 @@ async def test_missing_rates_keep_hourly_and_room_employees_in_review_and_draft(
 
 
 @pytest.mark.asyncio
-async def test_draft_daily_hours_recalculate_weekly_pay_without_editing_punches():
+@pytest.mark.parametrize("tracking", [False, True])
+async def test_draft_daily_hours_recalculate_weekly_pay_without_editing_punches(tracking):
     from uuid import uuid4
     from sqlalchemy import select
     from sqlalchemy.ext.asyncio import AsyncSession
@@ -206,7 +221,7 @@ async def test_draft_daily_hours_recalculate_weekly_pay_without_editing_punches(
         async with engine.connect() as conn:
             transaction = await conn.begin()
             async with AsyncSession(bind=conn, join_transaction_mode="create_savepoint", expire_on_commit=False) as db:
-                db.add(Company(id=cid, slug=cid.hex, name="Hours test", settings_json={"timezone": "UTC"}))
+                db.add(Company(id=cid, slug=cid.hex, name="Hours test", settings_json={"timezone": "UTC", "fixed_vacation_allowance": tracking}))
                 await db.flush()
                 db.add(User(id=uid, company_id=cid, email=f"{uid}@example.org", name="Test",
                             password_hash="unused", role=UserRole.FRONTDESK, payment_method="Check",
@@ -243,9 +258,30 @@ async def test_draft_daily_hours_recalculate_weekly_pay_without_editing_punches(
                 with pytest.raises(HTTPException) as stale:
                     await update_draft_hours(*args, changes)
                 assert stale.value.status_code == 409
+                from app.api.v1.endpoints.payroll import edit_draft_vacation, vacation_usage
+                from app.schemas.payroll import DraftVacation
+                vacation = DraftVacation(days={MON + timedelta(days=i): 480 for i in range(6)}, previous_days={})
+                await edit_draft_vacation(run.id, line.id, vacation, actor, db)
+                assert run.total_gross_pay_cents == 198000
+                assert run.total_overtime_hours == 2
+                assert line.details_json["vacation_pay_cents"] == 96000
+                usage = await vacation_usage(run.id, line.id, actor, db)
+                assert usage["annual_hours"] == (40 if tracking else None)
+                assert usage["used_minutes"] == ({"2026": 0, "2027": 0} if tracking else {})
+                # Replace, clear, then re-enter leave without double counting.
+                for minutes, gross in [(480, 118000), (0, 102000), (2880, 198000)]:
+                    revised = {MON: minutes} if minutes == 480 else (vacation.days if minutes else {})
+                    change = DraftVacation(days=revised, previous_days=line.details_json["vacation_days"],
+                                           previous_rate_cents=line.details_json["vacation_rate_cents"])
+                    await edit_draft_vacation(run.id, line.id, change, actor, db)
+                    await db.refresh(run)
+                    await db.refresh(line)
+                    assert line.total_pay_cents == run.total_gross_pay_cents == gross
+                    assert line.details_json["vacation_minutes"] == minutes
+                    assert (run.total_regular_hours, run.total_overtime_hours) == (48, 2)
                 reset = [DraftDayEdit(day=MON, previous_minutes=600, minutes=480)]
                 await update_draft_hours(*args, reset)
-                assert run.total_overtime_hours == 0 and run.total_gross_pay_cents == 96000
+                assert run.total_overtime_hours == 0 and run.total_gross_pay_cents == 192000
                 run.status = PayrollStatus.FINALIZED
                 await db.flush()
                 with pytest.raises(HTTPException) as locked:
@@ -254,8 +290,33 @@ async def test_draft_daily_hours_recalculate_weekly_pay_without_editing_punches(
                 await db.refresh(line)
                 await db.refresh(punch)
                 assert line.details_json["payment_method"] == "Cash"
-                assert line.total_pay_cents == 96000
+                assert line.total_pay_cents == 192000
+                with pytest.raises(HTTPException) as locked:
+                    await edit_draft_vacation(run.id, line.id, vacation, actor, db)
+                assert locked.value.status_code == 409
+                usage = await vacation_usage(run.id, line.id, actor, db)
+                assert usage["used_minutes"] == ({"2026": 1920, "2027": 960} if tracking else {})
+                run.status = PayrollStatus.VOID
+                await db.flush()
+                assert not any((await vacation_usage(run.id, line.id, actor, db))["used_minutes"].values())
                 assert (punch.clock_in_at, punch.clock_out_at) == (start, start + timedelta(hours=8))
             await transaction.rollback()
     finally:
         await engine.dispose()
+
+
+def test_vacation_report_exports():
+    from openpyxl import load_workbook
+    from app.services.export_service import payroll_run_to_report_rows
+    from app.pdf_templates.payroll_report import generate_payroll_report_pdf
+    from app.excel_templates.payroll_report import generate_payroll_excel_report
+    line = SimpleNamespace(employee=SimpleNamespace(name="Example"), regular_minutes=60,
+                           overtime_minutes=0, total_minutes=60, pay_rate_cents=2000,
+                           regular_pay_cents=2000, overtime_pay_cents=0, total_pay_cents=18000,
+                           exceptions_count=0, details_json={"vacation_minutes": 480,
+                           "vacation_pay_cents": 16000, "vacation_rate_cents": 2000})
+    rows = payroll_run_to_report_rows(SimpleNamespace(line_items=[line]))
+    args = ("Company", "WEEKLY", MON, MON + timedelta(days=6), datetime.now(UTC), "Admin", "DRAFT", rows)
+    assert generate_payroll_report_pdf(*args).startswith(b"%PDF")
+    workbook = load_workbook(generate_payroll_excel_report(*args))
+    assert list(workbook["Vacation"].values)[1] == ("Example", 8, 20, 160)

@@ -29,6 +29,10 @@ interface PayrollLineItem {
   total_pay_cents: number
   exceptions_count: number
   details_json?: {
+    vacation_days?: Record<string, number>
+    vacation_minutes?: number
+    vacation_pay_cents?: number
+    vacation_rate_cents?: number | null
     payment_method?: 'Cash' | 'Check' | 'Direct Deposit' | null
     cash_payment?: { paid_at: string; recorded_by: string; amount_cents: number }
     pay_method?: string
@@ -227,6 +231,7 @@ export default function PayrollDetailsPage() {
   const [payrollRun, setPayrollRun] = useState<PayrollRun | null>(null)
   const [voidReason, setVoidReason] = useState('')
   const [showVoidModal, setShowVoidModal] = useState(false)
+  const [vacationItem, setVacationItem] = useState<PayrollLineItem | null>(null)
   const [editingHours, setEditingHours] = useState<PayrollLineItem | null>(null)
   const [savingMethod, setSavingMethod] = useState<string | null>(null)
   async function saveMethod(itemId: string, value: string) {
@@ -636,7 +641,7 @@ export default function PayrollDetailsPage() {
               hint={`${kpis.employees} employees`}
             />
             <StatCard
-              label="Total hours"
+              label="Worked hours"
               value={kpis.totalHours.toFixed(1)}
               hint={`${kpis.otHours.toFixed(1)} OT · ${kpis.otShare}%`}
             />
@@ -679,6 +684,12 @@ export default function PayrollDetailsPage() {
 
           <section aria-label="Payment methods" className="space-y-4 rounded-lg border border-border bg-surface p-5">
             <h2 className="font-semibold">Gross pay by payment method</h2>
+            {lineItems.some(row => row.details_json?.vacation_minutes) && (
+            <p className="text-sm text-foreground-muted">
+              Vacation · {minutesToHours(lineItems.reduce((n, row) => n + (row.details_json?.vacation_minutes ?? 0), 0))}h
+              {' · '}{formatCurrency(lineItems.reduce((n, row) => n + (row.details_json?.vacation_pay_cents ?? 0), 0))} included in gross pay
+            </p>
+            )}
             <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
               {['Cash', 'Check', 'Direct Deposit', 'Not set'].map(method => {
                 const group = lineItems.filter(item => (item.details_json?.payment_method || 'Not set') === method)
@@ -826,6 +837,18 @@ export default function PayrollDetailsPage() {
                                   Edit hours
                                 </button>
                               )}
+                              {payrollRun.status === 'DRAFT' && (
+                                <button type="button" disabled={busy} onClick={() => setVacationItem(item)}
+                                  aria-label={`Vacation hours for ${item.employee_name}`}
+                                  className="block py-1 text-sm font-medium text-accent hover:underline">
+                                  Vacation hours
+                                </button>
+                              )}
+                              {!!item.details_json?.vacation_minutes && (
+                                <p className="text-xs text-foreground-muted">
+                                  Vacation · {minutesToHours(item.details_json.vacation_minutes)}h · {formatCurrency(item.details_json.vacation_pay_cents ?? 0)}
+                                </p>
+                              )}
                               {!item.pay_rate_cents && (
                                 <p className="text-xs font-semibold text-danger">Pay rate required</p>
                               )}
@@ -908,6 +931,23 @@ export default function PayrollDetailsPage() {
           </div>
         </div>
 
+        {vacationItem && payrollRun.status === 'DRAFT' && (
+          <DraftHoursDialog runId={payrollRunId} itemId={vacationItem.id} name={vacationItem.employee_name}
+            start={payrollRun.period_start_date} end={payrollRun.period_end_date}
+            days={vacationItem.details_json?.vacation_days ?? {}}
+            vacation={{
+              perRoom: vacationItem.details_json?.pay_method === 'PER_ROOM',
+              rate: vacationItem.details_json?.pay_method === 'PER_ROOM' ? vacationItem.details_json.vacation_rate_cents ?? null : vacationItem.pay_rate_cents,
+              previousRate: vacationItem.details_json?.vacation_rate_cents ?? null,
+            }}
+            onClose={() => setVacationItem(null)}
+            onSaved={() => {
+              setVacationItem(null)
+              toast.success('Vacation saved')
+              void fetchPayrollRun()
+            }}
+          />
+        )}
         {editingHours && payrollRun.status === 'DRAFT' && (
           <DraftHoursDialog runId={payrollRunId} itemId={editingHours.id} name={editingHours.employee_name}
             start={payrollRun.period_start_date} end={payrollRun.period_end_date}

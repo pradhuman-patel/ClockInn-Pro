@@ -495,6 +495,22 @@ def generate_payroll_excel_report(
     footer.font = Font(name="Calibri", size=9, italic=True, color=SLATE_500)
     footer.alignment = Alignment(horizontal="left", vertical="center", indent=1)
 
+    vacation = [row for row in sorted_rows if row.get("vacation_hours")]
+    if vacation:
+        sheet = wb.create_sheet("Vacation")
+        sheet.append(["Employee", "Vacation hours", "Hourly rate", "Vacation pay (included in gross)"])
+        for row in vacation:
+            sheet.append([str(row["employee_name"]), row["vacation_hours"], row["vacation_rate"], row["vacation_pay"]])
+            sheet.cell(sheet.max_row, 1).data_type = "s"
+        for col, width in zip("ABCD", (36, 20, 18, 36)):
+            sheet.column_dimensions[col].width = width
+        for cell in sheet[1]:
+            cell.font = Font(bold=True)
+        for hours, rate, pay in sheet.iter_rows(min_row=2, min_col=2, max_col=4):
+            hours.number_format = "0.00"
+            rate.number_format = pay.number_format = '"$"#,##0.00'
+        sheet.freeze_panes = "A2"
+
     buffer = BytesIO()
     wb.save(buffer)
     buffer.seek(0)

@@ -14,6 +14,7 @@ from app.models.payroll import PayrollRun, PayrollLineItem, PayrollStatus, Payro
 from app.schemas.payroll import (
     DraftPaymentMethod,
     DraftHoursUpdate,
+    DraftVacation,
     PayrollGenerateRequest,
     PayrollRunResponse,
     PayrollRunSummaryResponse,
@@ -809,4 +810,93 @@ async def edit_draft_hours(
 ):
     from app.services.payroll_service import update_draft_hours
     await update_draft_hours(db, current_user.company_id, current_user.id, run_id, item_id, change.changes)
+    return {"saved": True}
+
+
+@router.get("/admin/payroll/runs/{run_id}/items/{item_id}/vacation")
+async def vacation_usage(
+    run_id: UUID, item_id: UUID,
+    current_user: User = Depends(require_permission("payroll")),
+    db: AsyncSession = Depends(get_db),
+):
+    """Count finalized vacation by date taken. Voiding a run restores usage automatically."""
+    company = current_user.company_id
+    row = (await db.execute(select(
+        PayrollLineItem.employee_id, PayrollRun.period_start_date, PayrollRun.period_end_date
+    ).join(PayrollRun, PayrollRun.id == PayrollLineItem.payroll_run_id).where(
+        PayrollRun.id == run_id, PayrollRun.company_id == company,
+        PayrollLineItem.id == item_id, PayrollLineItem.company_id == company
+    ))).one_or_none()
+    if not row:
+        raise HTTPException(404, "Payroll item not found.")
+    settings = await _company_settings_for(db, company)
+    if not settings.get("fixed_vacation_allowance"):
+        return {"annual_hours": None, "used_minutes": {}}
+    first, last = row.period_start_date.year, row.period_end_date.year
+    used = {str(year): 0 for year in range(first, last + 1)}
+    records = await db.scalars(select(PayrollLineItem.details_json["vacation_days"]).join(
+        PayrollRun, PayrollRun.id == PayrollLineItem.payroll_run_id
+    ).where(
+        PayrollRun.company_id == company, PayrollLineItem.company_id == company,
+        PayrollLineItem.employee_id == row.employee_id, PayrollRun.status == PayrollStatus.FINALIZED,
+        PayrollRun.period_start_date <= date(last, 12, 31), PayrollRun.period_end_date >= date(first, 1, 1),
+    ))
+    for days in records:
+        for day, minutes in (days or {}).items():
+            if day[:4] in used:
+                used[day[:4]] += minutes
+    return {"annual_hours": 40, "used_minutes": used}
+
+
+@router.put("/admin/payroll/runs/{run_id}/items/{item_id}/vacation")
+async def edit_draft_vacation(
+    run_id: UUID, item_id: UUID, change: DraftVacation,
+    current_user: User = Depends(require_permission("payroll")),
+    db: AsyncSession = Depends(get_db),
+):
+    from app.models.audit_log import AuditLog
+    from app.services.payroll_service import compute_pay_cents_decimal_safe
+    from decimal import Decimal
+    from datetime import datetime, timezone
+
+    company = current_user.company_id
+    run = await db.scalar(select(PayrollRun).where(
+        PayrollRun.id == run_id, PayrollRun.company_id == company
+    ).with_for_update())
+    if not run:
+        raise HTTPException(404, "Payroll run not found.")
+    if run.status != PayrollStatus.DRAFT:
+        raise HTTPException(409, "Vacation can only be edited in a draft.")
+    item = await db.scalar(select(PayrollLineItem).where(
+        PayrollLineItem.id == item_id, PayrollLineItem.company_id == company,
+        PayrollLineItem.payroll_run_id == run_id
+    ).with_for_update())
+    if not item:
+        raise HTTPException(404, "Payroll item not found.")
+    details = item.details_json or {}
+    if details.get("cash_payment"):
+        raise HTTPException(409, "Payment already recorded.")
+    before = details.get("vacation_days", {})
+    if (before != {d.isoformat(): m for d, m in change.previous_days.items()}
+            or details.get("vacation_rate_cents") != change.previous_rate_cents):
+        raise HTTPException(409, "Vacation changed. Refresh the draft before editing.")
+    if any(not run.period_start_date <= d <= run.period_end_date for d in change.days):
+        raise HTTPException(422, "Vacation dates must be within this pay period.")
+    days = {d.isoformat(): m for d, m in change.days.items() if m}
+    rate = change.hourly_rate_cents if details.get("pay_method") == "PER_ROOM" else item.pay_rate_cents
+    if days and not rate:
+        raise HTTPException(422, "An hourly vacation rate is required.")
+    minutes = sum(days.values())
+    pay = compute_pay_cents_decimal_safe(minutes, 0, rate or 0, Decimal(1))[2]
+    delta = pay - details.get("vacation_pay_cents", 0)
+    item.details_json = {**details, "vacation_days": days, "vacation_minutes": minutes,
+                         "vacation_rate_cents": rate if days else None, "vacation_pay_cents": pay}
+    item.total_pay_cents += delta
+    run.total_gross_pay_cents += delta
+    run.updated_at = datetime.now(timezone.utc)
+    db.add(AuditLog(company_id=company, actor_user_id=current_user.id, action="DRAFT_VACATION_CHANGED",
+                    entity_type="payroll_line_item", entity_id=item.id,
+                    metadata_json={"run_id": str(run_id), "before": before, "after": days,
+                                   "previous_rate": change.previous_rate_cents, "rate": rate, "pay_cents": pay}))
+    await db.commit()
     return {"saved": True}

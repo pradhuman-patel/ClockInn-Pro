@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field, model_validator
-from typing import Optional, List, Dict, Literal
+from typing import Optional, List, Dict, Literal, Annotated
 from datetime import date, datetime, timedelta
 from uuid import UUID
 from decimal import Decimal
@@ -199,3 +199,10 @@ class DraftDayEdit(BaseModel):
 
 class DraftHoursUpdate(BaseModel):
     changes: List[DraftDayEdit] = Field(min_length=1, max_length=31)
+
+
+class DraftVacation(BaseModel):
+    days: Dict[date, Annotated[int, Field(strict=True, ge=0, le=1440)]] = Field(max_length=31)
+    hourly_rate_cents: Optional[int] = Field(None, strict=True, gt=0, le=1000000)
+    previous_days: Dict[date, int] = Field(max_length=31)
+    previous_rate_cents: Optional[int] = None

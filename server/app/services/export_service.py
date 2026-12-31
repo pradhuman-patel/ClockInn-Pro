@@ -337,6 +337,9 @@ def payroll_run_to_report_rows(payroll_run) -> List[dict]:
             {
                 "employee_name": item.employee.name if item.employee else "Unknown",
                 "pay_method": pay_method,
+                "vacation_hours": (details.get("vacation_minutes") or 0) / 60,
+                "vacation_pay": (details.get("vacation_pay_cents") or 0) / 100,
+                "vacation_rate": (details.get("vacation_rate_cents") or 0) / 100,
                 "regular_hours": float(item.regular_minutes or 0) / 60.0,
                 "ot_hours": float(item.overtime_minutes or 0) / 60.0,
                 "rooms_cleaned": rooms_cleaned,

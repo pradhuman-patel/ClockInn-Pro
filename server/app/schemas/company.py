@@ -54,6 +54,7 @@ class CompanySettingsResponse(BaseModel):
     # Pay schedule: last payday reference + weekly/biweekly cadence
     last_pay_date: Optional[date] = None
     payroll_pay_type: Optional[str] = None  # WEEKLY | BIWEEKLY
+    fixed_vacation_allowance: Optional[bool] = None
     payroll_reminder_enabled: Optional[bool] = True
 
 
@@ -154,6 +155,7 @@ class CompanySettingsUpdate(BaseModel):
         pattern="^(WEEKLY|BIWEEKLY)$",
         description="Payroll cadence: WEEKLY or BIWEEKLY",
     )
+    fixed_vacation_allowance: Optional[bool] = None
     payroll_reminder_enabled: Optional[bool] = Field(
         None,
         description="Email admins when generation opens (4 days before payday)",

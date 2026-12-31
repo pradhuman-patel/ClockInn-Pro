@@ -40,6 +40,7 @@ def get_company_settings(company: Company) -> Dict:
         "breaks_paid": settings.get("breaks_paid", False),
         "last_pay_date": settings.get("last_pay_date"),
         "payroll_pay_type": settings.get("payroll_pay_type"),
+        "fixed_vacation_allowance": settings.get("fixed_vacation_allowance", False),
         "payroll_reminder_enabled": settings.get("payroll_reminder_enabled", True),
     }
 
@@ -1135,6 +1136,7 @@ async def update_draft_hours(db: AsyncSession, company_id: UUID, actor_id: UUID,
     item.total_minutes = regular + overtime
     item.regular_pay_cents, item.overtime_pay_cents, item.total_pay_cents = compute_pay_cents_decimal_safe(
         regular, overtime, item.pay_rate_cents, item.overtime_multiplier)
+    item.total_pay_cents += details.get("vacation_pay_cents", 0)
     run.total_regular_hours = Decimal(sum(line.regular_minutes for line in lines)) / 60
     run.total_overtime_hours = Decimal(sum(line.overtime_minutes for line in lines)) / 60
     run.total_gross_pay_cents = sum(line.total_pay_cents for line in lines)

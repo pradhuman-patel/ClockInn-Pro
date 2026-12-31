@@ -487,7 +487,9 @@ def generate_payroll_report_pdf(
 
         table_data.append(
             [
-                Paragraph(sanitize_html(str(row.get("employee_name", ""))), cell_left),
+                Paragraph(sanitize_html(str(row.get("employee_name", ""))) + (
+                    f"<br/>Vacation: {row['vacation_hours']:.2f}h · ${row['vacation_pay']:,.2f}"
+                    if row.get("vacation_hours") else ""), cell_left),
                 Paragraph(hours_cell, cell_center),
                 Paragraph(ot_cell, cell_center),
                 Paragraph(rate_cell, cell_center),
