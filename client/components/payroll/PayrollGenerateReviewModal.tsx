@@ -271,7 +271,7 @@ export default function PayrollGenerateReviewModal({
       setRoomsDraft(roomDrafts)
       setStep('review')
       if (!data.employees.length) {
-        onError('No employees with pay rates found for this period')
+        onError('No eligible employees found for this period')
       }
     } catch (error: any) {
       logger.error('Failed to load payroll review preview', error as Error, {
@@ -486,38 +486,41 @@ export default function PayrollGenerateReviewModal({
               </p>
             )}
             <div>
-              <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.08em] text-foreground-muted">
+              <label htmlFor="generate-payrollType" className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.08em] text-foreground-muted">
                 Payroll type
               </label>
               <select
+                id="generate-payrollType"
                 value={payrollType}
                 disabled={scheduleLocked && !testMode}
                 onChange={(e) => setPayrollType(e.target.value as 'WEEKLY' | 'BIWEEKLY')}
-                className="block w-full rounded-lg border border-border px-3.5 py-2.5 text-sm shadow-none focus:border-slate-300 focus:outline-none focus:ring-2 focus:ring-accent disabled:bg-slate-50 disabled:text-slate-500"
+                className="block w-full rounded-lg border border-border px-3.5 py-2.5 text-sm shadow-none focus:border-slate-300 focus:outline-none focus:ring-2 focus:ring-accent"
               >
                 <option value="WEEKLY">Weekly</option>
                 <option value="BIWEEKLY">Biweekly</option>
               </select>
             </div>
             <div>
-              <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.08em] text-foreground-muted">
+              <label htmlFor="generate-startDate" className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.08em] text-foreground-muted">
                 Period start
               </label>
               <input
                 type="date"
+                id="generate-startDate"
                 value={startDate}
                 readOnly={scheduleLocked && !testMode}
                 onChange={(e) => setStartDate(e.target.value)}
-                className="block w-full rounded-lg border border-border px-3.5 py-2.5 text-sm shadow-none focus:border-slate-300 focus:outline-none focus:ring-2 focus:ring-accent read-only:bg-slate-50 read-only:text-slate-500"
+                className="block w-full rounded-lg border border-border px-3.5 py-2.5 text-sm shadow-none focus:border-slate-300 focus:outline-none focus:ring-2 focus:ring-accent"
               />
             </div>
             {computedEnd && (
               <div>
-                <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.08em] text-foreground-muted">
+                <label htmlFor="generate-computedEnd" className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.08em] text-foreground-muted">
                   Period end
                 </label>
                 <input
                   type="date"
+                  id="generate-computedEnd"
                   value={computedEnd}
                   disabled
                   className="block w-full rounded-lg border border-border bg-slate-50 px-3.5 py-2.5 text-sm text-slate-500"
@@ -538,7 +541,7 @@ export default function PayrollGenerateReviewModal({
                 type="button"
                 disabled={loadingPreview || !startDate}
                 onClick={loadPreview}
-                className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+                className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-white hover:bg-accent-hover disabled:opacity-50"
               >
                 {loadingPreview ? (
                   <>
@@ -565,6 +568,12 @@ export default function PayrollGenerateReviewModal({
                 Closed shift adjustments apply only to this payroll. Entering hours for an open punch closes it when you verify.
                 Generate stays locked until everyone is verified.
               </p>
+              {preview?.employees.some(emp => !emp.pay_rate_cents) && (
+                <p role="alert" className="mb-3 rounded-md border border-warning/50 bg-warning/10 p-3 text-sm text-foreground">
+                  <strong>Pay rate required.</strong> Flagged employees will have $0 gross pay in this draft.
+                  Set their rates in Employees and reopen payroll review to recalculate.
+                </p>
+              )}
               <div className="overflow-hidden rounded-lg border border-slate-200">
                 {preview?.employees.map((emp, index) => {
                   const verified = verifiedIds.has(emp.employee_id)
@@ -606,6 +615,9 @@ export default function PayrollGenerateReviewModal({
                           <span className="block truncate font-semibold text-slate-900">
                             {emp.employee_name}
                           </span>
+                          {!emp.pay_rate_cents && (
+                            <span className="block text-xs font-semibold text-danger">Pay rate required</span>
+                          )}
                           <span className="mt-0.5 block text-xs text-slate-500">
                             {employeeSummaryLabel(emp, hoursDraft, roomsDraft)}
                             {!isPerRoomEmployee(emp) &&
@@ -788,7 +800,7 @@ export default function PayrollGenerateReviewModal({
                   type="button"
                   disabled={!allVerified || generating}
                   onClick={handleGenerate}
-                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-white hover:bg-accent-hover disabled:opacity-50"
                 >
                   {generating ? (
                     <>

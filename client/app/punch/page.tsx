@@ -502,7 +502,7 @@ export default function MyPunchPage() {
 
           <div className="relative rounded-lg border border-border bg-surface p-8 shadow-none">
             {loading && (
-              <div className="absolute inset-0 z-10 flex items-center justify-center rounded-lg bg-white/80 backdrop-blur-[1px]">
+              <div className="absolute inset-0 z-10 flex items-center justify-center rounded-lg bg-surface/95 backdrop-blur-[1px]">
                 <div className="flex flex-col items-center gap-2">
                   <ButtonSpinner />
                   <span className="text-xs text-slate-500">Processing…</span>

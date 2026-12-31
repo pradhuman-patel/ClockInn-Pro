@@ -698,8 +698,6 @@ async def generate_payroll_run(
     # Process each employee
     for employee in employees:
         pay_rate_cents = resolve_pay_rate_cents(employee)
-        if pay_rate_cents == 0:
-            continue  # Skip employees without pay rate
 
         overtime_multiplier = employee.overtime_multiplier
         if overtime_multiplier is None:

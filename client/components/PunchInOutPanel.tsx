@@ -890,7 +890,7 @@ export default function PunchInOutPanel({ user, compact = false }: PunchInOutPan
               type="button"
               onClick={handlePunch}
               disabled={loading || showPunchConfirm || showCashDialog}
-              className="w-full shrink-0 rounded-lg bg-slate-900 px-6 py-3 text-sm font-semibold text-white transition-all hover:bg-slate-800 active:scale-[0.99] disabled:cursor-not-allowed disabled:bg-slate-300 sm:w-auto sm:min-w-[140px]"
+              className="w-full shrink-0 rounded-lg bg-slate-900 px-6 py-3 text-sm font-semibold text-white transition-all hover:bg-slate-800 active:scale-[0.99] disabled:cursor-not-allowed disabled:bg-surface-elevated disabled:text-foreground-muted sm:w-auto sm:min-w-[140px]"
             >
               {loading ? 'Processing…' : 'Clock out'}
             </button>
@@ -899,7 +899,7 @@ export default function PunchInOutPanel({ user, compact = false }: PunchInOutPan
               type="button"
               onClick={handlePunch}
               disabled={loading || showPunchConfirm || showCashDialog || currentStatus === null}
-              className="w-full shrink-0 rounded-lg bg-accent px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-accent-hover active:scale-[0.99] disabled:cursor-not-allowed disabled:bg-slate-300 sm:w-auto sm:min-w-[140px]"
+              className="w-full shrink-0 rounded-lg bg-accent px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-accent-hover active:scale-[0.99] disabled:cursor-not-allowed disabled:bg-surface-elevated disabled:text-foreground-muted sm:w-auto sm:min-w-[140px]"
             >
               {loading ? 'Processing…' : 'Clock in'}
             </button>

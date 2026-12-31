@@ -98,3 +98,42 @@ def test_partial_workweek_counts_prior_hours_only_toward_threshold():
         [shift], friday, friday, SETTINGS, prior_week_minutes=38 * 60
     )
     assert (regular, overtime) == (120, 360)
+
+
+@pytest.mark.asyncio
+async def test_missing_rates_keep_hourly_and_room_employees_in_review_and_draft():
+    from uuid import uuid4
+    from sqlalchemy import select
+    from sqlalchemy.ext.asyncio import AsyncSession
+    from app.core.database import engine
+    from app.models.company import Company
+    from app.models.payroll import PayrollLineItem, PayrollType
+    from app.models.user import PayMethod, User, UserRole
+    from app.services.payroll_review_service import build_payroll_review_preview
+    from app.services.payroll_service import generate_payroll_run
+
+    try:
+        async with engine.connect() as conn:
+            transaction = await conn.begin()
+            async with AsyncSession(bind=conn, join_transaction_mode="create_savepoint") as db:
+                cid = uuid4()
+                company = Company(id=cid, slug=cid.hex, name="Rate test", settings_json={"timezone": "UTC"})
+                db.add(company)
+                await db.flush()
+                ids = [uuid4() for _ in range(3)]
+                for index, uid in enumerate(ids):
+                    db.add(User(id=uid, company_id=cid, email=f"{uid}@example.org", name=str(index),
+                                password_hash="unused", role=UserRole.HOUSEKEEPING,
+                                pay_method=PayMethod.PER_ROOM if index else PayMethod.HOURLY,
+                                pay_rate_cents=0, pay_rate=12 if index == 2 else None))
+                await db.flush()
+                preview = await build_payroll_review_preview(db, company, PayrollType.WEEKLY, MON, bypass_schedule=True)
+                assert [e["pay_rate_cents"] for e in preview["employees"]] == [0, 0, 1200]
+                run = await generate_payroll_run(db, cid, PayrollType.WEEKLY, MON, ids[0],
+                    bypass_schedule=True, room_count_overrides={str(uid): 2 for uid in ids[1:]})
+                items = await db.scalars(select(PayrollLineItem).where(PayrollLineItem.payroll_run_id == run.id))
+                assert {i.employee_id: i.total_pay_cents for i in items} == {ids[0]: 0, ids[1]: 0, ids[2]: 2400}
+                assert run.total_gross_pay_cents == 2400
+            await transaction.rollback()
+    finally:
+        await engine.dispose()

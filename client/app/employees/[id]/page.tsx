@@ -657,12 +657,12 @@ export default function EmployeeDetailPage() {
             {activeTab === 'profile' && (
               <>
                 {showEditEmployee ? (
-                  <div className="rounded-lg border border-border bg-white/80 backdrop-blur-sm p-5 sm:p-6 shadow-none">
+                  <div className="rounded-lg border border-border bg-page p-5 sm:p-6 shadow-none">
                     <div className="mb-5">
-                      <h2 className="text-lg font-semibold tracking-tight text-slate-900">
+                      <h2 className="text-lg font-semibold tracking-tight text-foreground">
                         Edit employee
                       </h2>
-                      <p className="mt-1 text-sm text-slate-500">
+                      <p className="mt-1 text-sm text-foreground-muted">
                         Update profile details, then save changes.
                       </p>
                     </div>

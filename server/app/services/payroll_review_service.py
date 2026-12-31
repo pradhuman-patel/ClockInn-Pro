@@ -117,8 +117,6 @@ async def build_payroll_review_preview(
     employee_rows: List[Dict[str, Any]] = []
     for employee in employees:
         pay_rate_cents = resolve_pay_rate_cents(employee)
-        if pay_rate_cents == 0:
-            continue
 
         overtime_multiplier = employee.overtime_multiplier
         if overtime_multiplier is None:

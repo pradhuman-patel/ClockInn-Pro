@@ -362,13 +362,13 @@ export default function EmployeeForm({
       )}
 
       {showActions && (
-        <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-3 pt-1 sticky bottom-3 z-10">
+        <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-3 border-t border-border pt-5">
           {onCancel && (
             <button
               type="button"
               onClick={onCancel}
               disabled={submitting}
-              className="px-4 py-2.5 bg-white/95 backdrop-blur border border-border hover:bg-slate-50 text-slate-700 text-sm font-medium rounded-lg transition-colors disabled:opacity-50 shadow-none"
+              className="px-4 py-2.5 bg-surface border border-border hover:bg-slate-50 text-foreground text-sm font-medium rounded-lg transition-colors disabled:opacity-50 shadow-none"
             >
               {cancelLabel}
             </button>
@@ -376,7 +376,7 @@ export default function EmployeeForm({
           <button
             type="submit"
             disabled={submitting}
-            className="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold rounded-lg transition-colors disabled:opacity-50 flex items-center justify-center gap-2 shadow-none shadow-slate-900/20"
+            className="px-5 py-2.5 bg-accent hover:bg-accent-hover text-white text-sm font-semibold rounded-lg transition-colors disabled:opacity-50 flex items-center justify-center gap-2 shadow-none shadow-slate-900/20"
           >
             {submitting && <ButtonSpinner />}
             {submitting

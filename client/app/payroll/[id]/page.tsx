@@ -720,6 +720,9 @@ export default function PayrollDetailsPage() {
                               <p className="truncate text-sm font-medium text-slate-900">
                                 {item.employee_name}
                               </p>
+                              {!item.pay_rate_cents && (
+                                <p className="text-xs font-semibold text-danger">Pay rate required</p>
+                              )}
                               {item.details_json?.pay_method === 'PER_ROOM' && (
                                 <p className="truncate text-xs text-slate-500">
                                   Per room · {item.details_json.rooms_cleaned ?? 0} room
@@ -947,7 +950,9 @@ export default function PayrollDetailsPage() {
         <ConfirmationDialog
           isOpen={showFinalizeConfirm}
           title="Finalize Payroll Run"
-          message="Are you sure you want to finalize this payroll run? This action cannot be undone."
+          message={lineItems.some(item => !item.pay_rate_cents)
+            ? 'Pay rate required. Flagged employees have $0 gross pay. To correct this, cancel, update their rates and regenerate payroll. Finalize anyway? This cannot be undone.'
+            : 'Are you sure you want to finalize this payroll run? This action cannot be undone.'}
           confirmText="Finalize"
           cancelText="Cancel"
           type="warning"

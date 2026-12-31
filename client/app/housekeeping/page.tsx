@@ -161,7 +161,7 @@ function RoomStatusRows({
                     className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-sm border text-[10px] leading-none ${
                       selected
                         ? 'border-accent bg-accent text-white'
-                        : 'border-slate-700/50 bg-white/80 text-transparent'
+                        : 'border-foreground-muted bg-surface text-transparent'
                     }`}
                     aria-hidden
                   >
@@ -1466,7 +1466,7 @@ export default function HousekeepingPage() {
                     type="button"
                     disabled={action.disabled || updatingId === dialogRoom.id}
                     onClick={() => void action.run()}
-                    className="block w-full border-b border-slate-100 px-3 py-2.5 text-left text-sm text-slate-800 last:border-b-0 hover:bg-slate-50 disabled:cursor-default disabled:bg-slate-50 disabled:text-slate-400"
+                    className="block w-full border-b border-slate-100 px-3 py-2.5 text-left text-sm text-slate-800 last:border-b-0 hover:bg-slate-50 disabled:cursor-default disabled:bg-surface-elevated disabled:text-foreground-muted"
                   >
                     {action.label}
                   </button>

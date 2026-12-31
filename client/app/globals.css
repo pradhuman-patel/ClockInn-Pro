@@ -462,3 +462,26 @@ input[type="checkbox"], input[type="radio"] { accent-color: rgb(var(--color-acce
 :where(input, select, textarea):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]):not([type="file"]):not([type="color"]) {
   min-width: 0;
 }
+
+/* Use the same surface for locked fields, including native date pickers on iOS. */
+:root { --locked-field: var(--color-page); }
+:root.dark { --locked-field: var(--color-surface-elevated); }
+:root :is(select, textarea, input:not(:is([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="submit"], [type="button"], [type="reset"], [type="hidden"]))):is(:disabled, [readonly]) {
+  background-color: rgb(var(--locked-field));
+  color: rgb(var(--color-text-muted));
+  -webkit-text-fill-color: currentColor;
+  opacity: 1;
+}
+/* Legacy primary actions should stand out against dark modal and page surfaces. */
+.dark :is(button, a, [role="button"]):is(.bg-slate-900, .bg-gray-900).text-white:not(:disabled) {
+  background-color: rgb(var(--color-accent));
+  color: rgb(var(--color-page));
+}
+.dark :is(button, a, [role="button"]):is(.bg-slate-900, .bg-gray-900).text-white:not(:disabled):hover {
+  background-color: rgb(var(--color-accent-hover));
+}
+
+:root button:disabled.disabled\:bg-surface-elevated {
+  background-color: rgb(var(--locked-field));
+  color: rgb(var(--color-text-muted));
+}

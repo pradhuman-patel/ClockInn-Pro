@@ -1183,7 +1183,7 @@ export default function SchedulesPage() {
                       onChange={(e) =>
                         setBulkEditForm({ ...bulkEditForm, break_minutes: e.target.value })
                       }
-                      className="block w-full rounded-lg border border-border bg-surface px-3.5 py-2.5 text-sm text-slate-900 shadow-none focus:outline-none focus:ring-2 focus:ring-accent focus:border-slate-300 disabled:bg-slate-50 disabled:text-slate-400"
+                      className="block w-full rounded-lg border border-border bg-surface px-3.5 py-2.5 text-sm text-slate-900 shadow-none focus:outline-none focus:ring-2 focus:ring-accent focus:border-slate-300"
                     />
                   </span>
                 </label>
