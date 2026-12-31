@@ -139,6 +139,7 @@ async def build_payroll_review_preview(
                 {
                     "employee_id": str(employee.id),
                     "employee_name": employee.name,
+                    "payment_method": employee.payment_method,
                     "pay_method": PayMethod.PER_ROOM.value,
                     "pay_rate_cents": pay_rate_cents,
                     "overtime_multiplier": float(overtime_multiplier),
@@ -207,6 +208,7 @@ async def build_payroll_review_preview(
             {
                 "employee_id": str(employee.id),
                 "employee_name": employee.name,
+                "payment_method": employee.payment_method,
                 "pay_method": PayMethod.HOURLY.value,
                 "pay_rate_cents": pay_rate_cents,
                 "overtime_multiplier": float(overtime_multiplier),

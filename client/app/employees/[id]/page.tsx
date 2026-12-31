@@ -35,6 +35,7 @@ interface Employee {
   role: string
   status: string
   pay_rate: number | null
+  payment_method?: 'Cash' | 'Check' | 'Direct Deposit' | null
   pay_method?: 'HOURLY' | 'PER_ROOM' | null
   preferred_name?: string | null
   phone?: string | null
@@ -180,6 +181,7 @@ export default function EmployeeDetailPage() {
       role: data.role as EditEmployeeFormValues['role'],
       pin: '',
       job_role: data.job_role || '',
+      payment_method: data.payment_method ?? '',
       pay_method: data.pay_method === 'PER_ROOM' ? 'PER_ROOM' : 'HOURLY',
       pay_rate: data.pay_rate?.toString() || '',
     })
@@ -706,7 +708,11 @@ export default function EmployeeDetailPage() {
                       />
                       <DetailItem label="Job title" value={employee.job_role || '—'} />
                       <DetailItem
-                        label="Pay method"
+                        label="Payment method"
+                        value={employee.payment_method || 'Not set'}
+                      />
+                      <DetailItem
+                        label="Pay basis"
                         value={payMethodLabel(employee.pay_method)}
                       />
                       <DetailItem

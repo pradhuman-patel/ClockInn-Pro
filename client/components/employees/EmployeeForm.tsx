@@ -64,6 +64,7 @@ export const createEmployeeSchema = z
     role: roleEnum.default('FRONTDESK'),
     pin: optionalPin,
     job_role: z.string().max(255).optional().or(z.literal('')),
+    payment_method: z.enum(['', 'Cash', 'Check', 'Direct Deposit']).optional(),
     pay_method: payMethodEnum.default('HOURLY'),
     pay_rate: optionalPayRate,
   })
@@ -92,6 +93,7 @@ export const editEmployeeSchema = z
         message: 'PIN must be 4 digits',
       }),
     job_role: z.string().max(255).optional().or(z.literal('')),
+    payment_method: z.enum(['', 'Cash', 'Check', 'Direct Deposit']).optional(),
     pay_method: payMethodEnum.default('HOURLY'),
     pay_rate: z.string().optional(),
   })
@@ -313,7 +315,7 @@ export default function EmployeeForm({
         </FormField>
 
         <FormField
-          label="Pay method"
+          label="Pay basis"
           hint={
             isHousekeeping
               ? 'Housekeeping can be paid hourly or per room'
@@ -330,6 +332,15 @@ export default function EmployeeForm({
                 {opt.label}
               </option>
             ))}
+          </Select>
+        </FormField>
+
+        <FormField label="Payment method">
+          <Select {...register('payment_method')}>
+            <option value="">Not set</option>
+            <option>Cash</option>
+            <option>Check</option>
+            <option>Direct Deposit</option>
           </Select>
         </FormField>
 
@@ -404,6 +415,7 @@ export function toCreatePayload(data: CreateEmployeeFormValues) {
     preferred_name: data.preferred_name?.trim() || undefined,
     phone: data.phone?.trim() || undefined,
     job_role: data.job_role?.trim() || undefined,
+    payment_method: data.payment_method || null,
     pay_method: payMethod,
   }
   if (data.pay_rate !== undefined && data.pay_rate !== '') {
@@ -425,6 +437,7 @@ export function toUpdatePayload(data: EditEmployeeFormValues) {
     preferred_name: data.preferred_name?.trim() ?? '',
     phone: data.phone?.trim() ?? '',
     job_role: data.job_role?.trim() ?? '',
+    payment_method: data.payment_method || null,
     pay_method: payMethod,
   }
   if (data.pin !== undefined && data.pin !== '') {

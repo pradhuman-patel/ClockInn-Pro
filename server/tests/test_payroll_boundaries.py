@@ -125,15 +125,40 @@ async def test_missing_rates_keep_hourly_and_room_employees_in_review_and_draft(
                     db.add(User(id=uid, company_id=cid, email=f"{uid}@example.org", name=str(index),
                                 password_hash="unused", role=UserRole.HOUSEKEEPING,
                                 pay_method=PayMethod.PER_ROOM if index else PayMethod.HOURLY,
+                                payment_method=["Check", "Direct Deposit", "Cash"][index],
                                 pay_rate_cents=0, pay_rate=12 if index == 2 else None))
                 await db.flush()
                 preview = await build_payroll_review_preview(db, company, PayrollType.WEEKLY, MON, bypass_schedule=True)
+                assert [e["payment_method"] for e in preview["employees"]] == ["Check", "Direct Deposit", "Cash"]
                 assert [e["pay_rate_cents"] for e in preview["employees"]] == [0, 0, 1200]
                 run = await generate_payroll_run(db, cid, PayrollType.WEEKLY, MON, ids[0],
                     bypass_schedule=True, room_count_overrides={str(uid): 2 for uid in ids[1:]})
                 items = await db.scalars(select(PayrollLineItem).where(PayrollLineItem.payroll_run_id == run.id))
+                items = list(items)
                 assert {i.employee_id: i.total_pay_cents for i in items} == {ids[0]: 0, ids[1]: 0, ids[2]: 2400}
                 assert run.total_gross_pay_cents == 2400
+                from app.api.v1.endpoints.payroll import record_cash_payment
+                from app.models.audit_log import AuditLog
+                from app.models.payroll import PayrollStatus
+                from fastapi import HTTPException
+                by_user = {i.employee_id: i for i in items}
+                assert [by_user[u].details_json["payment_method"] for u in ids] == ["Check", "Direct Deposit", "Cash"]
+                actor = await db.get(User, ids[0])
+                cash_id = by_user[ids[2]].id
+                run_id = run.id
+                with pytest.raises(HTTPException) as denied:
+                    await record_cash_payment(run_id, cash_id, actor, db)
+                assert denied.value.status_code == 409
+                run.status = PayrollStatus.FINALIZED
+                await db.flush()
+                with pytest.raises(HTTPException):
+                    await record_cash_payment(run_id, by_user[ids[0]].id, actor, db)
+                payment = await record_cash_payment(run_id, cash_id, actor, db)
+                assert payment["amount_cents"] == 2400
+                await db.refresh(actor)
+                assert await record_cash_payment(run_id, cash_id, actor, db) == payment
+                logs = await db.scalars(select(AuditLog).where(AuditLog.entity_id == cash_id))
+                assert len(logs.all()) == 1
             await transaction.rollback()
     finally:
         await engine.dispose()

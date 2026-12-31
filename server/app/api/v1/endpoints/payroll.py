@@ -717,3 +717,45 @@ async def get_my_payroll_endpoint(
     
     return payroll_list
 
+
+
+@router.post("/admin/payroll/runs/{run_id}/cash/{item_id}")
+async def record_cash_payment(
+    run_id: UUID, item_id: UUID,
+    current_user: User = Depends(require_permission("payroll")),
+    db: AsyncSession = Depends(get_db),
+):
+    """Acknowledge cash already handed to the employee. No funds are transferred."""
+    from datetime import datetime, timezone
+    from app.models.audit_log import AuditLog
+
+    company_id = current_user.company_id
+    run = await db.scalar(select(PayrollRun).where(
+        PayrollRun.id == run_id, PayrollRun.company_id == company_id
+    ).with_for_update())
+    if not run:
+        raise HTTPException(404, "Payroll run not found")
+    if run.status != PayrollStatus.FINALIZED:
+        raise HTTPException(409, "Only finalized payroll can be marked paid.")
+    item = await db.scalar(select(PayrollLineItem).where(
+        PayrollLineItem.id == item_id, PayrollLineItem.company_id == company_id,
+        PayrollLineItem.payroll_run_id == run_id
+    ).with_for_update())
+    if not item:
+        raise HTTPException(404, "Payroll item not found")
+    details = item.details_json or {}
+    if details.get("payment_method") != "Cash" or item.total_pay_cents <= 0:
+        raise HTTPException(409, "A positive cash payroll amount is required.")
+    if details.get("cash_payment"):
+        return details["cash_payment"]
+    payment = {
+        "paid_at": datetime.now(timezone.utc).isoformat(),
+        "recorded_by": current_user.name,
+        "amount_cents": item.total_pay_cents,
+    }
+    item.details_json = {**details, "cash_payment": payment}
+    db.add(AuditLog(company_id=company_id, actor_user_id=current_user.id,
+                    action="CASH_PAYMENT_RECORDED", entity_type="payroll_line_item",
+                    entity_id=item.id, metadata_json={**payment, "run_id": str(run_id)}))
+    await db.commit()
+    return payment

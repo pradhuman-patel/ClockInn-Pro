@@ -28,6 +28,8 @@ interface PayrollLineItem {
   total_pay_cents: number
   exceptions_count: number
   details_json?: {
+    payment_method?: 'Cash' | 'Check' | 'Direct Deposit' | null
+    cash_payment?: { paid_at: string; recorded_by: string; amount_cents: number }
     pay_method?: string
     rooms_cleaned?: number
     rate_cents_per_room?: number
@@ -224,6 +226,20 @@ export default function PayrollDetailsPage() {
   const [payrollRun, setPayrollRun] = useState<PayrollRun | null>(null)
   const [voidReason, setVoidReason] = useState('')
   const [showVoidModal, setShowVoidModal] = useState(false)
+  const [recording, setRecording] = useState(false)
+  async function markPaid(item: PayrollLineItem) {
+    if (!window.confirm(`Confirm that ${item.employee_name} received ${formatCurrency(item.total_pay_cents)} in cash. This records a payment and does not transfer funds.`)) return
+    setRecording(true)
+    try {
+      await api.post(`/admin/payroll/runs/${payrollRunId}/cash/${item.id}`)
+      toast.success('Cash payment recorded')
+      await fetchPayrollRun()
+    } catch (error: any) {
+      toast.error(error.response?.data?.detail || 'Unable to confirm payment. Refresh before trying again.')
+    } finally {
+      setRecording(false)
+    }
+  }
   const [finalizing, setFinalizing] = useState(false)
   const [exporting, setExporting] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -638,6 +654,45 @@ export default function PayrollDetailsPage() {
             />
           </div>
 
+          <section aria-label="Payment methods" className="space-y-4 rounded-lg border border-border bg-surface p-5">
+            <h2 className="font-semibold">Gross pay by payment method</h2>
+            <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+              {['Cash', 'Check', 'Direct Deposit', 'Not set'].map(method => {
+                const group = lineItems.filter(item => (item.details_json?.payment_method || 'Not set') === method)
+                return <div key={method}>
+                  <dt className="text-sm text-foreground-muted">{method}</dt>
+                  <dd className="font-semibold tabular-nums">{formatCurrency(group.reduce((sum, item) => sum + item.total_pay_cents, 0))}</dd>
+                </div>
+              })}
+            </dl>
+            {lineItems.some(item => item.details_json?.payment_method === 'Cash') && (
+              <div className="border-t border-border pt-4">
+                <h3 className="text-sm font-semibold">Cash payments</h3>
+                {payrollRun.status === 'DRAFT' && <p className="text-sm text-foreground-muted">Finalize payroll before marking cash as paid.</p>}
+                {lineItems.filter(item => item.details_json?.payment_method === 'Cash' && !item.details_json.cash_payment).map(item => (
+                  <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+                    <span>{item.employee_name} · {formatCurrency(item.total_pay_cents)}</span>
+                    {payrollRun.status === 'FINALIZED' && item.total_pay_cents > 0 && (
+                      <button type="button" disabled={recording} onClick={() => markPaid(item)}
+                        className="rounded-md bg-accent px-3 py-2 font-medium text-white hover:bg-accent-hover disabled:opacity-50">Mark as paid</button>
+                    )}
+                  </div>
+                ))}
+                <h3 className="mt-3 text-sm font-semibold">Payment history</h3>
+                {!lineItems.some(item => item.details_json?.cash_payment) && <p className="text-sm text-foreground-muted">No cash payments recorded for this run.</p>}
+                {lineItems.filter(item => item.details_json?.cash_payment).sort((a,b) =>
+                  b.details_json!.cash_payment!.paid_at.localeCompare(a.details_json!.cash_payment!.paid_at)
+                ).map(item => {
+                  const payment = item.details_json!.cash_payment!
+                  return <div key={item.id} className="py-2 text-sm">
+                    <p>{item.employee_name} · Paid {formatCurrency(payment.amount_cents)}</p>
+                    <p className="text-foreground-muted">Recorded by {payment.recorded_by} · {new Date(payment.paid_at).toLocaleString()}</p>
+                  </div>
+                })}
+              </div>
+            )}
+          </section>
+
           <div className="overflow-hidden rounded-lg border border-border bg-surface shadow-none">
             <div className="px-5 py-3.5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <div>
@@ -720,6 +775,7 @@ export default function PayrollDetailsPage() {
                               <p className="truncate text-sm font-medium text-slate-900">
                                 {item.employee_name}
                               </p>
+                              <p className="text-xs text-foreground-muted">{item.details_json?.payment_method || 'Not set'}</p>
                               {!item.pay_rate_cents && (
                                 <p className="text-xs font-semibold text-danger">Pay rate required</p>
                               )}

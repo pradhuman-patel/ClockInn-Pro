@@ -201,7 +201,11 @@ export default function CreateEmployeePage() {
                     </dd>
                   </div>
                   <div className="flex justify-between gap-3">
-                    <dt className="text-foreground-muted">Pay method</dt>
+                    <dt className="text-foreground-muted">Payment method</dt>
+                    <dd className="font-medium text-foreground">{preview.payment_method || 'Not set'}</dd>
+                  </div>
+                  <div className="flex justify-between gap-3">
+                    <dt className="text-foreground-muted">Pay basis</dt>
                     <dd className="font-medium text-slate-800">{payMethodLabel(payMethod)}</dd>
                   </div>
                   <div className="flex justify-between gap-3">

@@ -1,5 +1,5 @@
 from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
-from typing import Optional
+from typing import Literal, Optional
 from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
@@ -23,6 +23,7 @@ class UserCreate(BaseModel):
     role: UserRole = UserRole.FRONTDESK
     pin: Optional[str] = Field(None, min_length=4, max_length=4, pattern="^[0-9]{4}$")
     pay_rate: Optional[float] = Field(None, ge=0)
+    payment_method: Optional[Literal["Cash", "Check", "Direct Deposit"]] = None
     pay_method: Optional[PayMethod] = PayMethod.HOURLY
     preferred_name: Optional[str] = Field(None, max_length=100)
     phone: Optional[str] = Field(None, max_length=30)
@@ -51,6 +52,7 @@ class UserUpdate(BaseModel):
     role: Optional[UserRole] = None
     pin: Optional[str] = Field(None, min_length=0, max_length=4)
     pay_rate: Optional[float] = Field(None, ge=0)
+    payment_method: Optional[Literal["Cash", "Check", "Direct Deposit"]] = None
     pay_method: Optional[PayMethod] = None
     preferred_name: Optional[str] = Field(None, max_length=100)
     phone: Optional[str] = Field(None, max_length=30)
@@ -114,6 +116,7 @@ class TenantUserCreate(BaseModel):
     role: UserRole
     pin: Optional[str] = Field(default=None, pattern=r"^\d{4}$")
     pay_rate: Optional[Decimal] = Field(default=None, ge=0)
+    payment_method: Optional[Literal["Cash", "Check", "Direct Deposit"]] = None
     pay_method: Optional[PayMethod] = PayMethod.HOURLY
     email_verified: bool = Field(default=False)
 
@@ -145,6 +148,7 @@ class UserResponse(BaseModel):
     status: UserStatus
     has_pin: bool
     pay_rate: Optional[float] = None
+    payment_method: Optional[Literal["Cash", "Check", "Direct Deposit"]] = None
     pay_method: PayMethod = PayMethod.HOURLY
     preferred_name: Optional[str] = None
     phone: Optional[str] = None
@@ -254,6 +258,7 @@ class DeveloperUserResponse(BaseModel):
     last_login_at: Optional[datetime] = None
     has_pin: bool = False
     pay_rate: Optional[float] = None
+    payment_method: Optional[Literal["Cash", "Check", "Direct Deposit"]] = None
     pay_method: PayMethod = PayMethod.HOURLY
 
     class Config:
@@ -277,6 +282,7 @@ class DeveloperUserUpdate(BaseModel):
     verification_required: Optional[bool] = None
     pin: Optional[str] = Field(None, min_length=0, max_length=4)
     pay_rate: Optional[float] = Field(None, ge=0)
+    payment_method: Optional[Literal["Cash", "Check", "Direct Deposit"]] = None
     pay_method: Optional[PayMethod] = None
 
     @field_validator("pin")

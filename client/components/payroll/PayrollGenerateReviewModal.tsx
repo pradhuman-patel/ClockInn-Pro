@@ -32,6 +32,7 @@ type ReviewEntry = {
 type ReviewEmployee = {
   employee_id: string
   employee_name: string
+  payment_method?: string | null
   pay_method?: 'HOURLY' | 'PER_ROOM'
   pay_rate_cents: number
   overtime_multiplier: number
@@ -619,7 +620,7 @@ export default function PayrollGenerateReviewModal({
                             <span className="block text-xs font-semibold text-danger">Pay rate required</span>
                           )}
                           <span className="mt-0.5 block text-xs text-slate-500">
-                            {employeeSummaryLabel(emp, hoursDraft, roomsDraft)}
+                            {employeeSummaryLabel(emp, hoursDraft, roomsDraft)} · {emp.payment_method || 'Payment method not set'}
                             {!isPerRoomEmployee(emp) &&
                             emp.entries.some(
                               (e) => e.is_open && !(hoursDraft[e.id] || '').trim()
@@ -653,7 +654,7 @@ export default function PayrollGenerateReviewModal({
                         <div className="space-y-3 border-t border-slate-100 bg-surface px-4 py-4">
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <p className="text-sm text-slate-600">
-                              {employeeSummaryLabel(emp, hoursDraft, roomsDraft)}
+                              {employeeSummaryLabel(emp, hoursDraft, roomsDraft)} · {emp.payment_method || 'Payment method not set'}
                               {isPerRoomEmployee(emp)
                                 ? ` @ ${formatCurrencyFromCents(emp.pay_rate_cents)}/room`
                                 : ' total'}

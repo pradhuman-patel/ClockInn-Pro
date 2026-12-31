@@ -752,7 +752,7 @@ async def generate_payroll_run(
                 overtime_pay_cents=0,
                 total_pay_cents=total_pay_cents,
                 exceptions_count=0,
-                details_json=details_json,
+                details_json={**details_json, "payment_method": employee.payment_method},
             )
             db.add(line_item)
             total_gross_pay_cents += total_pay_cents
@@ -826,7 +826,7 @@ async def generate_payroll_run(
             overtime_pay_cents=overtime_pay_cents,
             total_pay_cents=total_pay_cents,
             exceptions_count=exceptions_count,
-            details_json=details,
+            details_json={**details, "payment_method": employee.payment_method},
         )
         db.add(line_item)
         

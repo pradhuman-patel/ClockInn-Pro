@@ -141,6 +141,7 @@ async def list_employee_user_responses(
             status=emp.status,
             has_pin=emp.pin_hash is not None,
             pay_rate=float(emp.pay_rate) if emp.pay_rate is not None else None,
+            payment_method=emp.payment_method,
             pay_method=emp.pay_method or PayMethod.HOURLY,
             preferred_name=emp.preferred_name,
             phone=emp.phone,
@@ -234,6 +235,7 @@ async def create_employee(
         status=UserStatus.ACTIVE,
         pay_rate=data.pay_rate,
         pay_rate_cents=int(round(float(data.pay_rate) * 100)) if data.pay_rate is not None else 0,
+        payment_method=data.payment_method,
         pay_method=data.pay_method or PayMethod.HOURLY,
         preferred_name=(data.preferred_name.strip() if data.preferred_name else None) or None,
         phone=(data.phone.strip() if data.phone else None) or None,
@@ -382,6 +384,7 @@ async def create_tenant_user_as_developer(
         status=UserStatus.ACTIVE,
         pay_rate=float(data.pay_rate) if data.pay_rate is not None else None,
         pay_rate_cents=int(round(float(data.pay_rate) * 100)) if data.pay_rate is not None else 0,
+        payment_method=data.payment_method,
         pay_method=data.pay_method or PayMethod.HOURLY,
         email_verified=email_verified,
         verification_required=not email_verified,
@@ -548,6 +551,8 @@ async def update_employee(
     if data.pay_rate is not None:
         user.pay_rate = data.pay_rate
         user.pay_rate_cents = int(round(float(data.pay_rate) * 100))
+    if "payment_method" in data.model_fields_set:
+        user.payment_method = data.payment_method
     if data.pay_method is not None:
         user.pay_method = data.pay_method
     # Leaving Housekeeping cannot keep per-room pay
@@ -722,6 +727,8 @@ async def update_user_developer(
     if data.pay_rate is not None:
         user.pay_rate = data.pay_rate
         user.pay_rate_cents = int(round(float(data.pay_rate) * 100))
+    if "payment_method" in data.model_fields_set:
+        user.payment_method = data.payment_method
     if data.pay_method is not None:
         user.pay_method = data.pay_method
     # Per room is Housekeeping-only

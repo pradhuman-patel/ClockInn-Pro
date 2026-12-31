@@ -636,6 +636,7 @@ async def create_company_with_admin_developer(
             status=admin.status,
             has_pin=admin.pin_hash is not None,
             pay_rate=float(admin.pay_rate) if admin.pay_rate is not None else None,
+            payment_method=admin.payment_method,
             pay_method=admin.pay_method,
             created_at=admin.created_at,
             last_login_at=admin.last_login_at,
@@ -687,6 +688,7 @@ async def create_company_user_developer(
             last_login_at=user.last_login_at,
             has_pin=user.pin_hash is not None,
             pay_rate=float(user.pay_rate) if user.pay_rate is not None else None,
+            payment_method=user.payment_method,
             pay_method=user.pay_method,
         ),
         temp_password=temp_password,
@@ -840,6 +842,7 @@ async def list_company_users_developer(
             last_login_at=u.last_login_at,
             has_pin=u.pin_hash is not None,
             pay_rate=float(u.pay_rate) if u.pay_rate is not None else None,
+            payment_method=u.payment_method,
             pay_method=u.pay_method,
         )
         for u in users
@@ -900,6 +903,7 @@ async def list_all_users_developer(
             last_login_at=u.last_login_at,
             has_pin=u.pin_hash is not None,
             pay_rate=float(u.pay_rate) if u.pay_rate is not None else None,
+            payment_method=u.payment_method,
             pay_method=u.pay_method,
         )
         for u in users
@@ -933,6 +937,7 @@ async def get_user_developer(
         last_login_at=user.last_login_at,
         has_pin=user.pin_hash is not None,
         pay_rate=float(user.pay_rate) if user.pay_rate is not None else None,
+        payment_method=user.payment_method,
         pay_method=user.pay_method,
     )
 
@@ -964,6 +969,7 @@ async def update_user_developer_endpoint(
         last_login_at=user.last_login_at,
         has_pin=user.pin_hash is not None,
         pay_rate=float(user.pay_rate) if user.pay_rate is not None else None,
+        payment_method=user.payment_method,
         pay_method=user.pay_method,
     )
 

@@ -149,6 +149,7 @@ class PayrollReviewEntry(BaseModel):
 class PayrollReviewEmployee(BaseModel):
     employee_id: str
     employee_name: str
+    payment_method: Optional[str] = None
     pay_method: str = "HOURLY"
     pay_rate_cents: int
     overtime_multiplier: float

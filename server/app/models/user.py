@@ -67,6 +67,7 @@ class User(Base):
     pay_rate = Column(Numeric(10, 2), nullable=True)  # Legacy field, kept for backward compatibility
     pay_rate_cents = Column(Integer, nullable=False, default=0)  # Pay rate in cents (e.g., 2500 = $25.00)
     pay_rate_type = Column(Enum(PayRateType, values_callable=lambda x: [e.value for e in x]), nullable=False, default=PayRateType.HOURLY)
+    payment_method = Column(String(20), nullable=True)
     pay_method = Column(
         Enum(PayMethod, values_callable=lambda x: [e.value for e in x]),
         nullable=False,
