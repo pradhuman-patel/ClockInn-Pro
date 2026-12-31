@@ -105,6 +105,7 @@ const companySettingsSchema = z.object({
   biweekly_anchor_date: z.string().optional().nullable(),
   last_pay_date: z.string().optional().nullable(),
   payroll_pay_type: z.enum(['WEEKLY', 'BIWEEKLY']).optional().nullable(),
+  cpa_firm_name: z.string().trim().max(120).optional(),
   fixed_vacation_allowance: z.boolean().optional(),
   payroll_reminder_enabled: z.boolean().optional(),
   overtime_enabled: z.boolean(),
@@ -182,6 +183,7 @@ interface CompanySettings {
   biweekly_anchor_date: string | null
   last_pay_date?: string | null
   payroll_pay_type?: 'WEEKLY' | 'BIWEEKLY' | null
+  cpa_firm_name?: string | null
   fixed_vacation_allowance?: boolean
   payroll_reminder_enabled?: boolean
   overtime_enabled: boolean
@@ -440,6 +442,7 @@ function AdminSettingsPageInner() {
           biweekly_anchor_date: response.data.settings.biweekly_anchor_date ? (typeof response.data.settings.biweekly_anchor_date === 'string' ? response.data.settings.biweekly_anchor_date.split('T')[0] : response.data.settings.biweekly_anchor_date) : '',
           last_pay_date: response.data.settings.last_pay_date ? (typeof response.data.settings.last_pay_date === 'string' ? response.data.settings.last_pay_date.split('T')[0] : response.data.settings.last_pay_date) : '',
           payroll_pay_type: response.data.settings.payroll_pay_type || 'WEEKLY',
+          cpa_firm_name: response.data.settings.cpa_firm_name ?? '',
           fixed_vacation_allowance: response.data.settings.fixed_vacation_allowance === true,
           payroll_reminder_enabled: response.data.settings.payroll_reminder_enabled !== false,
           overtime_enabled: response.data.settings.overtime_enabled,
@@ -537,6 +540,7 @@ function AdminSettingsPageInner() {
         biweekly_anchor_date: data.biweekly_anchor_date || null,
         last_pay_date: data.last_pay_date || null,
         payroll_pay_type: data.payroll_pay_type || 'WEEKLY',
+        cpa_firm_name: data.cpa_firm_name,
         fixed_vacation_allowance: data.fixed_vacation_allowance === true,
         payroll_reminder_enabled: data.payroll_reminder_enabled !== false,
         overtime_enabled: data.overtime_enabled,
@@ -570,6 +574,7 @@ function AdminSettingsPageInner() {
           biweekly_anchor_date: response.data.settings.biweekly_anchor_date ? (typeof response.data.settings.biweekly_anchor_date === 'string' ? response.data.settings.biweekly_anchor_date.split('T')[0] : response.data.settings.biweekly_anchor_date) : '',
           last_pay_date: response.data.settings.last_pay_date ? (typeof response.data.settings.last_pay_date === 'string' ? response.data.settings.last_pay_date.split('T')[0] : response.data.settings.last_pay_date) : '',
           payroll_pay_type: response.data.settings.payroll_pay_type || 'WEEKLY',
+          cpa_firm_name: response.data.settings.cpa_firm_name ?? '',
           fixed_vacation_allowance: response.data.settings.fixed_vacation_allowance === true,
           payroll_reminder_enabled: response.data.settings.payroll_reminder_enabled !== false,
           overtime_enabled: response.data.settings.overtime_enabled,
@@ -1481,6 +1486,22 @@ function AdminSettingsPageInner() {
                     />
                   </div>
                 </div>
+                <Controller
+                  name="cpa_firm_name"
+                  control={controlSettings}
+                  render={({ field }) => (
+                    <label className="block text-sm font-medium text-foreground">
+                      CPA firm name <span className="font-normal text-foreground-muted">(optional)</span>
+                      <input
+                        {...field}
+                        value={field.value ?? ''}
+                        maxLength={120}
+                        placeholder="Firm shown on CPA downloads"
+                        className="mt-1.5 block w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm font-normal outline-none focus:ring-2 focus:ring-accent"
+                      />
+                    </label>
+                  )}
+                />
                 <Controller
                   name="payroll_reminder_enabled"
                   control={controlSettings}

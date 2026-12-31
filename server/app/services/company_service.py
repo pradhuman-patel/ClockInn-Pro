@@ -218,6 +218,7 @@ def get_company_settings(company: Company) -> Dict:
         ),
         "last_pay_date": settings.get("last_pay_date"),
         "payroll_pay_type": settings.get("payroll_pay_type"),
+        "cpa_firm_name": settings.get("cpa_firm_name"),
         "fixed_vacation_allowance": settings.get("fixed_vacation_allowance", False),
         "payroll_reminder_enabled": settings.get("payroll_reminder_enabled", True),
     }
@@ -388,6 +389,8 @@ async def update_company_settings(
             current_settings.pop("payroll_reminder_sent_for", None)
     if "payroll_pay_type" in data.model_fields_set and data.payroll_pay_type is not None:
         current_settings["payroll_pay_type"] = data.payroll_pay_type
+    if data.cpa_firm_name is not None:
+        current_settings["cpa_firm_name"] = data.cpa_firm_name.strip()
     if data.fixed_vacation_allowance is not None:
         current_settings["fixed_vacation_allowance"] = data.fixed_vacation_allowance
     if "payroll_reminder_enabled" in data.model_fields_set and data.payroll_reminder_enabled is not None:

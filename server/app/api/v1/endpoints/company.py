@@ -79,6 +79,7 @@ def _settings_response(settings: dict) -> CompanySettingsResponse:
         auto_clock_out_grace_minutes=settings.get("auto_clock_out_grace_minutes", 0),
         last_pay_date=last_pay,
         payroll_pay_type=settings.get("payroll_pay_type"),
+        cpa_firm_name=settings.get("cpa_firm_name"),
         fixed_vacation_allowance=settings.get("fixed_vacation_allowance", False),
         payroll_reminder_enabled=settings.get("payroll_reminder_enabled", True),
     )

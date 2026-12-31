@@ -16,6 +16,13 @@ import DraftHoursDialog from '@/components/payroll/DraftHoursDialog'
 import ConfirmationDialog from '@/components/ConfirmationDialog'
 import { deliverExportBlob, openPreviewTab } from '@/lib/deliverExportBlob'
 
+const exportLabels = {
+  pdf: 'View PDF',
+  xlsx: 'Export Excel',
+  cpa: 'Download for CPA',
+} as const
+type ExportFormat = keyof typeof exportLabels
+
 interface PayrollLineItem {
   id: string
   employee_id: string
@@ -229,7 +236,7 @@ export default function PayrollDetailsPage() {
     }
   }
   const [finalizing, setFinalizing] = useState(false)
-  const [exporting, setExporting] = useState(false)
+  const [exporting, setExporting] = useState<ExportFormat | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [voiding, setVoiding] = useState(false)
   const [showFinalizeConfirm, setShowFinalizeConfirm] = useState(false)
@@ -325,20 +332,21 @@ export default function PayrollDetailsPage() {
     }
   }
 
-  const handleExport = async (fileFormat: 'pdf' | 'xlsx') => {
+  const handleExport = async (fileFormat: ExportFormat) => {
+    if (!payrollRun) return
     // Open tab during the click gesture so the browser allows PDF preview
-    const payrollTabTitle = payrollRun
-      ? `Payroll · ${formatPeriod(payrollRun.period_start_date, payrollRun.period_end_date)}`
-      : 'Payroll'
+    const payrollTabTitle = `Payroll · ${formatPeriod(payrollRun.period_start_date, payrollRun.period_end_date)}`
     const previewWindow = fileFormat === 'pdf' ? openPreviewTab(payrollTabTitle) : null
-    setExporting(true)
+    setExporting(fileFormat)
     try {
       const response = await api.post(
         `/admin/payroll/runs/${payrollRunId}/export?format=${fileFormat}`,
         {},
         { responseType: 'blob' }
       )
-      const filename = `payroll_${payrollRunId}.${fileFormat === 'pdf' ? 'pdf' : 'xlsx'}`
+      const filename = fileFormat === 'cpa'
+        ? `payroll_cpa_${payrollRun.period_start_date}_${payrollRun.period_end_date}.xlsx`
+        : `payroll_${payrollRunId}.${fileFormat}`
       const result = deliverExportBlob(response.data, filename, {
         previewInBrowser: fileFormat === 'pdf',
         previewWindow,
@@ -348,11 +356,13 @@ export default function PayrollDetailsPage() {
             ? 'application/pdf'
             : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       })
-      toast.success(
-        fileFormat === 'pdf' && result.mode === 'preview'
-          ? 'PDF opened in a new tab — use the browser to save or print'
-          : `Payroll exported as ${fileFormat.toUpperCase()} successfully!`
-      )
+      if (fileFormat === 'cpa') {
+        toast.success('CPA workbook downloaded · Check payments only')
+      } else if (result.mode === 'preview') {
+        toast.success('PDF opened in a new tab — use the browser to save or print')
+      } else {
+        toast.success(`Payroll exported as ${fileFormat.toUpperCase()} successfully!`)
+      }
     } catch (error: any) {
       if (previewWindow && !previewWindow.closed) {
         previewWindow.close()
@@ -360,9 +370,13 @@ export default function PayrollDetailsPage() {
       logger.error('Failed to export payroll', error as Error, {
         endpoint: `/admin/payroll/runs/${params.id}/export`,
       })
-      toast.error(error.response?.data?.detail || 'Failed to export payroll')
+      if (fileFormat === 'cpa' && error.response?.status === 422) {
+        toast.error('No check payments on this run. Refresh payroll to review.')
+      } else {
+        toast.error(error.response?.data?.detail || 'Failed to export payroll')
+      }
     } finally {
-      setExporting(false)
+      setExporting(null)
     }
   }
 
@@ -442,7 +456,8 @@ export default function PayrollDetailsPage() {
   const workTotal = [regularHours || !rooms ? regularHours.toFixed(2) + (rooms ? 'h' : '') : '', rooms ? `${rooms}rm` : '']
     .filter(Boolean).join(' · ')
   const exceptions = lineItems.reduce((sum, item) => sum + item.exceptions_count, 0)
-  const busy = savingMethod !== null || finalizing || voiding || deleting || exporting
+  const busy = savingMethod !== null || finalizing || voiding || deleting || exporting !== null
+  const hasChecks = lineItems.some(item => item.details_json?.payment_method === 'Check')
 
   return (
     <Layout>
@@ -506,24 +521,20 @@ export default function PayrollDetailsPage() {
                   </p>
                 </div>
 
-                <div className="flex flex-wrap gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => handleExport('pdf')}
-                    disabled={busy}
-                    className="inline-flex items-center gap-2 rounded-lg border border-border bg-surface px-3.5 py-2.5 text-sm font-medium text-foreground-muted hover:bg-border-subtle disabled:opacity-50"
-                  >
-                    {exporting && <ButtonSpinner />}
-                    View PDF
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleExport('xlsx')}
-                    disabled={busy}
-                    className="inline-flex items-center gap-2 rounded-lg border border-border bg-surface px-3.5 py-2.5 text-sm font-medium text-foreground-muted hover:bg-border-subtle disabled:opacity-50"
-                  >
-                    Export Excel
-                  </button>
+                <div className="flex flex-wrap gap-2 lg:max-w-[60%] lg:justify-end">
+                  {(Object.keys(exportLabels) as ExportFormat[]).map(kind => (
+                    <button
+                      key={kind}
+                      type="button"
+                      onClick={() => handleExport(kind)}
+                      disabled={busy || (kind === 'cpa' && !hasChecks)}
+                      title={kind === 'cpa' ? (hasChecks ? 'Check payments only' : 'No check payments on this run') : undefined}
+                      className="inline-flex items-center gap-2 rounded-lg border border-border bg-surface px-3.5 py-2.5 text-sm font-medium text-foreground-muted hover:bg-border-subtle disabled:opacity-50"
+                    >
+                      {exporting === kind && <ButtonSpinner />}
+                      {exportLabels[kind]}
+                    </button>
+                  ))}
                   {payrollRun.status === 'DRAFT' && (
                     <>
                       <button

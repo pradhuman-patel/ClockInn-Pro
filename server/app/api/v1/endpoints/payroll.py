@@ -595,21 +595,12 @@ async def delete_payroll_run_endpoint(
 @handle_endpoint_errors(operation_name="export_payroll")
 async def export_payroll_endpoint(
     payroll_run_id: str,
-    format: str = Query(..., regex="^(pdf|xlsx)$"),
+    format: str = Query(..., regex="^(pdf|xlsx|cpa)$"),
     current_user: User = Depends(require_permission("payroll")),
     db: AsyncSession = Depends(get_db),
 ):
-    """Export payroll run to PDF or Excel (admin only)."""
+    """Export a full report or the check-only CPA workbook."""
     run_id = parse_uuid(payroll_run_id, "Payroll run ID")
-    
-    payroll_run = await get_payroll_run(db, run_id, current_user.company_id)
-    if not payroll_run:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Payroll run not found",
-        )
-    
-    # Load line items with employees
     result = await db.execute(
         select(PayrollRun)
         .options(
@@ -617,10 +608,33 @@ async def export_payroll_endpoint(
             selectinload(PayrollRun.generator),
             selectinload(PayrollRun.company),
         )
-        .where(PayrollRun.id == run_id)
+        .where(PayrollRun.id == run_id, PayrollRun.company_id == current_user.company_id)
     )
-    payroll_run = result.scalar_one()
-    
+    payroll_run = result.scalar_one_or_none()
+    if payroll_run is None:
+        raise HTTPException(status_code=404, detail="Payroll run not found")
+
+    period = f"{payroll_run.period_start_date}_{payroll_run.period_end_date}"
+    if format == "pdf":
+        from io import BytesIO
+
+        buffer = BytesIO(render_payroll_report_pdf(payroll_run))
+        media_type = "application/pdf"
+        disposition = f'inline; filename="payroll_{period}.pdf"'
+    else:
+        if format == "cpa":
+            from app.excel_templates.cpa_payroll import generate_cpa_workbook
+
+            buffer = generate_cpa_workbook(payroll_run)
+            if buffer is None:
+                raise HTTPException(status_code=422, detail="No check payments on this run.")
+            prefix = "payroll_cpa"
+        else:
+            buffer = await generate_payroll_excel(db, payroll_run)
+            prefix = "payroll"
+        media_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        disposition = f'attachment; filename="{prefix}_{period}.xlsx"'
+
     # Create audit log
     from app.models.audit_log import AuditLog
     audit_log = AuditLog(
@@ -634,28 +648,7 @@ async def export_payroll_endpoint(
     )
     db.add(audit_log)
     await db.commit()
-    
-    if format == "pdf":
-        from io import BytesIO
-
-        pdf_bytes = render_payroll_report_pdf(payroll_run)
-        
-        return StreamingResponse(
-            BytesIO(pdf_bytes),
-            media_type="application/pdf",
-            headers={
-                "Content-Disposition": f'inline; filename="payroll_{payroll_run.period_start_date}_{payroll_run.period_end_date}.pdf"'
-            },
-        )
-    else:  # xlsx
-        buffer = await generate_payroll_excel(db, payroll_run)
-        return StreamingResponse(
-            buffer,
-            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            headers={
-                "Content-Disposition": f'attachment; filename="payroll_{payroll_run.period_start_date}_{payroll_run.period_end_date}.xlsx"'
-            },
-        )
+    return StreamingResponse(buffer, media_type=media_type, headers={"Content-Disposition": disposition})
 
 
 @router.get("/payroll/my", response_model=List[EmployeePayrollResponse])
