@@ -973,7 +973,11 @@ async def list_payroll_runs(
     if payroll_type:
         additional_filters["payroll_type"] = payroll_type
     
-    query = build_company_filtered_query(PayrollRun, company_id, additional_filters)
+    query = build_company_filtered_query(PayrollRun, company_id, additional_filters).options(
+        selectinload(PayrollRun.line_items.and_(PayrollLineItem.company_id == company_id)).load_only(
+            PayrollLineItem.employee_id, PayrollLineItem.details_json, PayrollLineItem.total_pay_cents
+        )
+    )
     
     # Apply date range filters
     if from_date:
@@ -990,7 +994,7 @@ async def list_payroll_runs(
         query,
         skip=skip,
         limit=limit,
-        order_by=PayrollRun.period_start_date.desc()
+        order_by=(PayrollRun.period_start_date.desc(), PayrollRun.id)
     )
 
 

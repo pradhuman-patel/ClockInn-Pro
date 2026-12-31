@@ -424,6 +424,11 @@ async def test_generate_with_review_vacation(tracking, worked, cash, period_tota
                     by_method[method] = by_method.get(method, 0) + row.total_pay_cents
                 assert by_method == ({"Cash": 110650} if cash else {"Cash": 4650, "Direct Deposit": wages + 16000})
                 assert sum(by_method.values()) == result.total_gross_pay_cents
+                from app.api.v1.endpoints.payroll import list_payroll_runs_endpoint
+                summary, = await list_payroll_runs_endpoint(None, None, None, None, 0, 100, actor, db)
+                assert summary.payment_totals_cents == by_method
+                assert summary.total_gross_pay_cents == sum(by_method.values())
+                assert summary.employee_count == 2 and summary.total_rooms_cleaned == 2
                 assert lines[rooms].total_pay_cents == 2400 + 2250
                 assert lines[rooms].details_json["vacation_minutes"] == 90
                 assert result.total_gross_pay_cents == wages + 20650

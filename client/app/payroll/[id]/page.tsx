@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useRouter, useParams } from 'next/navigation'
 import Link from 'next/link'
 import Layout from '@/components/Layout'
+import PaySummary, { formatCurrency, runPaySummary } from '@/components/payroll/PaySummary'
 import api from '@/lib/api'
 import { getCurrentUser } from '@/lib/auth'
 import { format, parseISO } from 'date-fns'
@@ -101,13 +102,6 @@ function formatPayDate(value?: string | null) {
   }
 }
 
-function formatCurrency(cents: number) {
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-  }).format((cents || 0) / 100)
-}
-
 function minutesToHours(minutes: number) {
   return (minutes / 60).toFixed(2)
 }
@@ -189,39 +183,6 @@ function initials(name: string) {
   if (parts.length === 0) return '?'
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
-}
-
-function StatCard({
-  label,
-  value,
-  hint,
-  tone = 'default',
-}: {
-  label: string
-  value: string | number
-  hint?: string
-  tone?: 'default' | 'warning' | 'success' | 'danger'
-}) {
-  const valueClass =
-    tone === 'warning'
-      ? 'text-amber-800'
-      : tone === 'success'
-        ? 'text-emerald-700'
-        : tone === 'danger'
-          ? 'text-danger'
-          : 'text-slate-900'
-
-  return (
-    <div className="min-w-0 px-2 py-3">
-      <p className="text-xs font-medium text-foreground-muted">
-        {label}
-      </p>
-      <p className={`mt-1 text-2xl font-semibold tracking-tight tabular-nums ${valueClass}`}>
-        {value}
-      </p>
-      {hint && <p className="mt-0.5 text-xs text-slate-500">{hint}</p>}
-    </div>
-  )
 }
 
 export default function PayrollDetailsPage() {
@@ -432,59 +393,13 @@ export default function PayrollDetailsPage() {
     return lineItems.filter((item) => item.employee_name.toLowerCase().includes(q))
   }, [lineItems, search])
 
-  const kpis = useMemo(() => {
-    if (!payrollRun) {
-      return {
-        employees: 0,
-        regularHours: 0,
-        otHours: 0,
-        totalHours: 0,
-        otShare: 0,
-        avgPay: 0,
-        exceptions: 0,
-        topEarner: null as PayrollLineItem | null,
-        roomsCleaned: 0,
-        roomsAndHoursLabel: '0.00',
-      }
-    }
-    const regularHours = toHours(payrollRun.total_regular_hours)
-    const otHours = toHours(payrollRun.total_overtime_hours)
-    const totalHours = regularHours + otHours
-    const exceptions = lineItems.reduce((sum, i) => sum + (i.exceptions_count || 0), 0)
-    const roomsCleaned =
-      payrollRun.total_rooms_cleaned ??
-      lineItems.reduce((sum, i) => {
-        if (i.details_json?.pay_method !== 'PER_ROOM') return sum
-        return sum + (i.details_json.rooms_cleaned || 0)
-      }, 0)
-    const avgPay =
-      lineItems.length > 0
-        ? Math.round(payrollRun.total_gross_pay_cents / lineItems.length)
-        : 0
-    const topEarner =
-      [...lineItems].sort((a, b) => b.total_pay_cents - a.total_pay_cents)[0] || null
-
-    const hoursLabel = regularHours.toFixed(2)
-    const roomsAndHoursLabel =
-      roomsCleaned > 0
-        ? regularHours > 0
-          ? `${hoursLabel}h · ${roomsCleaned}rm`
-          : `${roomsCleaned}rm`
-        : hoursLabel
-
-    return {
-      employees: lineItems.length,
-      regularHours,
-      otHours,
-      totalHours,
-      otShare: totalHours > 0 ? Math.round((otHours / totalHours) * 100) : 0,
-      avgPay,
-      exceptions,
-      roomsCleaned,
-      roomsAndHoursLabel,
-      topEarner,
-    }
-  }, [payrollRun, lineItems])
+  const summary = useMemo(
+    () => runPaySummary(payrollRun?.total_gross_pay_cents ?? 0, lineItems),
+    [payrollRun, lineItems]
+  )
+  const cashItems = lineItems.filter(item => item.details_json?.payment_method === 'Cash')
+  const paidCash = cashItems.filter(item => item.details_json?.cash_payment)
+    .sort((a, b) => b.details_json!.cash_payment!.paid_at.localeCompare(a.details_json!.cash_payment!.paid_at))
 
   if (loading) {
     return (
@@ -520,6 +435,13 @@ export default function PayrollDetailsPage() {
     )
   }
 
+  const regularHours = toHours(payrollRun.total_regular_hours)
+  const rooms = payrollRun.total_rooms_cleaned ?? lineItems.reduce(
+    (sum, item) => sum + (item.details_json?.rooms_cleaned ?? 0), 0
+  )
+  const workTotal = [regularHours || !rooms ? regularHours.toFixed(2) + (rooms ? 'h' : '') : '', rooms ? `${rooms}rm` : '']
+    .filter(Boolean).join(' · ')
+  const exceptions = lineItems.reduce((sum, item) => sum + item.exceptions_count, 0)
   const busy = savingMethod !== null || finalizing || voiding || deleting || exporting
 
   return (
@@ -582,9 +504,6 @@ export default function PayrollDetailsPage() {
                     {' · '}
                     {payrollRun.timezone}
                   </p>
-                  <p className="mt-3 text-sm font-medium text-foreground-muted tabular-nums">
-                    {formatCurrency(payrollRun.total_gross_pay_cents)} gross
-                  </p>
                 </div>
 
                 <div className="flex flex-wrap gap-2 shrink-0">
@@ -639,76 +558,17 @@ export default function PayrollDetailsPage() {
             </div>
           </header>
 
-          <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
-            <StatCard
-              label="Gross pay"
-              value={formatCurrency(payrollRun.total_gross_pay_cents)}
-              hint={`${kpis.employees} employees`}
-            />
-            <StatCard
-              label="Worked hours"
-              value={kpis.totalHours.toFixed(1)}
-              hint={`${kpis.otHours.toFixed(1)} OT · ${kpis.otShare}%`}
-            />
-            <StatCard
-              label="Avg pay"
-              value={formatCurrency(kpis.avgPay)}
-              hint="Per employee"
-              tone="success"
-            />
-          </div>
+          <PaySummary summary={summary} />
 
-          <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-            <StatCard
-              label="Regular hours"
-              value={kpis.regularHours.toFixed(1)}
-              hint="This period"
-            />
-            <StatCard
-              label="Rooms cleaned"
-              value={kpis.roomsCleaned}
-              hint="Per-room pay"
-            />
-            <StatCard
-              label="OT hours"
-              value={kpis.otHours.toFixed(1)}
-              hint="Overtime worked"
-              tone={kpis.otHours > 0 ? 'warning' : 'default'}
-            />
-            <StatCard label="Employees" value={kpis.employees} hint="On this run" />
-            <StatCard
-              label="Top earner"
-              value={
-                kpis.topEarner
-                  ? formatCurrency(kpis.topEarner.total_pay_cents)
-                  : '—'
-              }
-              hint={kpis.topEarner?.employee_name || 'No line items'}
-            />
-          </div>
-
-          <section aria-label="Payment methods" className="space-y-4 rounded-lg border border-border bg-surface p-5">
-            <h2 className="font-semibold">Gross pay by payment method</h2>
-            {lineItems.some(row => row.details_json?.vacation_minutes) && (
-            <p className="text-sm text-foreground-muted">
-              Vacation · {minutesToHours(lineItems.reduce((n, row) => n + (row.details_json?.vacation_minutes ?? 0), 0))}h
-              {' · '}{formatCurrency(lineItems.reduce((n, row) => n + (row.details_json?.vacation_pay_cents ?? 0), 0))} included in gross pay
-            </p>
-            )}
-            <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-              {['Cash', 'Check', 'Direct Deposit', 'Not set'].map(method => {
-                const group = lineItems.filter(item => (item.details_json?.payment_method || 'Not set') === method)
-                return <div key={method}>
-                  <dt className="text-sm text-foreground-muted">{method}</dt>
-                  <dd className="font-semibold tabular-nums">{formatCurrency(group.reduce((sum, item) => sum + item.total_pay_cents, 0))}</dd>
-                </div>
-              })}
-            </dl>
-            {lineItems.some(item => item.details_json?.payment_method === 'Cash') && (
-              <div className="border-t border-border pt-4">
-                <h3 className="text-sm font-semibold">Cash payments</h3>
+          {cashItems.length > 0 && (
+            <details className="rounded-lg border border-border bg-surface" open={payrollRun.status === 'FINALIZED'}>
+              <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-foreground focus-visible:ring-2 focus-visible:ring-accent">
+                Cash payments
+                <span className="ml-2 font-normal text-foreground-muted">{paidCash.length} of {cashItems.length} paid</span>
+              </summary>
+              <div className="border-t border-border px-4 py-3">
                 {payrollRun.status === 'DRAFT' && <p className="text-sm text-foreground-muted">Finalize payroll before marking cash as paid.</p>}
-                {lineItems.filter(item => item.details_json?.payment_method === 'Cash' && !item.details_json.cash_payment).map(item => (
+                {cashItems.filter(item => !item.details_json?.cash_payment).map(item => (
                   <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
                     <span>{item.employee_name} · {formatCurrency(item.total_pay_cents)}</span>
                     {payrollRun.status === 'FINALIZED' && item.total_pay_cents > 0 && (
@@ -717,11 +577,8 @@ export default function PayrollDetailsPage() {
                     )}
                   </div>
                 ))}
-                <h3 className="mt-3 text-sm font-semibold">Payment history</h3>
-                {!lineItems.some(item => item.details_json?.cash_payment) && <p className="text-sm text-foreground-muted">No cash payments recorded for this run.</p>}
-                {lineItems.filter(item => item.details_json?.cash_payment).sort((a,b) =>
-                  b.details_json!.cash_payment!.paid_at.localeCompare(a.details_json!.cash_payment!.paid_at)
-                ).map(item => {
+                {paidCash.length > 0 && <h3 className="mt-3 text-sm font-semibold">Payment history</h3>}
+                {paidCash.map(item => {
                   const payment = item.details_json!.cash_payment!
                   return <div key={item.id} className="py-2 text-sm">
                     <p>{item.employee_name} · Paid {formatCurrency(payment.amount_cents)}</p>
@@ -729,8 +586,8 @@ export default function PayrollDetailsPage() {
                   </div>
                 })}
               </div>
-            )}
-          </section>
+            </details>
+          )}
 
           <div className="overflow-hidden rounded-lg border border-border bg-surface shadow-none">
             <div className="px-5 py-3.5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -931,7 +788,7 @@ export default function PayrollDetailsPage() {
                         Totals
                       </td>
                       <td className="whitespace-nowrap px-4 py-3.5 text-center text-sm font-semibold tabular-nums text-slate-900">
-                        {kpis.roomsAndHoursLabel}
+                        {workTotal}
                       </td>
                       <td className="px-4 py-3.5 text-center text-sm font-semibold tabular-nums text-slate-900">
                         {toHours(payrollRun.total_overtime_hours).toFixed(2)}
@@ -943,7 +800,7 @@ export default function PayrollDetailsPage() {
                         {formatCurrency(payrollRun.total_gross_pay_cents)}
                       </td>
                       <td className="px-4 py-3.5 text-center text-sm font-semibold tabular-nums text-slate-900">
-                        {kpis.exceptions > 0 ? kpis.exceptions : '—'}
+                        {exceptions || '—'}
                       </td>
                     </tr>
                   </tfoot>

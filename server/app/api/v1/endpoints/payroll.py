@@ -269,17 +269,13 @@ async def list_payroll_runs_endpoint(
     
     settings = await _company_settings_for(db, current_user.company_id)
 
-    # Get employee counts for each run
+    # Use the payment method saved on the run, including draft overrides.
     summaries = []
     for run in runs:
-        result = await db.execute(
-            select(PayrollRun)
-            .options(selectinload(PayrollRun.line_items))
-            .where(PayrollRun.id == run.id)
-        )
-        run_with_items = result.scalar_one()
-        employee_count = len(run_with_items.line_items)
-        rooms_cleaned = sum_rooms_cleaned_from_line_items(run_with_items.line_items)
+        payment_totals = {}
+        for item in run.line_items:
+            method = (item.details_json or {}).get("payment_method") or "Not set"
+            payment_totals[method] = payment_totals.get(method, 0) + item.total_pay_cents
         
         summaries.append(
             PayrollRunSummaryResponse(
@@ -293,8 +289,9 @@ async def list_payroll_runs_endpoint(
                 total_regular_hours=run.total_regular_hours,
                 total_overtime_hours=run.total_overtime_hours,
                 total_gross_pay_cents=run.total_gross_pay_cents,
-                employee_count=employee_count,
-                total_rooms_cleaned=rooms_cleaned,
+                employee_count=len({item.employee_id for item in run.line_items}),
+                total_rooms_cleaned=sum_rooms_cleaned_from_line_items(run.line_items),
+                payment_totals_cents=payment_totals,
             )
         )
     

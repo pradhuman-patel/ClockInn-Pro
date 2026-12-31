@@ -1,10 +1,11 @@
 'use client'
 
 import { showSessionRetry } from '@/components/SessionBoundary'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import Layout from '@/components/Layout'
+import PaySummary, { formatCurrency, overviewPaySummary } from '@/components/payroll/PaySummary'
 import api from '@/lib/api'
 import { getCurrentUser } from '@/lib/auth'
 import { format, parseISO, startOfMonth, endOfMonth, getYear, getMonth } from 'date-fns'
@@ -45,6 +46,7 @@ interface PayrollRunSummary {
   total_overtime_hours: number | string
   total_gross_pay_cents: number
   employee_count: number
+  payment_totals_cents?: Record<string, number>
   total_rooms_cleaned?: number
 }
 
@@ -52,13 +54,6 @@ function toHours(value: number | string | null | undefined): number {
   if (value == null) return 0
   const n = typeof value === 'string' ? parseFloat(value) : value
   return Number.isFinite(n) ? n : 0
-}
-
-function formatCurrency(cents: number) {
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-  }).format((cents || 0) / 100)
 }
 
 function formatHours(value: number | string) {
@@ -116,39 +111,6 @@ function statusChipClass(status: string) {
   }
 }
 
-function StatCard({
-  label,
-  value,
-  hint,
-  tone = 'default',
-}: {
-  label: string
-  value: string | number
-  hint?: string
-  tone?: 'default' | 'warning' | 'success' | 'danger'
-}) {
-  const valueClass =
-    tone === 'warning'
-      ? 'text-amber-800'
-      : tone === 'success'
-        ? 'text-emerald-700'
-        : tone === 'danger'
-          ? 'text-danger'
-          : 'text-slate-900'
-
-  return (
-    <div className="min-w-0 px-2 py-3">
-      <p className="text-xs font-medium text-foreground-muted">
-        {label}
-      </p>
-      <p className={`mt-1 text-2xl font-semibold tracking-tight tabular-nums ${valueClass}`}>
-        {value}
-      </p>
-      {hint && <p className="mt-0.5 text-xs text-slate-500">{hint}</p>}
-    </div>
-  )
-}
-
 export default function AdminPayrollPage() {
   const router = useRouter()
   const toast = useToast()
@@ -184,7 +146,9 @@ export default function AdminPayrollPage() {
     }
   }
 
+  const latestRequest = useRef(0)
   const fetchPayrollRuns = async () => {
+    const request = ++latestRequest.current
     setLoading(true)
     try {
       const params = new URLSearchParams()
@@ -193,11 +157,22 @@ export default function AdminPayrollPage() {
       if (filters.status) params.append('status', filters.status)
       if (filters.payroll_type) params.append('payroll_type', filters.payroll_type)
 
-      const queryString = params.toString()
-      const url = queryString ? `/admin/payroll/runs?${queryString}` : '/admin/payroll/runs'
-      const response = await api.get(url)
-      setPayrollRuns(response.data || [])
+      // Include every matching run, even when the date filter spans multiple pages.
+      const pageSize = 100
+      const runs: PayrollRunSummary[] = []
+      params.set('limit', String(pageSize))
+      for (;;) {
+        params.set('skip', String(runs.length))
+        const { data } = await api.get<PayrollRunSummary[]>(`/admin/payroll/runs?${params.toString()}`)
+        if (request !== latestRequest.current) return
+        runs.push(...data)
+        if (data.length < pageSize) break
+      }
+      setPayrollRuns(runs)
     } catch (error: any) {
+      if (request !== latestRequest.current) return
+      setPayrollRuns([])
+      toast.error('Could not load payroll totals. Please refresh.')
       logger.error('Failed to fetch payroll runs', error as Error, {
         endpoint: '/admin/payroll/runs',
       })
@@ -205,7 +180,7 @@ export default function AdminPayrollPage() {
         router.push('/dashboard')
       }
     } finally {
-      setLoading(false)
+      if (request === latestRequest.current) setLoading(false)
     }
   }
 
@@ -359,41 +334,10 @@ export default function AdminPayrollPage() {
     }))
   }
 
-  const kpis = useMemo(() => {
-    const active = payrollRuns.filter((r) => r.status !== 'VOID')
-    const drafts = payrollRuns.filter((r) => r.status === 'DRAFT')
-    const finalized = payrollRuns.filter((r) => r.status === 'FINALIZED')
-    const grossCents = active.reduce((sum, r) => sum + (r.total_gross_pay_cents || 0), 0)
-    const regularHours = active.reduce((sum, r) => sum + toHours(r.total_regular_hours), 0)
-    const otHours = active.reduce((sum, r) => sum + toHours(r.total_overtime_hours), 0)
-    const totalHours = regularHours + otHours
-    const employeesPaid = finalized.reduce((sum, r) => sum + (r.employee_count || 0), 0)
-    const totalRooms = active.reduce((sum, r) => sum + (r.total_rooms_cleaned || 0), 0)
-    const avgGross =
-      finalized.length > 0
-        ? Math.round(
-            finalized.reduce((sum, r) => sum + (r.total_gross_pay_cents || 0), 0) /
-              finalized.length
-          )
-        : 0
-    const latest = [...payrollRuns].sort(
-      (a, b) => new Date(b.generated_at).getTime() - new Date(a.generated_at).getTime()
-    )[0]
-
-    return {
-      runs: payrollRuns.length,
-      drafts: drafts.length,
-      finalized: finalized.length,
-      grossCents,
-      totalHours,
-      otHours,
-      employeesPaid,
-      totalRooms,
-      avgGross,
-      otShare: totalHours > 0 ? Math.round((otHours / totalHours) * 100) : 0,
-      latest,
-    }
-  }, [payrollRuns])
+  const summary = useMemo(() => overviewPaySummary(payrollRuns), [payrollRuns])
+  const drafts = payrollRuns.filter(run => run.status === 'DRAFT').length
+  const latest = payrollRuns.reduce<PayrollRunSummary | undefined>((recent, run) =>
+    !recent || Date.parse(run.generated_at) > Date.parse(recent.generated_at) ? run : recent, undefined)
 
   if (loading && payrollRuns.length === 0) {
     return (
@@ -431,23 +375,23 @@ export default function AdminPayrollPage() {
                   <p className="mt-2 max-w-lg text-sm text-foreground-muted leading-relaxed">
                     Generate weekly or biweekly runs, track drafts, and finalize pay periods.
                   </p>
-                  {kpis.latest && (
+                  {latest && (
                     <p className="mt-3 text-sm text-foreground-muted">
-                      Latest · {formatPeriod(kpis.latest.period_start_date, kpis.latest.period_end_date)}
-                      {formatPayDate(kpis.latest.pay_date)
-                        ? ` · Pay date ${formatPayDate(kpis.latest.pay_date)}`
+                      Latest · {formatPeriod(latest.period_start_date, latest.period_end_date)}
+                      {formatPayDate(latest.pay_date)
+                        ? ` · Pay date ${formatPayDate(latest.pay_date)}`
                         : ''}
                     </p>
                   )}
                 </div>
                 <div className="flex flex-col items-stretch sm:items-end gap-3 shrink-0">
-                  {kpis.drafts > 0 && (
+                  {drafts > 0 && (
                     <div className="sm:text-right">
                       <p className="text-xs font-medium text-foreground-muted">
                         Drafts open
                       </p>
                       <p className="mt-1 text-3xl sm:text-4xl font-semibold tabular-nums tracking-tight leading-none text-amber-800 dark:text-amber-300">
-                        {kpis.drafts}
+                        {drafts}
                       </p>
                     </div>
                   )}
@@ -569,44 +513,7 @@ export default function AdminPayrollPage() {
             </div>
           )}
 
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            <StatCard
-              label="Gross pay"
-              value={formatCurrency(kpis.grossCents)}
-              hint="Excludes void runs"
-            />
-            <StatCard
-              label="Hours"
-              value={kpis.totalHours.toFixed(1)}
-              hint={`${kpis.otHours.toFixed(1)} OT · ${kpis.otShare}%`}
-            />
-            <StatCard
-              label="Finalized"
-              value={kpis.finalized}
-              hint={`${kpis.employeesPaid} employee pays`}
-              tone="success"
-            />
-            <StatCard
-              label="Total rooms"
-              value={kpis.totalRooms}
-              hint="Matching filters · excludes void"
-            />
-          </div>
-
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            <StatCard label="Runs" value={kpis.runs} hint="Matching filters" />
-            <StatCard
-              label="Avg run"
-              value={formatCurrency(kpis.avgGross)}
-              hint="Finalized only"
-            />
-            <StatCard
-              label="OT hours"
-              value={kpis.otHours.toFixed(1)}
-              hint="Across active runs"
-              tone={kpis.otHours > 0 ? 'warning' : 'default'}
-            />
-          </div>
+          <PaySummary summary={summary} overview />
 
           <div className="rounded-lg border border-border bg-surface p-4 shadow-none">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">

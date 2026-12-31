@@ -95,6 +95,7 @@ class PayrollRunSummaryResponse(BaseModel):
     total_gross_pay_cents: int
     employee_count: int
     total_rooms_cleaned: int = 0
+    payment_totals_cents: Dict[str, int] = Field(default_factory=dict)
 
     class Config:
         from_attributes = True
