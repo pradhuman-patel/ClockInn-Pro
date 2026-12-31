@@ -95,20 +95,21 @@ export default function DraftHoursDialog({ runId, itemId, name, start, end, days
       <form className="flex max-h-[88dvh] flex-col" onSubmit={event => { event.preventDefault(); void save() }}>
         <header className="border-b border-border p-4">
           <h2 id="hours-title" className="font-semibold">{vacation ? 'Vacation hours' : 'Edit hours'} · {name}</h2>
-          <p className="mt-1 text-sm text-foreground-muted">Enter paid hours as decimals (7.5 = 7h 30m). {onApply ? 'Vacation is saved when you generate payroll.' : 'Changes apply to this draft only. Original punches stay unchanged.'}</p>
+          {!vacation && <p className="mt-1 text-sm text-foreground-muted">Draft only. Original punches stay unchanged.</p>}
           {vacation && (
-            <div className="mt-2 space-y-1 text-sm">
+            <div className="space-y-1 text-sm empty:hidden">
               {visibleUsage && Object.entries(visibleUsage.used_minutes).map(([year, minutes]) => (
-                <p key={year}>{year} · {(minutes / 60).toFixed(2)} of {visibleUsage.annual_hours} hours used in finalized payroll</p>
+                <p className="mt-1 text-foreground-muted" key={year}>
+                  {year} · {Number((minutes / 60).toFixed(2))} of {visibleUsage.annual_hours} hours used
+                </p>
               ))}
-              {usageError && <p>Annual usage unavailable. You can still enter vacation.</p>}
-              <p className="text-foreground-muted">Vacation is paid separately and does not count toward overtime.</p>
+              {usageError && <p>Annual usage unavailable.</p>}
               {vacation.perRoom ? (
-                <label className="flex items-center justify-between">Vacation rate ($/hour)
+                <label className="mt-2 flex items-center justify-between">Vacation rate ($/hour)
                   <input type="number" min="0.01" max="10000" step="0.01" required={total > 0} disabled={saving || !total}
                     value={rate} onChange={e => setRate(e.target.value)} className="w-24 rounded-md border border-border bg-page p-2" />
                 </label>
-              ) : <p>{rate ? '$' + rate + ' per hour' : 'Hourly pay rate required'}</p>}
+              ) : !rate && <p className="mt-1 text-danger">Hourly pay rate required</p>}
             </div>
           )}
         </header>
@@ -126,12 +127,12 @@ export default function DraftHoursDialog({ runId, itemId, name, start, end, days
             )
           })}
         </div>
-        <footer className="space-y-3 border-t border-border p-4">
-          <p className="text-sm font-medium" aria-live="polite">{(total / 60).toFixed(2)} hours{vacation && ` · $${(Math.round(total * cents / 60) / 100).toFixed(2)} vacation pay`}</p>
-          {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-          <div className="flex justify-end gap-3 text-sm">
+        <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-border p-4">
+          <p className="text-sm font-medium" aria-live="polite">{(total / 60).toFixed(2)} hours{vacation && ` · $${(Math.round(total * cents / 60) / 100).toFixed(2)}`}</p>
+          {error && <p role="alert" className="order-first w-full text-sm text-danger">{error}</p>}
+          <div className="ml-auto flex justify-end gap-2 text-sm">
             <button type="button" disabled={saving} onClick={onClose} className="rounded-md border border-border px-4 py-2">Cancel</button>
-            <button disabled={saving || !dirty} className="rounded-md bg-accent px-4 py-2 font-semibold text-white disabled:opacity-50">{saving ? 'Saving…' : onApply ? (total ? 'Apply vacation' : 'Remove vacation') : vacation ? 'Save vacation' : 'Save hours'}</button>
+            <button disabled={saving || !dirty} className="rounded-md bg-accent px-4 py-2 font-semibold text-white disabled:opacity-50">{saving ? 'Saving…' : onApply ? (!total && dirty ? 'Remove' : 'Apply') : 'Save'}</button>
           </div>
         </footer>
       </form>
