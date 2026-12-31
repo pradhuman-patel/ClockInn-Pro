@@ -331,6 +331,7 @@ def compute_weekly_overtime_blocks(
         total_overtime += overtime_minutes
         
         week_blocks.append({
+            "regular_limit": remaining if company_settings["overtime_enabled"] else None,
             "week_start": week_start.isoformat(),
             "week_end": week_end.isoformat(),
             "regular_minutes": regular_minutes,
@@ -1067,3 +1068,78 @@ async def delete_payroll_run(
     await db.execute(delete(PayrollRun).where(PayrollRun.id == payroll_run_id))
     await db.commit()
 
+
+
+async def update_draft_hours(db: AsyncSession, company_id: UUID, actor_id: UUID,
+                             run_id: UUID, item_id: UUID, changes):
+    """Change paid daily minutes on a locked draft, never on attendance rows."""
+    run = await db.scalar(select(PayrollRun).where(
+        PayrollRun.id == run_id, PayrollRun.company_id == company_id
+    ).with_for_update())
+    if not run:
+        raise HTTPException(404, "Payroll run not found.")
+    if run.status != PayrollStatus.DRAFT:
+        raise HTTPException(409, "Only draft payroll hours can be edited.")
+    lines = (await db.scalars(select(PayrollLineItem).where(
+        PayrollLineItem.payroll_run_id == run_id, PayrollLineItem.company_id == company_id
+    ))).all()
+    item = next((line for line in lines if line.id == item_id), None)
+    if not item:
+        raise HTTPException(404, "Payroll item not found.")
+    details = item.details_json or {}
+    if details.get("pay_method") == "PER_ROOM" or details.get("cash_payment"):
+        raise HTTPException(409, "Only unpaid hourly lines can be edited.")
+    original = details.get("days") or {}
+    days = dict(original)
+    edits = {}
+    for change in changes:
+        key = change.day.isoformat()
+        if key in edits or not run.period_start_date <= change.day <= run.period_end_date:
+            raise HTTPException(422, "Select distinct dates within this pay period.")
+        if original.get(key, 0) != change.previous_minutes:
+            raise HTTPException(409, "Hours changed since you opened this draft. Refresh and try again.")
+        edits[key] = {"from": change.previous_minutes, "to": change.minutes}
+        days[key] = change.minutes
+
+    blocks = [dict(b) for b in details.get("week_blocks", [])]
+    if not blocks or sum(original.values()) != item.total_minutes:
+        raise HTTPException(409, "The saved daily breakdown is incomplete. Review this draft before editing.")
+    # Older drafts did not store the remaining regular allowance for a partial week.
+    if any("regular_limit" not in block for block in blocks):
+        settings = get_company_settings(await db.get(Company, company_id))
+        settings["timezone"] = run.timezone
+        prior = await earlier_workweek_minutes(db, company_id, item.employee_id, run.period_start_date, settings)
+        for index, block in enumerate(blocks):
+            threshold = settings["overtime_threshold_hours_per_week"] * 60
+            block["regular_limit"] = max(0, threshold - (prior if index == 0 else 0)) if settings["overtime_enabled"] else None
+
+    regular = overtime = 0
+    for block in blocks:
+        start, end = block["week_start"], block["week_end"]
+        total = sum(value for key, value in days.items() if start <= key <= end)
+        limit = block["regular_limit"]
+        if not any(start <= key <= end for key in edits):
+            regular += block["regular_minutes"]
+            overtime += block["overtime_minutes"]
+            continue
+        week_regular = total if limit is None else min(total, limit)
+        block.update(total_minutes=total, regular_minutes=week_regular, overtime_minutes=total-week_regular)
+        regular += week_regular
+        overtime += total - week_regular
+    if regular + overtime != sum(days.values()):
+        raise HTTPException(409, "The saved weekly breakdown is incomplete.")
+    # Keep shift entries intact for traceability. Daily overrides take precedence.
+    item.details_json = {**details, "days": days, "week_blocks": blocks,
+                         "original_days": details.get("original_days", original)}
+    item.regular_minutes, item.overtime_minutes = regular, overtime
+    item.total_minutes = regular + overtime
+    item.regular_pay_cents, item.overtime_pay_cents, item.total_pay_cents = compute_pay_cents_decimal_safe(
+        regular, overtime, item.pay_rate_cents, item.overtime_multiplier)
+    run.total_regular_hours = Decimal(sum(line.regular_minutes for line in lines)) / 60
+    run.total_overtime_hours = Decimal(sum(line.overtime_minutes for line in lines)) / 60
+    run.total_gross_pay_cents = sum(line.total_pay_cents for line in lines)
+    run.updated_at = datetime.utcnow()
+    db.add(AuditLog(company_id=company_id, actor_user_id=actor_id, action="DRAFT_HOURS_CHANGED",
+                    entity_type="payroll_line_item", entity_id=item.id,
+                    metadata_json={"run_id": str(run_id), "minutes": edits}))
+    await db.commit()

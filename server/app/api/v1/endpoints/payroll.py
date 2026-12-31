@@ -12,6 +12,8 @@ from app.core.error_handling import handle_endpoint_errors, parse_uuid
 from app.models.user import User
 from app.models.payroll import PayrollRun, PayrollLineItem, PayrollStatus, PayrollType
 from app.schemas.payroll import (
+    DraftPaymentMethod,
+    DraftHoursUpdate,
     PayrollGenerateRequest,
     PayrollRunResponse,
     PayrollRunSummaryResponse,
@@ -759,3 +761,52 @@ async def record_cash_payment(
                     entity_id=item.id, metadata_json={**payment, "run_id": str(run_id)}))
     await db.commit()
     return payment
+
+
+@router.put("/admin/payroll/runs/{run_id}/items/{item_id}/payment-method", response_model=DraftPaymentMethod)
+async def update_draft_payment_method(
+    run_id: UUID, item_id: UUID, change: DraftPaymentMethod,
+    current_user: User = Depends(require_permission("payroll")),
+    db: AsyncSession = Depends(get_db),
+):
+    """Override only this draft line, preserving the employee's default."""
+    from app.models.audit_log import AuditLog
+
+    company_id = current_user.company_id
+    # Serialize with status changes and cash recording, locking the run first.
+    run = await db.scalar(select(PayrollRun).where(
+        PayrollRun.id == run_id, PayrollRun.company_id == company_id
+    ).with_for_update())
+    if not run:
+        raise HTTPException(404, "Payroll run not found")
+    if run.status != PayrollStatus.DRAFT:
+        raise HTTPException(409, "Payment methods can only be changed in a draft.")
+    item = await db.scalar(select(PayrollLineItem).where(
+        PayrollLineItem.id == item_id, PayrollLineItem.company_id == company_id,
+        PayrollLineItem.payroll_run_id == run_id
+    ).with_for_update())
+    if not item:
+        raise HTTPException(404, "Payroll item not found")
+    details = item.details_json or {}
+    if details.get("cash_payment"):
+        raise HTTPException(409, "A payment has already been recorded.")
+    previous = details.get("payment_method")
+    if previous != change.payment_method:
+        item.details_json = {**details, "payment_method": change.payment_method}
+        db.add(AuditLog(company_id=company_id, actor_user_id=current_user.id,
+                        action="DRAFT_PAYMENT_METHOD_CHANGED", entity_type="payroll_line_item",
+                        entity_id=item.id, metadata_json={"run_id": str(run_id), "previous": previous,
+                                                         "payment_method": change.payment_method}))
+        await db.commit()
+    return change
+
+
+@router.put("/admin/payroll/runs/{run_id}/items/{item_id}/hours")
+async def edit_draft_hours(
+    run_id: UUID, item_id: UUID, change: DraftHoursUpdate,
+    current_user: User = Depends(require_permission("payroll")),
+    db: AsyncSession = Depends(get_db),
+):
+    from app.services.payroll_service import update_draft_hours
+    await update_draft_hours(db, current_user.company_id, current_user.id, run_id, item_id, change.changes)
+    return {"saved": True}

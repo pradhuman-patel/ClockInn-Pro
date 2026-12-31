@@ -11,6 +11,7 @@ import { format, parseISO } from 'date-fns'
 import logger from '@/lib/logger'
 import { useToast } from '@/components/Toast'
 import { ButtonSpinner } from '@/components/LoadingSpinner'
+import DraftHoursDialog from '@/components/payroll/DraftHoursDialog'
 import ConfirmationDialog from '@/components/ConfirmationDialog'
 import { deliverExportBlob, openPreviewTab } from '@/lib/deliverExportBlob'
 
@@ -226,6 +227,28 @@ export default function PayrollDetailsPage() {
   const [payrollRun, setPayrollRun] = useState<PayrollRun | null>(null)
   const [voidReason, setVoidReason] = useState('')
   const [showVoidModal, setShowVoidModal] = useState(false)
+  const [editingHours, setEditingHours] = useState<PayrollLineItem | null>(null)
+  const [savingMethod, setSavingMethod] = useState<string | null>(null)
+  async function saveMethod(itemId: string, value: string) {
+    setSavingMethod(itemId)
+    try {
+      const { data } = await api.put(`/admin/payroll/runs/${payrollRunId}/items/${itemId}/payment-method`, {
+        payment_method: value || null,
+      })
+      setPayrollRun(run => run && run.id === payrollRunId && run.status === 'DRAFT' ? {
+        ...run,
+        line_items: run.line_items.map(line => line.id === itemId
+          ? { ...line, details_json: { ...line.details_json, payment_method: data.payment_method } }
+          : line),
+      } : run)
+      toast.success('Draft payment method saved')
+    } catch (error: any) {
+      toast.error(error.response?.data?.detail || 'Could not confirm the change. Reloading payroll.')
+      await fetchPayrollRun()
+    } finally {
+      setSavingMethod(null)
+    }
+  }
   const [recording, setRecording] = useState(false)
   async function markPaid(item: PayrollLineItem) {
     if (!window.confirm(`Confirm that ${item.employee_name} received ${formatCurrency(item.total_pay_cents)} in cash. This records a payment and does not transfer funds.`)) return
@@ -487,7 +510,7 @@ export default function PayrollDetailsPage() {
     )
   }
 
-  const busy = finalizing || voiding || deleting || exporting
+  const busy = savingMethod !== null || finalizing || voiding || deleting || exporting
 
   return (
     <Layout>
@@ -697,6 +720,11 @@ export default function PayrollDetailsPage() {
             <div className="px-5 py-3.5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <div>
                 <p className="text-sm font-semibold text-slate-900">Employee line items</p>
+                {payrollRun.status === 'DRAFT' && (
+                  <p role="status" className="text-sm text-foreground-muted">
+                    {savingMethod ? 'Saving payment method…' : 'Payment method changes save automatically for this draft only.'}
+                  </p>
+                )}
                 <p className="text-xs text-slate-500 mt-0.5">
                   {filteredItems.length === lineItems.length
                     ? `${lineItems.length} employee${lineItems.length === 1 ? '' : 's'}`
@@ -775,7 +803,29 @@ export default function PayrollDetailsPage() {
                               <p className="truncate text-sm font-medium text-slate-900">
                                 {item.employee_name}
                               </p>
-                              <p className="text-xs text-foreground-muted">{item.details_json?.payment_method || 'Not set'}</p>
+                              {payrollRun.status === 'DRAFT' ? (
+                                <select
+                                  aria-label={`Payment method for ${item.employee_name}`}
+                                  className="mt-1 w-full rounded-md border border-border bg-surface px-1 py-1.5 text-xs text-foreground"
+                                  value={item.details_json?.payment_method || ''}
+                                  disabled={busy}
+                                  onChange={event => saveMethod(item.id, event.target.value)}
+                                >
+                                  <option value="">Not set</option>
+                                  <option>Cash</option>
+                                  <option>Check</option>
+                                  <option>Direct Deposit</option>
+                                </select>
+                              ) : (
+                                <p className="text-xs text-foreground-muted">{item.details_json?.payment_method || 'Not set'}</p>
+                              )}
+                              {payrollRun.status === 'DRAFT' && item.details_json?.pay_method !== 'PER_ROOM' && (
+                                <button type="button" disabled={busy} onClick={() => setEditingHours(item)}
+                                  aria-label={`Edit hours for ${item.employee_name}`}
+                                  className="mt-1 block py-1 text-sm font-medium text-accent hover:underline">
+                                  Edit hours
+                                </button>
+                              )}
                               {!item.pay_rate_cents && (
                                 <p className="text-xs font-semibold text-danger">Pay rate required</p>
                               )}
@@ -858,6 +908,18 @@ export default function PayrollDetailsPage() {
           </div>
         </div>
 
+        {editingHours && payrollRun.status === 'DRAFT' && (
+          <DraftHoursDialog runId={payrollRunId} itemId={editingHours.id} name={editingHours.employee_name}
+            start={payrollRun.period_start_date} end={payrollRun.period_end_date}
+            days={editingHours.details_json?.days ?? {}}
+            onClose={() => setEditingHours(null)}
+            onSaved={() => {
+              setEditingHours(null)
+              toast.success('Draft hours saved')
+              void fetchPayrollRun()
+            }}
+          />
+        )}
         {exceptionItem && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
             <div className="flex max-h-[85vh] w-full max-w-lg flex-col overflow-hidden rounded-lg border border-border bg-surface shadow-none">

@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field, model_validator
-from typing import Optional, List, Dict
+from typing import Optional, List, Dict, Literal
 from datetime import date, datetime, timedelta
 from uuid import UUID
 from decimal import Decimal
@@ -185,3 +185,17 @@ class PayrollReviewHoursUpdate(BaseModel):
         max_length=500,
     )
 
+
+
+class DraftPaymentMethod(BaseModel):
+    payment_method: Optional[Literal["Cash", "Check", "Direct Deposit"]] = Field(...)
+
+
+class DraftDayEdit(BaseModel):
+    day: date
+    previous_minutes: int = Field(strict=True, ge=0)
+    minutes: int = Field(strict=True, ge=0, le=1440)
+
+
+class DraftHoursUpdate(BaseModel):
+    changes: List[DraftDayEdit] = Field(min_length=1, max_length=31)

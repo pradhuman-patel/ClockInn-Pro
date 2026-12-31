@@ -142,6 +142,7 @@ async def test_missing_rates_keep_hourly_and_room_employees_in_review_and_draft(
                 from app.models.payroll import PayrollStatus
                 from fastapi import HTTPException
                 by_user = {i.employee_id: i for i in items}
+                check_id = by_user[ids[0]].id
                 assert [by_user[u].details_json["payment_method"] for u in ids] == ["Check", "Direct Deposit", "Cash"]
                 actor = await db.get(User, ids[0])
                 cash_id = by_user[ids[2]].id
@@ -149,16 +150,112 @@ async def test_missing_rates_keep_hourly_and_room_employees_in_review_and_draft(
                 with pytest.raises(HTTPException) as denied:
                     await record_cash_payment(run_id, cash_id, actor, db)
                 assert denied.value.status_code == 409
+                from app.api.v1.endpoints.payroll import update_draft_payment_method
+                from app.schemas.payroll import DraftPaymentMethod
+                change = DraftPaymentMethod(payment_method="Check")
+                with pytest.raises(HTTPException) as foreign:
+                    await update_draft_payment_method(run_id, cash_id, change, SimpleNamespace(company_id=uuid4()), db)
+                assert foreign.value.status_code == 404
+                for method in ("Check", None, "Direct Deposit", "Cash"):
+                    await update_draft_payment_method(run_id, cash_id, DraftPaymentMethod(payment_method=method), actor, db)
+                    await db.refresh(actor)
+                    await db.refresh(run)
+                    await db.refresh(by_user[ids[2]])
+                    line = by_user[ids[2]]
+                    assert line.details_json["payment_method"] == method
+                    assert line.details_json["rooms_cleaned"] == 2
+                    assert line.total_pay_cents == run.total_gross_pay_cents == 2400
+                    assert (await db.get(User, ids[2])).payment_method == "Cash"
                 run.status = PayrollStatus.FINALIZED
                 await db.flush()
                 with pytest.raises(HTTPException):
-                    await record_cash_payment(run_id, by_user[ids[0]].id, actor, db)
+                    await record_cash_payment(run_id, check_id, actor, db)
+                with pytest.raises(HTTPException) as locked:
+                    await update_draft_payment_method(run_id, cash_id, change, actor, db)
+                assert locked.value.status_code == 409
                 payment = await record_cash_payment(run_id, cash_id, actor, db)
                 assert payment["amount_cents"] == 2400
                 await db.refresh(actor)
                 assert await record_cash_payment(run_id, cash_id, actor, db) == payment
                 logs = await db.scalars(select(AuditLog).where(AuditLog.entity_id == cash_id))
-                assert len(logs.all()) == 1
+                actions = [log.action for log in logs]
+                assert actions.count("CASH_PAYMENT_RECORDED") == 1
+                assert actions.count("DRAFT_PAYMENT_METHOD_CHANGED") == 4
+            await transaction.rollback()
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_draft_daily_hours_recalculate_weekly_pay_without_editing_punches():
+    from uuid import uuid4
+    from sqlalchemy import select
+    from sqlalchemy.ext.asyncio import AsyncSession
+    from fastapi import HTTPException
+    from app.core.database import engine
+    from app.models.company import Company
+    from app.models.payroll import PayrollLineItem, PayrollType, PayrollStatus
+    from app.models.time_entry import TimeEntry
+    from app.models.user import User, UserRole
+    from app.schemas.payroll import DraftDayEdit
+    from app.services.payroll_service import generate_payroll_run, update_draft_hours
+
+    cid, uid = uuid4(), uuid4()
+    start = datetime(2026, 12, 28, 9, tzinfo=UTC)
+    try:
+        async with engine.connect() as conn:
+            transaction = await conn.begin()
+            async with AsyncSession(bind=conn, join_transaction_mode="create_savepoint", expire_on_commit=False) as db:
+                db.add(Company(id=cid, slug=cid.hex, name="Hours test", settings_json={"timezone": "UTC"}))
+                await db.flush()
+                db.add(User(id=uid, company_id=cid, email=f"{uid}@example.org", name="Test",
+                            password_hash="unused", role=UserRole.FRONTDESK, payment_method="Check",
+                            pay_rate_cents=2000))
+                await db.flush()
+                punch = TimeEntry(company_id=cid, employee_id=uid, clock_in_at=start,
+                                  clock_out_at=start + timedelta(hours=8), status=TimeEntryStatus.CLOSED)
+                db.add(punch)
+                await db.flush()
+                run = await generate_payroll_run(db, cid, PayrollType.BIWEEKLY, MON, uid, bypass_schedule=True)
+                line = await db.scalar(select(PayrollLineItem).where(PayrollLineItem.payroll_run_id == run.id))
+                changes = [DraftDayEdit(day=MON + timedelta(days=i), previous_minutes=480 if i == 0 else 0,
+                                        minutes=600 if i == 0 else 480) for i in (0, 1, 2, 3, 4, 7)]
+                args = (db, cid, uid, run.id, line.id)
+                await update_draft_hours(*args, changes)
+                await db.refresh(run)
+                await db.refresh(line)
+                await db.refresh(punch)
+                assert (punch.clock_in_at, punch.clock_out_at) == (start, start + timedelta(hours=8))
+                assert (run.total_regular_hours, run.total_overtime_hours) == (48, 2)
+                assert line.total_pay_cents == run.total_gross_pay_cents == 102000
+                assert line.details_json["payment_method"] == "Check"
+                from app.api.v1.endpoints.payroll import update_draft_payment_method
+                from app.schemas.payroll import DraftPaymentMethod
+                actor = await db.get(User, uid)
+                for method in ("Direct Deposit", "Cash"):
+                    await update_draft_payment_method(run.id, line.id, DraftPaymentMethod(payment_method=method), actor, db)
+                    await db.refresh(line)
+                    assert line.details_json["payment_method"] == method
+                    assert line.total_pay_cents == run.total_gross_pay_cents == 102000
+                    assert (line.regular_minutes, line.overtime_minutes) == (2880, 120)
+                await db.refresh(actor)
+                assert actor.payment_method == "Check"
+                with pytest.raises(HTTPException) as stale:
+                    await update_draft_hours(*args, changes)
+                assert stale.value.status_code == 409
+                reset = [DraftDayEdit(day=MON, previous_minutes=600, minutes=480)]
+                await update_draft_hours(*args, reset)
+                assert run.total_overtime_hours == 0 and run.total_gross_pay_cents == 96000
+                run.status = PayrollStatus.FINALIZED
+                await db.flush()
+                with pytest.raises(HTTPException) as locked:
+                    await update_draft_hours(*args, [changes[0]])
+                assert locked.value.status_code == 409
+                await db.refresh(line)
+                await db.refresh(punch)
+                assert line.details_json["payment_method"] == "Cash"
+                assert line.total_pay_cents == 96000
+                assert (punch.clock_in_at, punch.clock_out_at) == (start, start + timedelta(hours=8))
             await transaction.rollback()
     finally:
         await engine.dispose()
