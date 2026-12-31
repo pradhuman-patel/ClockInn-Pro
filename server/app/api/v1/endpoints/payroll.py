@@ -27,6 +27,8 @@ from app.schemas.payroll import (
 )
 from app.services.payroll_service import (
     generate_payroll_run,
+    finalized_vacation_usage,
+    vacation_details,
     get_payroll_run,
     list_payroll_runs,
     finalize_payroll_run,
@@ -181,6 +183,7 @@ async def generate_payroll_endpoint(
         entry_hour_overrides=request.entry_hour_overrides,
         bypass_schedule=request.bypass_schedule,
         room_count_overrides=request.room_count_overrides,
+        vacation_by_employee=request.vacation_by_employee,
     )
     
     # Load line items with employees
@@ -832,20 +835,10 @@ async def vacation_usage(
     settings = await _company_settings_for(db, company)
     if not settings.get("fixed_vacation_allowance"):
         return {"annual_hours": None, "used_minutes": {}}
-    first, last = row.period_start_date.year, row.period_end_date.year
-    used = {str(year): 0 for year in range(first, last + 1)}
-    records = await db.scalars(select(PayrollLineItem.details_json["vacation_days"]).join(
-        PayrollRun, PayrollRun.id == PayrollLineItem.payroll_run_id
-    ).where(
-        PayrollRun.company_id == company, PayrollLineItem.company_id == company,
-        PayrollLineItem.employee_id == row.employee_id, PayrollRun.status == PayrollStatus.FINALIZED,
-        PayrollRun.period_start_date <= date(last, 12, 31), PayrollRun.period_end_date >= date(first, 1, 1),
-    ))
-    for days in records:
-        for day, minutes in (days or {}).items():
-            if day[:4] in used:
-                used[day[:4]] += minutes
-    return {"annual_hours": 40, "used_minutes": used}
+    usage = await finalized_vacation_usage(
+        db, company, [row.employee_id], row.period_start_date, row.period_end_date
+    )
+    return {"annual_hours": 40, "used_minutes": usage[row.employee_id]}
 
 
 @router.put("/admin/payroll/runs/{run_id}/items/{item_id}/vacation")
@@ -855,8 +848,6 @@ async def edit_draft_vacation(
     db: AsyncSession = Depends(get_db),
 ):
     from app.models.audit_log import AuditLog
-    from app.services.payroll_service import compute_pay_cents_decimal_safe
-    from decimal import Decimal
     from datetime import datetime, timezone
 
     company = current_user.company_id
@@ -880,17 +871,11 @@ async def edit_draft_vacation(
     if (before != {d.isoformat(): m for d, m in change.previous_days.items()}
             or details.get("vacation_rate_cents") != change.previous_rate_cents):
         raise HTTPException(409, "Vacation changed. Refresh the draft before editing.")
-    if any(not run.period_start_date <= d <= run.period_end_date for d in change.days):
-        raise HTTPException(422, "Vacation dates must be within this pay period.")
-    days = {d.isoformat(): m for d, m in change.days.items() if m}
-    rate = change.hourly_rate_cents if details.get("pay_method") == "PER_ROOM" else item.pay_rate_cents
-    if days and not rate:
-        raise HTTPException(422, "An hourly vacation rate is required.")
-    minutes = sum(days.values())
-    pay = compute_pay_cents_decimal_safe(minutes, 0, rate or 0, Decimal(1))[2]
+    leave = vacation_details(change, run.period_start_date, run.period_end_date,
+                             details.get("pay_method") == "PER_ROOM", item.pay_rate_cents)
+    days, rate, pay = leave["vacation_days"], leave["vacation_rate_cents"], leave["vacation_pay_cents"]
     delta = pay - details.get("vacation_pay_cents", 0)
-    item.details_json = {**details, "vacation_days": days, "vacation_minutes": minutes,
-                         "vacation_rate_cents": rate if days else None, "vacation_pay_cents": pay}
+    item.details_json = {**details, **leave}
     item.total_pay_cents += delta
     run.total_gross_pay_cents += delta
     run.updated_at = datetime.now(timezone.utc)

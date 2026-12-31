@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { format, parseISO } from 'date-fns'
 import api from '@/lib/api'
+import DraftHoursDialog, { type ReviewVacation } from './DraftHoursDialog'
 import logger from '@/lib/logger'
 import { ButtonSpinner } from '@/components/LoadingSpinner'
 
@@ -11,6 +12,7 @@ export type PayrollGenerateFormValues = {
   start_date: string
   include_inactive: boolean
   entry_hour_overrides?: Record<string, number>
+  vacation_by_employee?: Record<string, ReviewVacation>
   room_count_overrides?: Record<string, number>
   bypass_schedule?: boolean
 }
@@ -32,6 +34,7 @@ type ReviewEntry = {
 type ReviewEmployee = {
   employee_id: string
   employee_name: string
+  vacation_usage?: Record<string, number> | null
   payment_method?: string | null
   pay_method?: 'HOURLY' | 'PER_ROOM'
   pay_rate_cents: number
@@ -180,6 +183,8 @@ export default function PayrollGenerateReviewModal({
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<string | null>(null)
   const [verifiedIds, setVerifiedIds] = useState<Set<string>>(new Set())
   const [hoursDraft, setHoursDraft] = useState<Record<string, string>>({})
+  const [vacations, setVacations] = useState<Record<string, ReviewVacation>>({})
+  const [vacationEmployee, setVacationEmployee] = useState<ReviewEmployee | null>(null)
   const [roomsDraft, setRoomsDraft] = useState<Record<string, string>>({})
   const [savingEntryId, setSavingEntryId] = useState<string | null>(null)
   const [verifying, setVerifying] = useState(false)
@@ -196,6 +201,8 @@ export default function PayrollGenerateReviewModal({
     setVerifiedIds(new Set())
     setHoursDraft({})
     setRoomsDraft({})
+    setVacations({})
+    setVacationEmployee(null)
     originalHours.current = {}
   }, [open, initialValues])
 
@@ -255,6 +262,7 @@ export default function PayrollGenerateReviewModal({
       const response = await api.get(`/admin/payroll/review-preview?${params}`)
       const data = response.data as ReviewPreview
       setPreview(data)
+      setVacations({})
       setVerifiedIds(new Set())
       setSelectedEmployeeId(data.employees[0]?.employee_id || null)
       const drafts: Record<string, string> = {}
@@ -420,6 +428,7 @@ export default function PayrollGenerateReviewModal({
         start_date: startDate,
         include_inactive: includeInactive,
         entry_hour_overrides: overrides,
+        vacation_by_employee: vacations,
         room_count_overrides: Object.keys(roomOverrides).length ? roomOverrides : undefined,
         bypass_schedule: testMode || initialValues.bypass_schedule,
       })
@@ -579,6 +588,9 @@ export default function PayrollGenerateReviewModal({
                 {preview?.employees.map((emp, index) => {
                   const verified = verifiedIds.has(emp.employee_id)
                   const expanded = emp.employee_id === selectedEmployeeId
+                  const leave = vacations[emp.employee_id]
+                  const minutes = leave ? Object.values(leave.days).reduce((sum, n) => sum + n, 0) : 0
+                  const vacationPay = Math.round(minutes * (leave?.hourly_rate_cents ?? 0) / 60)
                   return (
                     <div
                       key={emp.employee_id}
@@ -629,6 +641,11 @@ export default function PayrollGenerateReviewModal({
                               : ''}
                             {isPerRoomEmployee(emp) ? ' · per room' : ''}
                           </span>
+                          {minutes > 0 && (
+                            <span className="mt-1 block text-xs font-medium text-foreground">
+                              Vacation · {formatHours(minutes / 60)} · {formatCurrencyFromCents(vacationPay)}
+                            </span>
+                          )}
                         </span>
                         <span
                           className={`inline-flex shrink-0 items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide ${
@@ -654,11 +671,20 @@ export default function PayrollGenerateReviewModal({
                         <div className="space-y-3 border-t border-slate-100 bg-surface px-4 py-4">
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <p className="text-sm text-slate-600">
-                              {employeeSummaryLabel(emp, hoursDraft, roomsDraft)} · {emp.payment_method || 'Payment method not set'}
                               {isPerRoomEmployee(emp)
-                                ? ` @ ${formatCurrencyFromCents(emp.pay_rate_cents)}/room`
-                                : ' total'}
+                                ? employeeSummaryLabel(emp, hoursDraft, roomsDraft)
+                                : `${employeeSummaryLabel(emp, hoursDraft, roomsDraft)} worked`}
+                              {minutes > 0 && !isPerRoomEmployee(emp) &&
+                                ` · ${formatHours(employeeDisplayHours(emp, hoursDraft) + minutes / 60)} paid`}
                             </p>
+                            <button
+                              type="button"
+                              disabled={verifying || generating || savingEntryId !== null}
+                              onClick={() => setVacationEmployee(emp)}
+                              className="rounded-md border border-border bg-surface px-3 py-2 text-sm font-medium text-foreground hover:bg-surface-elevated disabled:opacity-50"
+                            >
+                              {minutes ? 'Edit vacation hours' : 'Add vacation hours'}
+                            </button>
                             <button
                               type="button"
                               disabled={verifying || verified || savingEntryId !== null}
@@ -784,7 +810,9 @@ export default function PayrollGenerateReviewModal({
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-surface px-5 py-4">
               <button
                 type="button"
-                onClick={() => setStep('setup')}
+                onClick={() => {
+                  if (!Object.keys(vacations).length || window.confirm('Going back will clear vacation entries from this review. Continue?')) setStep('setup')
+                }}
                 className="rounded-lg border border-border px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
               >
                 Back
@@ -817,6 +845,36 @@ export default function PayrollGenerateReviewModal({
           </>
         )}
       </div>
+      {vacationEmployee && preview && (
+        <DraftHoursDialog
+          name={vacationEmployee.employee_name}
+          start={preview.period_start}
+          end={preview.period_end}
+          days={vacations[vacationEmployee.employee_id]?.days ?? {}}
+          reviewUsage={vacationEmployee.vacation_usage}
+          vacation={{
+            perRoom: isPerRoomEmployee(vacationEmployee),
+            rate: isPerRoomEmployee(vacationEmployee)
+              ? vacations[vacationEmployee.employee_id]?.hourly_rate_cents ?? null
+              : vacationEmployee.pay_rate_cents,
+            previousRate: vacations[vacationEmployee.employee_id]?.hourly_rate_cents ?? null,
+          }}
+          onClose={() => setVacationEmployee(null)}
+          onApply={leave => {
+            const id = vacationEmployee.employee_id
+            const next = { ...vacations }
+            if (Object.keys(leave.days).length) next[id] = leave
+            else delete next[id]
+            setVacations(next)
+            setVerifiedIds(previous => {
+              const updated = new Set(previous)
+              updated.delete(id)
+              return updated
+            })
+            setVacationEmployee(null)
+          }}
+        />
+      )}
     </div>
   )
 }

@@ -6,11 +6,17 @@ from decimal import Decimal
 from app.models.payroll import PayrollType, PayrollStatus, AdjustmentType
 
 
+class VacationInput(BaseModel):
+    days: Dict[date, Annotated[int, Field(strict=True, ge=0, le=1440)]] = Field(max_length=31)
+    hourly_rate_cents: Optional[int] = Field(None, strict=True, gt=0, le=1000000)
+
+
 class PayrollGenerateRequest(BaseModel):
     payroll_type: PayrollType
     start_date: date
     include_inactive: bool = False
     employee_ids: Optional[List[UUID]] = None
+    vacation_by_employee: Dict[UUID, VacationInput] = Field(default_factory=dict)
     # entry_id -> paid hours as reviewed in the generate dialog
     entry_hour_overrides: Optional[Dict[str, float]] = None
     # employee_id -> rooms cleaned as reviewed in the generate dialog
@@ -147,6 +153,7 @@ class PayrollReviewEntry(BaseModel):
 
 
 class PayrollReviewEmployee(BaseModel):
+    vacation_usage: Optional[Dict[str, int]] = None
     employee_id: str
     employee_name: str
     payment_method: Optional[str] = None
@@ -201,8 +208,6 @@ class DraftHoursUpdate(BaseModel):
     changes: List[DraftDayEdit] = Field(min_length=1, max_length=31)
 
 
-class DraftVacation(BaseModel):
-    days: Dict[date, Annotated[int, Field(strict=True, ge=0, le=1440)]] = Field(max_length=31)
-    hourly_rate_cents: Optional[int] = Field(None, strict=True, gt=0, le=1000000)
+class DraftVacation(VacationInput):
     previous_days: Dict[date, int] = Field(max_length=31)
     previous_rate_cents: Optional[int] = None

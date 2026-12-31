@@ -13,6 +13,7 @@ from app.models.time_entry import TimeEntry, TimeEntryStatus
 from app.models.user import User, UserRole, UserStatus, PayRateType, PayMethod
 from app.models.company import Company
 from app.models.audit_log import AuditLog
+from app.schemas.payroll import VacationInput
 from app.models.room import HousekeepingSheet, HousekeepingSheetItem, HousekeepingSheetKind
 from app.core.query_builder import get_paginated_results, build_company_filtered_query, filter_by_status
 import uuid
@@ -523,6 +524,40 @@ async def earlier_workweek_minutes(db, company_id, employee_id, start, settings)
     return sum(sum(paid_days(e, first, last, settings).values()) for e in previous if e.clock_out_at)
 
 
+def vacation_details(change: VacationInput, start: date, end: date,
+                     per_room: bool, pay_rate_cents: int) -> Dict:
+    """Price leave separately from worked minutes, both at generation and on edits."""
+    if any(not start <= day <= end for day in change.days):
+        raise HTTPException(422, "Vacation dates must be within this pay period.")
+    days = {day.isoformat(): minutes for day, minutes in change.days.items() if minutes}
+    rate = change.hourly_rate_cents if per_room else pay_rate_cents
+    if days and (not rate or rate < 0):
+        raise HTTPException(422, "An hourly vacation rate is required.")
+    minutes = sum(days.values())
+    pay = compute_pay_cents_decimal_safe(minutes, 0, rate or 0, Decimal(1))[2]
+    return {"vacation_days": days, "vacation_minutes": minutes,
+            "vacation_rate_cents": rate if days else None, "vacation_pay_cents": pay}
+
+
+async def finalized_vacation_usage(db, company_id, employee_ids, start, end):
+    """One lookup for all reviewed employees, grouped by the year leave was taken."""
+    years = range(start.year, end.year + 1)
+    used = {uid: {str(year): 0 for year in years} for uid in employee_ids}
+    records = await db.execute(select(
+        PayrollLineItem.employee_id, PayrollLineItem.details_json["vacation_days"]
+    ).join(PayrollRun, PayrollRun.id == PayrollLineItem.payroll_run_id).where(
+        PayrollRun.company_id == company_id, PayrollLineItem.company_id == company_id,
+        PayrollLineItem.employee_id.in_(used.keys()), PayrollRun.status == PayrollStatus.FINALIZED,
+        PayrollRun.period_start_date <= date(end.year, 12, 31),
+        PayrollRun.period_end_date >= date(start.year, 1, 1),
+    ))
+    for uid, days in records:
+        for day, minutes in (days or {}).items():
+            if day[:4] in used[uid]:
+                used[uid][day[:4]] += minutes
+    return used
+
+
 async def generate_payroll_run(
     db: AsyncSession,
     company_id: UUID,
@@ -535,6 +570,7 @@ async def generate_payroll_run(
     entry_hour_overrides: Optional[Dict[str, float]] = None,
     bypass_schedule: bool = False,
     room_count_overrides: Optional[Dict[str, int]] = None,
+    vacation_by_employee: Optional[Dict[UUID, VacationInput]] = None,
 ) -> PayrollRun:
     """Generate a payroll run for a company."""
     # Get company
@@ -678,6 +714,17 @@ async def generate_payroll_run(
             detail="No employees found for payroll generation",
         )
     
+    requested = vacation_by_employee or {}
+    if requested.keys() - {employee.id for employee in employees}:
+        raise HTTPException(409, "The payroll roster changed. Review employees again.")
+    vacations = {}
+    for employee in employees:
+        if employee.id in requested:
+            vacations[employee.id] = vacation_details(
+                requested[employee.id], period_start, period_end,
+                employee.pay_method == PayMethod.PER_ROOM, resolve_pay_rate_cents(employee),
+            )
+
     # Create payroll run
     payroll_run = PayrollRun(
         id=uuid.uuid4(),
@@ -700,6 +747,8 @@ async def generate_payroll_run(
     # Process each employee
     for employee in employees:
         pay_rate_cents = resolve_pay_rate_cents(employee)
+        leave = vacations.get(employee.id, {})
+        vacation_cents = leave.get("vacation_pay_cents", 0)
 
         overtime_multiplier = employee.overtime_multiplier
         if overtime_multiplier is None:
@@ -752,12 +801,12 @@ async def generate_payroll_run(
                 overtime_multiplier=overtime_multiplier,
                 regular_pay_cents=total_pay_cents,
                 overtime_pay_cents=0,
-                total_pay_cents=total_pay_cents,
+                total_pay_cents=total_pay_cents + vacation_cents,
                 exceptions_count=0,
-                details_json={**details_json, "payment_method": employee.payment_method},
+                details_json={**details_json, **leave, "payment_method": employee.payment_method},
             )
             db.add(line_item)
-            total_gross_pay_cents += total_pay_cents
+            total_gross_pay_cents += total_pay_cents + vacation_cents
             continue
 
         # Hourly: Fetch time entries
@@ -826,16 +875,16 @@ async def generate_payroll_run(
             overtime_multiplier=overtime_multiplier,
             regular_pay_cents=regular_pay_cents,
             overtime_pay_cents=overtime_pay_cents,
-            total_pay_cents=total_pay_cents,
+            total_pay_cents=total_pay_cents + vacation_cents,
             exceptions_count=exceptions_count,
-            details_json={**details, "payment_method": employee.payment_method},
+            details_json={**details, **leave, "payment_method": employee.payment_method},
         )
         db.add(line_item)
         
         # Update totals
         total_regular_hours += Decimal(regular_minutes) / Decimal(60)
         total_overtime_hours += Decimal(overtime_minutes) / Decimal(60)
-        total_gross_pay_cents += total_pay_cents
+        total_gross_pay_cents += total_pay_cents + vacation_cents
     
     # Update payroll run totals
     payroll_run.total_regular_hours = total_regular_hours

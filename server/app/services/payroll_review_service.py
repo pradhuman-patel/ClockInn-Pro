@@ -24,6 +24,7 @@ from app.services.payroll_schedule_service import (
 )
 from app.services.payroll_service import (
     paid_days,
+    finalized_vacation_usage,
     earlier_workweek_minutes,
     compute_pay_period,
     compute_per_room_pay_cents,
@@ -114,6 +115,11 @@ async def build_payroll_review_preview(
     result = await db.execute(query.order_by(User.name.asc()))
     employees = list(result.scalars().all())
 
+    usage = {}
+    if company_settings.get("fixed_vacation_allowance"):
+        usage = await finalized_vacation_usage(
+            db, company.id, [e.id for e in employees], period_start, period_end
+        )
     employee_rows: List[Dict[str, Any]] = []
     for employee in employees:
         pay_rate_cents = resolve_pay_rate_cents(employee)
@@ -139,6 +145,7 @@ async def build_payroll_review_preview(
                 {
                     "employee_id": str(employee.id),
                     "employee_name": employee.name,
+                    "vacation_usage": usage.get(employee.id),
                     "payment_method": employee.payment_method,
                     "pay_method": PayMethod.PER_ROOM.value,
                     "pay_rate_cents": pay_rate_cents,
@@ -208,6 +215,7 @@ async def build_payroll_review_preview(
             {
                 "employee_id": str(employee.id),
                 "employee_name": employee.name,
+                "vacation_usage": usage.get(employee.id),
                 "payment_method": employee.payment_method,
                 "pay_method": PayMethod.HOURLY.value,
                 "pay_rate_cents": pay_rate_cents,

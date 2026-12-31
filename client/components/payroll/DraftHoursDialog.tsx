@@ -4,19 +4,24 @@ import { useEffect, useRef, useState } from 'react'
 import { eachDayOfInterval, format, parseISO } from 'date-fns'
 import api from '@/lib/api'
 
-interface Props {
-  runId: string
-  itemId: string
+export type ReviewVacation = {
+  days: Record<string, number>
+  hourly_rate_cents: number | null
+}
+
+type Props = {
   name: string
   start: string
   end: string
   vacation?: { rate: number | null; previousRate: number | null; perRoom: boolean }
   days: Record<string, number>
   onClose: () => void
-  onSaved: () => void
-}
+} & (
+  | { runId: string; itemId: string; onSaved: () => void; onApply?: never; reviewUsage?: never }
+  | { runId?: never; itemId?: never; onSaved?: never; onApply: (value: ReviewVacation) => void; reviewUsage?: Record<string, number> | null }
+)
 
-export default function DraftHoursDialog({ runId, itemId, name, start, end, days, vacation, onClose, onSaved }: Props) {
+export default function DraftHoursDialog({ runId, itemId, name, start, end, days, vacation, onClose, onSaved, onApply, reviewUsage }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [values, setValues] = useState<Record<string, string>>({})
   const [saving, setSaving] = useState(false)
@@ -31,12 +36,15 @@ export default function DraftHoursDialog({ runId, itemId, name, start, end, days
   const [usageError, setUsageError] = useState(false)
   const [rate, setRate] = useState(vacation?.rate ? (vacation.rate / 100).toFixed(2) : '')
   const vacationPath = `/admin/payroll/runs/${runId}/items/${itemId}/vacation`
-  const isVacation = !!vacation
+  const isVacation = !!vacation && !!runId
   useEffect(() => {
     if (!isVacation) return
     api.get(vacationPath).then(res => setUsage(res.data)).catch(() => setUsageError(true))
   }, [isVacation, vacationPath])
 
+  const visibleUsage = onApply
+    ? reviewUsage && { annual_hours: 40, used_minutes: reviewUsage }
+    : usage
   const dates = eachDayOfInterval({ start: parseISO(start), end: parseISO(end) })
   const changes = Object.entries(values).map(([day, value]) => ({
     day, previous_minutes: days[day] ?? 0, minutes: Math.round(Number(value) * 60),
@@ -51,6 +59,17 @@ export default function DraftHoursDialog({ runId, itemId, name, start, end, days
 
   async function save() {
     if (saving || !dirty) return
+    if (vacation && total > 0 && !cents) {
+      setError('Set an hourly rate before adding vacation.')
+      return
+    }
+    if (onApply) {
+      onApply({
+        days: Object.fromEntries(Object.entries(updated).filter(([, minutes]) => minutes > 0)),
+        hourly_rate_cents: total ? cents : null,
+      })
+      return
+    }
     setSaving(true)
     setError('')
     try {
@@ -76,11 +95,11 @@ export default function DraftHoursDialog({ runId, itemId, name, start, end, days
       <form className="flex max-h-[88dvh] flex-col" onSubmit={event => { event.preventDefault(); void save() }}>
         <header className="border-b border-border p-4">
           <h2 id="hours-title" className="font-semibold">{vacation ? 'Vacation hours' : 'Edit hours'} · {name}</h2>
-          <p className="mt-1 text-sm text-foreground-muted">Enter paid hours as decimals (7.5 = 7h 30m). Changes apply to this draft only. Original punches stay unchanged.</p>
+          <p className="mt-1 text-sm text-foreground-muted">Enter paid hours as decimals (7.5 = 7h 30m). {onApply ? 'Vacation is saved when you generate payroll.' : 'Changes apply to this draft only. Original punches stay unchanged.'}</p>
           {vacation && (
             <div className="mt-2 space-y-1 text-sm">
-              {usage && Object.entries(usage.used_minutes).map(([year, minutes]) => (
-                <p key={year}>{year} · {(minutes / 60).toFixed(2)} of {usage.annual_hours} hours used in finalized payroll</p>
+              {visibleUsage && Object.entries(visibleUsage.used_minutes).map(([year, minutes]) => (
+                <p key={year}>{year} · {(minutes / 60).toFixed(2)} of {visibleUsage.annual_hours} hours used in finalized payroll</p>
               ))}
               {usageError && <p>Annual usage unavailable. You can still enter vacation.</p>}
               <p className="text-foreground-muted">Vacation is paid separately and does not count toward overtime.</p>
@@ -112,7 +131,7 @@ export default function DraftHoursDialog({ runId, itemId, name, start, end, days
           {error && <p role="alert" className="text-sm text-danger">{error}</p>}
           <div className="flex justify-end gap-3 text-sm">
             <button type="button" disabled={saving} onClick={onClose} className="rounded-md border border-border px-4 py-2">Cancel</button>
-            <button disabled={saving || !dirty} className="rounded-md bg-accent px-4 py-2 font-semibold text-white disabled:opacity-50">{saving ? 'Saving…' : vacation ? 'Save vacation' : 'Save hours'}</button>
+            <button disabled={saving || !dirty} className="rounded-md bg-accent px-4 py-2 font-semibold text-white disabled:opacity-50">{saving ? 'Saving…' : onApply ? (total ? 'Apply vacation' : 'Remove vacation') : vacation ? 'Save vacation' : 'Save hours'}</button>
           </div>
         </footer>
       </form>

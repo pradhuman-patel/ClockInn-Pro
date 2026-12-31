@@ -320,3 +320,93 @@ def test_vacation_report_exports():
     assert generate_payroll_report_pdf(*args).startswith(b"%PDF")
     workbook = load_workbook(generate_payroll_excel_report(*args))
     assert list(workbook["Vacation"].values)[1] == ("Example", 8, 20, 160)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("tracking", [False, True])
+@pytest.mark.parametrize("worked", [False, True])
+async def test_generate_with_review_vacation(tracking, worked):
+    from uuid import uuid4
+    from fastapi import HTTPException
+    from sqlalchemy import select
+    from sqlalchemy.ext.asyncio import AsyncSession
+    from app.api.v1.endpoints.payroll import generate_payroll_endpoint, edit_draft_vacation
+    from app.core.database import engine
+    from app.models.company import Company
+    from app.models.payroll import PayrollRun, PayrollType
+    from app.models.time_entry import TimeEntry
+    from app.models.user import PayMethod, User, UserRole
+    from app.schemas.payroll import DraftVacation, PayrollGenerateRequest
+    from app.services.payroll_review_service import build_payroll_review_preview
+
+    cid, admin, hourly, rooms = [uuid4() for _ in range(4)]
+    start = date(2024, 1, 1)
+    try:
+        async with engine.connect() as conn:
+            tx = await conn.begin()
+            async with AsyncSession(bind=conn, join_transaction_mode="create_savepoint", expire_on_commit=False) as db:
+                company = Company(id=cid, slug=cid.hex, name="Vacation test",
+                                  settings_json={"timezone": "UTC", "fixed_vacation_allowance": tracking})
+                db.add(company)
+                await db.flush()
+                for uid, role in [(admin, UserRole.ADMIN), (hourly, UserRole.FRONTDESK), (rooms, UserRole.HOUSEKEEPING)]:
+                    db.add(User(id=uid, company_id=cid, email=f"{uid}@example.org", name=role.value,
+                                password_hash="unused", role=role, pay_rate_cents=1200 if uid == rooms else 2000,
+                                payment_method="Cash" if uid == rooms else "Direct Deposit",
+                                pay_method=PayMethod.PER_ROOM if uid == rooms else PayMethod.HOURLY))
+                await db.flush()
+                shifts = []
+                if worked:
+                    for day in range(2, 7):
+                        begin = datetime(2024, 1, day, 8, tzinfo=UTC)
+                        shifts.append((begin, begin + timedelta(hours=9)))
+                        db.add(TimeEntry(company_id=cid, employee_id=hourly, clock_in_at=begin,
+                                         clock_out_at=shifts[-1][1], status=TimeEntryStatus.CLOSED))
+                    await db.flush()
+                actor = await db.get(User, admin)
+                preview = await build_payroll_review_preview(db, company, PayrollType.WEEKLY, start, bypass_schedule=True)
+                assert len(preview["employees"]) == 2
+                for employee in preview["employees"]:
+                    assert employee["vacation_usage"] == ({"2024": 0} if tracking else None)
+
+                def request(leave):
+                    return PayrollGenerateRequest.model_validate({
+                        "payroll_type": "WEEKLY", "start_date": start.isoformat(), "bypass_schedule": True,
+                        "vacation_by_employee": leave, "room_count_overrides": {str(rooms): 2},
+                    })
+
+                for invalid in [
+                    {str(hourly): {"days": {"2024-01-08": 30}}},
+                    {str(rooms): {"days": {"2024-01-01": 30}}},
+                    {str(uuid4()): {"days": {"2024-01-01": 60}}},
+                ]:
+                    with pytest.raises(HTTPException) as rejected:
+                        await generate_payroll_endpoint(request(invalid), actor, db)
+                    assert rejected.value.status_code in (409, 422)
+                assert not await db.scalar(select(PayrollRun.id).where(PayrollRun.company_id == cid))
+                result = await generate_payroll_endpoint(request({
+                    str(hourly): {"days": {"2024-01-01": 480}, "hourly_rate_cents": 2000},
+                    str(rooms): {"days": {"2024-01-03": 90}, "hourly_rate_cents": 1500},
+                }), actor, db)
+                lines = {line.employee_id: line for line in result.line_items}
+                wages = 95000 if worked else 0  # 40h at $20 plus 5h at $30
+                assert result.total_regular_hours == (40 if worked else 0)
+                assert result.total_overtime_hours == (5 if worked else 0)
+                assert result.total_rooms_cleaned == 2
+                assert sum(row.details_json["vacation_pay_cents"] for row in lines.values()) == 18250
+                by_method = {row.details_json["payment_method"]: row.total_pay_cents for row in lines.values()}
+                assert by_method == {"Cash": 4650, "Direct Deposit": wages + 16000}
+                assert sum(by_method.values()) == result.total_gross_pay_cents
+                assert lines[rooms].total_pay_cents == 2400 + 2250
+                assert lines[rooms].details_json["vacation_minutes"] == 90
+                assert result.total_gross_pay_cents == wages + 20650
+                await edit_draft_vacation(result.id, lines[hourly].id, DraftVacation(
+                    days={start: 240}, previous_days={start: 480}, previous_rate_cents=2000
+                ), actor, db)
+                assert (await db.get(PayrollRun, result.id)).total_gross_pay_cents == wages + 12650
+                punches = await db.execute(select(TimeEntry.clock_in_at, TimeEntry.clock_out_at)
+                                           .where(TimeEntry.company_id == cid).order_by(TimeEntry.clock_in_at))
+                assert punches.all() == shifts
+            await tx.rollback()
+    finally:
+        await engine.dispose()

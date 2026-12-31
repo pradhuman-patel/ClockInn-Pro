@@ -236,6 +236,7 @@ export default function AdminPayrollPage() {
         include_inactive: data.include_inactive,
         entry_hour_overrides: data.entry_hour_overrides || undefined,
         room_count_overrides: data.room_count_overrides || undefined,
+        vacation_by_employee: data.vacation_by_employee,
         bypass_schedule: Boolean(data.bypass_schedule),
       })
       setShowGenerateForm(false)
