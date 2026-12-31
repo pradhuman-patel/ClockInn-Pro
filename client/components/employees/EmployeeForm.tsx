@@ -18,12 +18,13 @@ export const EMPLOYEE_ROLE_OPTIONS = [
 
 export const PAY_METHOD_OPTIONS = [
   { value: 'HOURLY', label: 'Hourly' },
+  { value: 'SALARIED', label: 'Salaried' },
   { value: 'PER_ROOM', label: 'Per room' },
 ] as const
 
 export type PayMethodValue = (typeof PAY_METHOD_OPTIONS)[number]['value']
 
-const payMethodEnum = z.enum(['HOURLY', 'PER_ROOM'])
+const payMethodEnum = z.enum(['HOURLY', 'PER_ROOM', 'SALARIED'])
 
 const roleEnum = z.enum([
   'MAINTENANCE',
@@ -69,6 +70,9 @@ export const createEmployeeSchema = z
     pay_rate: optionalPayRate,
   })
   .superRefine((data, ctx) => {
+    if (data.pay_method === 'SALARIED' && !(Number(data.pay_rate) > 0)) {
+      ctx.addIssue({ code: 'custom', path: ['pay_rate'], message: 'Enter the fixed salary per pay period' })
+    }
     if (data.pay_method === 'PER_ROOM' && data.role !== 'HOUSEKEEPING') {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
@@ -98,6 +102,9 @@ export const editEmployeeSchema = z
     pay_rate: z.string().optional(),
   })
   .superRefine((data, ctx) => {
+    if (data.pay_method === 'SALARIED' && !(Number(data.pay_rate) > 0)) {
+      ctx.addIssue({ code: 'custom', path: ['pay_rate'], message: 'Enter the fixed salary per pay period' })
+    }
     if (data.pay_method === 'PER_ROOM' && data.role && data.role !== 'HOUSEKEEPING') {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
@@ -125,6 +132,7 @@ interface EmployeeFormProps {
   showActions?: boolean
   /** Watched pay_method for dynamic rate labels */
   payMethod?: PayMethodValue
+  clearPayRate: () => void
   /** Watched role — Per room is only offered for Housekeeping */
   role?: string
 }
@@ -172,6 +180,7 @@ export default function EmployeeForm({
   cancelLabel = 'Cancel',
   showActions = true,
   payMethod = 'HOURLY',
+  clearPayRate,
   role,
 }: EmployeeFormProps) {
   const isCreate = mode === 'create'
@@ -179,13 +188,14 @@ export default function EmployeeForm({
   const editErrors = errors as FieldErrors<EditEmployeeFormValues>
   const isHousekeeping = role === 'HOUSEKEEPING'
   const isPerRoom = isHousekeeping && payMethod === 'PER_ROOM'
-  const payRateLabel = isPerRoom ? 'Per-room rate' : 'Hourly pay rate'
-  const payRateHint = isPerRoom
+  const salaried = payMethod === 'SALARIED'
+  const payRateLabel = salaried ? 'Salary per pay period ($)' : isPerRoom ? 'Per-room rate' : 'Hourly pay rate'
+  const payRateHint = salaried ? 'Fixed amount regardless of hours worked' : isPerRoom
     ? 'Dollars per room cleaned (optional)'
     : 'Dollars per hour (optional)'
   const payMethodOptions = isHousekeeping
     ? PAY_METHOD_OPTIONS
-    : PAY_METHOD_OPTIONS.filter((opt) => opt.value === 'HOURLY')
+    : PAY_METHOD_OPTIONS.filter((opt) => opt.value !== 'PER_ROOM')
 
   return (
     <div className="space-y-5">
@@ -316,15 +326,11 @@ export default function EmployeeForm({
 
         <FormField
           label="Pay basis"
-          hint={
-            isHousekeeping
-              ? 'Housekeeping can be paid hourly or per room'
-              : 'Per room is only available for Housekeeping'
-          }
           error={isCreate ? createErrors.pay_method?.message : editErrors.pay_method?.message}
         >
           <Select
-            {...register('pay_method')}
+            aria-label="Pay basis"
+            {...register('pay_method', { onChange: clearPayRate })}
             error={!!(isCreate ? createErrors.pay_method : editErrors.pay_method)}
           >
             {payMethodOptions.map((opt) => (
@@ -346,14 +352,17 @@ export default function EmployeeForm({
 
         <FormField
           label={payRateLabel}
+          required={salaried}
           hint={payRateHint}
           error={isCreate ? createErrors.pay_rate?.message : editErrors.pay_rate?.message}
         >
           <Input
+            aria-label={payRateLabel}
             {...register('pay_rate')}
             type="number"
             step="0.01"
-            min="0"
+            min={salaried ? "0.01" : "0"}
+            required={salaried}
             error={!!(isCreate ? createErrors.pay_rate : editErrors.pay_rate)}
             placeholder="0.00"
           />
@@ -406,7 +415,7 @@ export default function EmployeeForm({
 export function toCreatePayload(data: CreateEmployeeFormValues) {
   const role = data.role
   const payMethod =
-    role === 'HOUSEKEEPING' ? data.pay_method || 'HOURLY' : 'HOURLY'
+    role !== 'HOUSEKEEPING' && data.pay_method === 'PER_ROOM' ? 'HOURLY' : data.pay_method || 'HOURLY'
   const payload: Record<string, unknown> = {
     name: data.name.trim(),
     email: data.email.trim(),
@@ -429,7 +438,7 @@ export function toCreatePayload(data: CreateEmployeeFormValues) {
 export function toUpdatePayload(data: EditEmployeeFormValues) {
   const role = data.role
   const payMethod =
-    role === 'HOUSEKEEPING' ? data.pay_method || 'HOURLY' : 'HOURLY'
+    role !== 'HOUSEKEEPING' && data.pay_method === 'PER_ROOM' ? 'HOURLY' : data.pay_method || 'HOURLY'
   const payload: Record<string, unknown> = {
     name: data.name.trim(),
     status: data.status,
@@ -451,6 +460,7 @@ export function toUpdatePayload(data: EditEmployeeFormValues) {
 }
 
 export function payMethodLabel(method?: string | null) {
+  if (method === 'SALARIED') return 'Salaried'
   if (method === 'PER_ROOM') return 'Per room'
   return 'Hourly'
 }
@@ -458,9 +468,11 @@ export function payMethodLabel(method?: string | null) {
 export function formatPayRateDisplay(rate: number | null | undefined, method?: string | null) {
   if (rate == null) return '—'
   const amount = `$${rate.toFixed(2)}`
+  if (method === 'SALARIED') return `${amount}/period`
   return method === 'PER_ROOM' ? `${amount}/room` : `${amount}/hr`
 }
 
 export function payRateHintLabel(method?: string | null) {
+  if (method === 'SALARIED') return 'per pay period'
   return method === 'PER_ROOM' ? 'per room' : 'per hour'
 }

@@ -107,6 +107,7 @@ export default function DeveloperCompanyPage() {
     password: '',
     pin: '',
     pay_rate: '',
+    pay_method: 'HOURLY' as 'HOURLY' | 'SALARIED',
     email_verified: true,
   })
   const [tempCredsModal, setTempCredsModal] = useState<{
@@ -178,6 +179,7 @@ export default function DeveloperCompanyPage() {
       password: '',
       pin: '',
       pay_rate: '',
+      pay_method: 'HOURLY',
       email_verified: true,
     })
   }
@@ -202,6 +204,7 @@ export default function DeveloperCompanyPage() {
         role: addUserForm.role,
         password: addUserForm.password.trim() || null,
         pin: addUserForm.pin.trim() || null,
+        pay_method: addUserForm.pay_method,
         pay_rate: addUserForm.pay_rate.trim() ? Number(addUserForm.pay_rate) : null,
         email_verified: addUserForm.email_verified,
       })
@@ -887,15 +890,29 @@ export default function DeveloperCompanyPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">Pay rate ($/hr)</label>
-                  <input
+                  <label className="block text-sm font-medium text-foreground">
+                    Pay basis
+                    <select value={addUserForm.pay_method}
+                      onChange={e => setAddUserForm(f => ({ ...f, pay_method: e.target.value === 'SALARIED' ? 'SALARIED' : 'HOURLY', pay_rate: '' }))}
+                      className="mt-1 block w-full rounded-md border border-border bg-surface px-3 py-2">
+                      <option value="HOURLY">Hourly</option>
+                      <option value="SALARIED">Salaried</option>
+                    </select>
+                  </label>
+                </div>
+                <div>
+                  <label htmlFor="tenant-rate" className="block text-sm font-medium text-slate-700 mb-1">
+                    {addUserForm.pay_method === 'SALARIED' ? 'Salary per pay period ($)' : 'Pay rate ($/hr)'}
+                  </label>
+                  <input id="tenant-rate"
                     type="number"
-                    min={0}
+                    required={addUserForm.pay_method === 'SALARIED'}
+                    min={addUserForm.pay_method === 'SALARIED' ? 0.01 : 0}
                     step="0.01"
                     value={addUserForm.pay_rate}
                     onChange={(e) => setAddUserForm((f) => ({ ...f, pay_rate: e.target.value }))}
                     className="block w-full px-3 py-2 border border-slate-300 rounded-md text-sm"
-                    placeholder="Optional"
+                    placeholder={addUserForm.pay_method === 'SALARIED' ? '0.00' : 'Optional'}
                   />
                 </div>
                 <label className="flex items-center gap-2 text-sm text-slate-700">

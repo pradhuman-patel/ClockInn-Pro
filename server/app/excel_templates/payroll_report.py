@@ -264,7 +264,9 @@ def generate_payroll_excel_report(
         row_idx = data_start + i
         per_room = _is_per_room_row(row)
         rooms = _row_rooms(row)
-        if per_room:
+        if row.get("pay_method") == "SALARIED":
+            hours_val, ot_val, rate_val = "Salary", "—", "Fixed"
+        elif per_room:
             hours_val = f"{rooms} rm" if rooms == 1 else f"{rooms} rms"
             ot_val = "—"
             rate_val = f"${float(row.get('rate', 0) or 0):,.2f}/rm"
@@ -416,6 +418,10 @@ def generate_payroll_excel_report(
         exceptions = int(row.get("exceptions", 0) or 0)
         note = f"{exceptions} exception(s)" if exceptions else ""
 
+        if row.get("pay_method") == "SALARIED":
+            _write_detail_row([employee_name, "—", "—", "—", "Fixed salary per pay period"],
+                              header_name=True, hours_format=False)
+            continue
         if _is_per_room_row(row):
             rooms_by_date = row.get("rooms_by_date") or {}
             rooms_total = _row_rooms(row)

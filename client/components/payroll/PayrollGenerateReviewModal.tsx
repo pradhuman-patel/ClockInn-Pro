@@ -36,7 +36,7 @@ type ReviewEmployee = {
   employee_name: string
   vacation_usage?: Record<string, number> | null
   payment_method?: string | null
-  pay_method?: 'HOURLY' | 'PER_ROOM'
+  pay_method?: 'HOURLY' | 'PER_ROOM' | 'SALARIED'
   pay_rate_cents: number
   overtime_multiplier: number
   rooms_cleaned?: number | null
@@ -106,6 +106,7 @@ function employeeSummaryLabel(
   drafts: Record<string, string>,
   roomsDraft: Record<string, string> = {}
 ) {
+  if (emp.pay_method === 'SALARIED') return `Salary · ${formatCurrencyFromCents(emp.pay_rate_cents)}`
   if (isPerRoomEmployee(emp)) {
     const rooms = employeeDisplayRooms(emp, roomsDraft)
     const pay = rooms * (emp.pay_rate_cents || 0)
@@ -301,7 +302,7 @@ export default function PayrollGenerateReviewModal({
   }
 
   const saveEmployeeHours = async (employee: ReviewEmployee, drafts: Record<string, string>) => {
-    if (isPerRoomEmployee(employee)) return
+    if (isPerRoomEmployee(employee) || employee.pay_method === 'SALARIED') return
     for (const entry of employee.entries) {
       const hours = entryDisplayHours(entry, drafts)
       if (hours < 0 || !Number.isFinite(hours)) {
@@ -409,7 +410,7 @@ export default function PayrollGenerateReviewModal({
 
   const handleGenerate = async () => {
     if (!allVerified || !preview) {
-      onError('Verify hours for every employee before generating')
+      onError('Verify every employee before generating')
       return
     }
     // Capture overrides synchronously before any awaits (avoid stale React state)
@@ -640,11 +641,11 @@ export default function PayrollGenerateReviewModal({
                               ? ' · open punch'
                               : ''}
                             {isPerRoomEmployee(emp) ? ' · per room' : ''}
-                            {!isPerRoomEmployee(emp) && emp.payment_method === 'Cash' ? ' · OT off' : ''}
+                            {emp.pay_method === 'HOURLY' && emp.payment_method === 'Cash' ? ' · OT off' : ''}
                           </span>
                           {minutes > 0 && (
                             <span className="mt-1 block text-xs font-medium text-foreground">
-                              Vacation · {formatHours(minutes / 60)} · {formatCurrencyFromCents(vacationPay)}
+                              Vacation · {formatHours(minutes / 60)} · {emp.pay_method === 'SALARIED' ? 'Included in salary' : formatCurrencyFromCents(vacationPay)}
                             </span>
                           )}
                         </span>
@@ -672,10 +673,12 @@ export default function PayrollGenerateReviewModal({
                         <div className="space-y-3 border-t border-slate-100 bg-surface px-4 py-4">
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <p className="text-sm text-slate-600">
-                              {isPerRoomEmployee(emp)
+                              {emp.pay_method === 'SALARIED'
+                                ? 'Fixed pay for this period'
+                                : isPerRoomEmployee(emp)
                                 ? employeeSummaryLabel(emp, hoursDraft, roomsDraft)
                                 : `${employeeSummaryLabel(emp, hoursDraft, roomsDraft)} worked`}
-                              {minutes > 0 && !isPerRoomEmployee(emp) &&
+                              {minutes > 0 && emp.pay_method === 'HOURLY' &&
                                 ` · ${formatHours(employeeDisplayHours(emp, hoursDraft) + minutes / 60)} paid`}
                             </p>
                             <button
@@ -698,7 +701,7 @@ export default function PayrollGenerateReviewModal({
                                   ? 'Saving…'
                                   : isPerRoomEmployee(emp)
                                     ? 'Verify rooms'
-                                    : 'Verify hours'}
+                                    : emp.pay_method === 'SALARIED' ? 'Verify salary' : 'Verify hours'}
                             </button>
                           </div>
 
@@ -740,7 +743,7 @@ export default function PayrollGenerateReviewModal({
                                 verify.
                               </p>
                             </div>
-                          ) : emp.entries.length === 0 ? (
+                          ) : emp.pay_method === 'SALARIED' ? null : emp.entries.length === 0 ? (
                             <p className="rounded-lg border border-dashed border-border bg-slate-50 px-4 py-6 text-center text-sm text-slate-500">
                               No time entries in this period. Verify if zero hours is correct.
                             </p>
@@ -855,6 +858,7 @@ export default function PayrollGenerateReviewModal({
           reviewUsage={vacationEmployee.vacation_usage}
           vacation={{
             minutes: vacations[vacationEmployee.employee_id]?.total_minutes,
+            salaried: vacationEmployee.pay_method === 'SALARIED',
             perRoom: isPerRoomEmployee(vacationEmployee),
             rate: isPerRoomEmployee(vacationEmployee)
               ? vacations[vacationEmployee.employee_id]?.hourly_rate_cents ?? null

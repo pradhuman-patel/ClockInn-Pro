@@ -476,7 +476,9 @@ def generate_payroll_report_pdf(
         total_pay = float(row.get("total_pay", 0) or 0)
         per_room = _is_per_room_row(row)
         rooms = _row_rooms(row)
-        if per_room:
+        if row.get("pay_method") == "SALARIED":
+            hours_cell, ot_cell, rate_cell = "Salary", "—", "Fixed"
+        elif per_room:
             hours_cell = f"{rooms} rm" if rooms == 1 else f"{rooms} rms"
             ot_cell = "—"
             rate_cell = f"${float(row.get('rate', 0) or 0):,.2f}/rm"

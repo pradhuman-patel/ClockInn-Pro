@@ -797,7 +797,7 @@ async def update_draft_payment_method(
     if details.get("cash_payment"):
         raise HTTPException(409, "A payment has already been recorded.")
     previous = details.get("payment_method")
-    hourly = details.get("pay_method") != "PER_ROOM"
+    hourly = details.get("pay_method", "HOURLY") == "HOURLY"
     is_cash = change.payment_method == "Cash"
     if change.cash_overtime_enabled is not None and (not hourly or not is_cash or previous != "Cash"):
         raise HTTPException(409, "Refresh payroll and select a cash hourly employee to change overtime.")
@@ -896,7 +896,7 @@ async def edit_draft_vacation(
             or details.get("vacation_rate_cents") != change.previous_rate_cents):
         raise HTTPException(409, "Vacation changed. Refresh the draft before editing.")
     leave = vacation_details(change, run.period_start_date, run.period_end_date,
-                             details.get("pay_method") == "PER_ROOM", item.pay_rate_cents)
+                             details.get("pay_method", "HOURLY"), item.pay_rate_cents)
     if before and change.total_minutes == before_minutes:
         # A rate-only edit must not move legacy leave between calendar years.
         leave["vacation_days"] = before

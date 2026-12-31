@@ -155,12 +155,25 @@ async def list_employee_user_responses(
     ]
 
 
+def _validate_salary(data, user=None):
+    previous = user.pay_method if user else None
+    method = data.pay_method or previous
+    if user and method != previous and PayMethod.SALARIED in (method, previous) and data.pay_rate is None:
+        raise HTTPException(422, "Enter a new rate when changing to or from salary.")
+    if method == PayMethod.SALARIED and (not user or data.pay_rate is not None):
+        from decimal import Decimal
+        cents = Decimal(str(data.pay_rate or 0)) * 100
+        if not 0 < cents <= 2147483647 or cents != cents.to_integral_value():
+            raise HTTPException(422, "Enter a positive salary per pay period with up to two decimal places.")
+
+
 async def create_employee(
     db: AsyncSession,
     company_id: UUID,
     data: UserCreate,
 ) -> User:
     """Create a new employee."""
+    _validate_salary(data)
     import secrets
     from app.core.security import create_password_setup_token
     from app.services.email_service import email_service
@@ -309,6 +322,7 @@ async def create_tenant_user_as_developer(
 
     Returns (user, temp_password_or_none, password_setup_email_sent).
     """
+    _validate_salary(data)
     import secrets
     from app.core.config import settings
     from app.core.security import create_password_setup_token, hash_password_setup_jti
@@ -500,6 +514,7 @@ async def update_employee(
     old_role = user.role
 
     effective_role = data.role if data.role is not None else user.role
+    _validate_salary(data, user)
     effective_pay_method = data.pay_method if data.pay_method is not None else user.pay_method
     if effective_pay_method == PayMethod.PER_ROOM and effective_role != UserRole.HOUSEKEEPING:
         raise HTTPException(
@@ -652,6 +667,7 @@ async def update_user_developer(
         )
     company_id = user.company_id
 
+    _validate_salary(data, user)
     if data.name is not None:
         user.name = data.name
     if data.email is not None:
@@ -732,7 +748,7 @@ async def update_user_developer(
     if data.pay_method is not None:
         user.pay_method = data.pay_method
     # Per room is Housekeeping-only
-    if user.role != UserRole.HOUSEKEEPING:
+    if user.role != UserRole.HOUSEKEEPING and user.pay_method == PayMethod.PER_ROOM:
         user.pay_method = PayMethod.HOURLY
 
     try:

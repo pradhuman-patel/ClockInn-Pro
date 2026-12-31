@@ -11,6 +11,7 @@ interface Employee {
   status: 'active' | 'inactive'
   has_pin: boolean
   pay_rate: number | null
+  pay_method?: string | null
   preferred_name?: string | null
   job_role?: string | null
   created_at: string
@@ -121,6 +122,7 @@ export const EmployeeRow = React.memo<EmployeeRowProps>(
         </td>
         <td className="px-4 py-3.5 align-middle text-center text-sm font-medium text-slate-800 tabular-nums">
           {employee.pay_rate != null ? `$${employee.pay_rate.toFixed(2)}` : '—'}
+          {employee.pay_method === 'SALARIED' && <span className="text-xs text-foreground-muted"> / period</span>}
         </td>
         <td className="px-4 py-3.5 align-middle text-center text-xs text-slate-500">
           {employee.last_punch_at
@@ -170,6 +172,7 @@ export const EmployeeRow = React.memo<EmployeeRowProps>(
       prevProps.employee.status === nextProps.employee.status &&
       prevProps.employee.has_pin === nextProps.employee.has_pin &&
       prevProps.employee.pay_rate === nextProps.employee.pay_rate &&
+      prevProps.employee.pay_method === nextProps.employee.pay_method &&
       prevProps.employee.last_punch_at === nextProps.employee.last_punch_at &&
       prevProps.employee.is_clocked_in === nextProps.employee.is_clocked_in &&
       prevProps.deletingEmployee === nextProps.deletingEmployee

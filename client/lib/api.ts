@@ -291,6 +291,7 @@ export type TenantUserCreatePayload = {
   role: string
   pin?: string | null
   pay_rate?: number | null
+  pay_method?: 'HOURLY' | 'SALARIED' | 'PER_ROOM'
   email_verified?: boolean
 }
 

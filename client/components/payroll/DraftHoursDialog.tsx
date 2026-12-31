@@ -13,7 +13,7 @@ type Props = {
   name: string
   start: string
   end: string
-  vacation?: { minutes?: number; rate: number | null; previousRate: number | null; perRoom: boolean }
+  vacation?: { salaried?: boolean; minutes?: number; rate: number | null; previousRate: number | null; perRoom: boolean }
   days: Record<string, number>
   onClose: () => void
 } & (
@@ -36,7 +36,7 @@ export default function DraftHoursDialog({ runId, itemId, name, start, end, days
 
   const [usage, setUsage] = useState<{ annual_hours: number | null; used_minutes: Record<string, number> }>()
   const [usageError, setUsageError] = useState(false)
-  const [rate, setRate] = useState(vacation?.rate ? (vacation.rate / 100).toFixed(2) : '')
+  const [rate, setRate] = useState(!vacation?.salaried && vacation?.rate ? (vacation.rate / 100).toFixed(2) : '')
   const vacationPath = `/admin/payroll/runs/${runId}/items/${itemId}/vacation`
   const isVacation = !!vacation && !!runId
   useEffect(() => {
@@ -61,14 +61,14 @@ export default function DraftHoursDialog({ runId, itemId, name, start, end, days
 
   async function save() {
     if (saving || !dirty) return
-    if (vacation && total > 0 && !cents) {
+    if (vacation && !vacation.salaried && total > 0 && !cents) {
       setError('Set an hourly rate before adding vacation.')
       return
     }
     if (onApply) {
       onApply({
         total_minutes: total,
-        hourly_rate_cents: total ? cents : null,
+        hourly_rate_cents: total && cents ? cents : null,
       })
       return
     }
@@ -112,7 +112,7 @@ export default function DraftHoursDialog({ runId, itemId, name, start, end, days
                   <input type="number" min="0.01" max="10000" step="0.01" required={total > 0} disabled={saving || !total}
                     value={rate} onChange={e => setRate(e.target.value)} className="w-24 rounded-md border border-border bg-page p-2" />
                 </label>
-              ) : !rate && <p className="mt-1 text-danger">Hourly pay rate required</p>}
+              ) : !vacation.salaried && !rate && <p className="mt-1 text-danger">Hourly pay rate required</p>}
             </div>
           )}
         </header>
@@ -145,7 +145,7 @@ export default function DraftHoursDialog({ runId, itemId, name, start, end, days
           })}
         </div>
         <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-border p-4">
-          <p className="text-sm font-medium" aria-live="polite">{(total / 60).toFixed(2)} hours{vacation && ` · $${(Math.round(total * cents / 60) / 100).toFixed(2)}`}</p>
+          <p className="text-sm font-medium" aria-live="polite">{(total / 60).toFixed(2)} hours{vacation?.salaried ? ' · Included in salary' : vacation && ` · $${(Math.round(total * cents / 60) / 100).toFixed(2)}`}</p>
           {error && <p role="alert" className="order-first w-full text-sm text-danger">{error}</p>}
           <div className="ml-auto flex justify-end gap-2 text-sm">
             <button type="button" disabled={saving} onClick={onClose} className="rounded-md border border-border px-4 py-2">Cancel</button>

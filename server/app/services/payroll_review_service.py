@@ -131,23 +131,27 @@ async def build_payroll_review_preview(
             overtime_multiplier = Decimal(str(overtime_multiplier))
 
         pay_method = employee.pay_method or PayMethod.HOURLY
-        if pay_method == PayMethod.PER_ROOM or str(pay_method) == PayMethod.PER_ROOM.value:
-            rooms_cleaned, room_numbers, _rooms_by_date = await rooms_cleaned_in_period(
-                db,
-                company.id,
-                employee.id,
-                period_start,
-                period_end,
-                tz_name,
-            )
-            estimated_pay_cents = compute_per_room_pay_cents(rooms_cleaned, pay_rate_cents)
+        if pay_method in (PayMethod.PER_ROOM, PayMethod.SALARIED):
+            if pay_method == PayMethod.SALARIED:
+                rooms_cleaned, room_numbers = None, []
+                estimated_pay_cents = pay_rate_cents
+            else:
+                rooms_cleaned, room_numbers, _rooms_by_date = await rooms_cleaned_in_period(
+                    db,
+                    company.id,
+                    employee.id,
+                    period_start,
+                    period_end,
+                    tz_name,
+                )
+                estimated_pay_cents = compute_per_room_pay_cents(rooms_cleaned, pay_rate_cents)
             employee_rows.append(
                 {
                     "employee_id": str(employee.id),
                     "employee_name": employee.name,
                     "vacation_usage": usage.get(employee.id),
                     "payment_method": employee.payment_method,
-                    "pay_method": PayMethod.PER_ROOM.value,
+                    "pay_method": pay_method.value,
                     "pay_rate_cents": pay_rate_cents,
                     "overtime_multiplier": float(overtime_multiplier),
                     "rooms_cleaned": rooms_cleaned,

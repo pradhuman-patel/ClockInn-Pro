@@ -26,7 +26,7 @@ import {
   Tabs,
 } from '@/components/ui'
 
-const ROLES = ['ADMIN', 'DEVELOPER', 'MAINTENANCE', 'FRONTDESK', 'HOUSEKEEPING'] as const
+const ROLES = ['ADMIN', 'DEVELOPER', 'MAINTENANCE', 'FRONTDESK', 'HOUSEKEEPING', 'MANAGER', 'SECURITY', 'RESTAURANT'] as const
 const developerUserSchema = z.object({
   name: z.string().min(1, 'Name is required'),
   email: z.string().email('Invalid email'),
@@ -36,6 +36,7 @@ const developerUserSchema = z.object({
   verification_required: z.boolean(),
   pin: z.string().max(4).optional().or(z.literal('')),
   pay_rate: z.string().optional(),
+  pay_method: z.enum(['HOURLY', 'PER_ROOM', 'SALARIED']),
 })
 type DeveloperUserForm = z.infer<typeof developerUserSchema>
 
@@ -53,6 +54,7 @@ interface DeveloperUser {
   last_login_at: string | null
   has_pin: boolean
   pay_rate?: number
+  pay_method?: DeveloperUserForm['pay_method']
 }
 
 const USER_TABS = [
@@ -85,6 +87,7 @@ export default function DeveloperUserPage() {
       email_verified: false,
       verification_required: true,
       pin: '',
+      pay_method: 'HOURLY',
       pay_rate: '',
     },
   })
@@ -108,6 +111,7 @@ export default function DeveloperUserPage() {
           email_verified: u.email_verified,
           verification_required: u.verification_required,
           pin: '',
+          pay_method: u.pay_method ?? 'HOURLY',
           pay_rate: u.pay_rate != null ? String(u.pay_rate) : '',
         })
       } catch (e: unknown) {
@@ -122,6 +126,7 @@ export default function DeveloperUserPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId, router])
 
+  const basis = form.watch('pay_method')
   const onSubmit = async (data: DeveloperUserForm) => {
     if (!userId) return
     setSaving(true)
@@ -134,6 +139,7 @@ export default function DeveloperUserPage() {
         email_verified: data.email_verified,
         verification_required: data.verification_required,
       }
+      if (data.pay_method !== user?.pay_method) payload.pay_method = data.pay_method
       if (data.pin !== undefined && data.pin !== '') payload.pin = data.pin
       if (data.pay_rate !== undefined && data.pay_rate !== '') {
         const pr = parseFloat(data.pay_rate)
@@ -152,6 +158,7 @@ export default function DeveloperUserPage() {
         email_verified: updated.email_verified,
         verification_required: updated.verification_required,
         pin: '',
+        pay_method: updated.pay_method ?? 'HOURLY',
         pay_rate: updated.pay_rate != null ? String(updated.pay_rate) : '',
       })
     } catch (e: unknown) {
@@ -318,8 +325,15 @@ export default function DeveloperUserPage() {
                         error={!!form.formState.errors.pin}
                       />
                     </FormField>
-                    <FormField label="Pay rate (optional)" hint="Hourly rate in dollars" error={form.formState.errors.pay_rate?.message}>
-                      <Input type="number" step="0.01" min={0} {...form.register('pay_rate')} error={!!form.formState.errors.pay_rate} />
+                    <FormField label="Pay basis">
+                      <Select aria-label="Pay basis" {...form.register('pay_method', { onChange: () => form.setValue('pay_rate', '') })}>
+                        <option value="HOURLY">Hourly</option>
+                        <option value="SALARIED">Salaried</option>
+                        {form.watch('role') === 'HOUSEKEEPING' && <option value="PER_ROOM">Per room</option>}
+                      </Select>
+                    </FormField>
+                    <FormField label={basis === 'SALARIED' ? 'Salary per pay period ($)' : basis === 'PER_ROOM' ? 'Per-room rate ($)' : 'Hourly rate ($)'} error={form.formState.errors.pay_rate?.message}>
+                      <Input type="number" step="0.01" required={basis === 'SALARIED'} min={basis === 'SALARIED' ? 0.01 : 0} {...form.register('pay_rate')} error={!!form.formState.errors.pay_rate} />
                     </FormField>
 
                     <div className="flex gap-3 pt-4">

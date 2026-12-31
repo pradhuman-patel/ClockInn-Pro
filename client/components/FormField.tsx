@@ -60,16 +60,17 @@ interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
 const inputBase =
   'block w-full border border-border rounded-lg px-3 py-2 text-sm text-foreground placeholder:text-foreground-subtle bg-surface transition focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent disabled:opacity-60 disabled:cursor-not-allowed'
 
-export const Input: React.FC<InputProps> = ({ error, className = '', ...props }) => {
+export const Input = React.forwardRef<HTMLInputElement, InputProps>(function Input({ error, className = '', ...props }, ref) {
   return (
     <input
+      ref={ref}
       className={`${inputBase} ${
         error ? 'border-red-300 focus:ring-red-500' : ''
       } ${className}`}
       {...props}
     />
   )
-}
+})
 
 interface TextareaProps extends React.TextareaHTMLAttributes<HTMLTextAreaElement> {
   error?: boolean
@@ -90,9 +91,10 @@ interface SelectProps extends React.SelectHTMLAttributes<HTMLSelectElement> {
   error?: boolean
 }
 
-export const Select: React.FC<SelectProps> = ({ error, className = '', children, ...props }) => {
+export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(function Select({ error, className = '', children, ...props }, ref) {
   return (
     <select
+      ref={ref}
       className={`${inputBase} ${
         error ? 'border-red-300 focus:ring-red-500' : ''
       } ${className}`}
@@ -101,4 +103,4 @@ export const Select: React.FC<SelectProps> = ({ error, className = '', children,
       {children}
     </select>
   )
-}
+})

@@ -36,7 +36,7 @@ interface Employee {
   status: string
   pay_rate: number | null
   payment_method?: 'Cash' | 'Check' | 'Direct Deposit' | null
-  pay_method?: 'HOURLY' | 'PER_ROOM' | null
+  pay_method?: 'HOURLY' | 'PER_ROOM' | 'SALARIED' | null
   preferred_name?: string | null
   phone?: string | null
   job_role?: string | null
@@ -182,7 +182,7 @@ export default function EmployeeDetailPage() {
       pin: '',
       job_role: data.job_role || '',
       payment_method: data.payment_method ?? '',
-      pay_method: data.pay_method === 'PER_ROOM' ? 'PER_ROOM' : 'HOURLY',
+      pay_method: data.pay_method ?? 'HOURLY',
       pay_rate: data.pay_rate?.toString() || '',
     })
   }
@@ -677,11 +677,8 @@ export default function EmployeeDetailPage() {
                         hasPin={employee.has_pin}
                         submitting={updating}
                         onCancel={closeEditEmployeeForm}
-                        payMethod={
-                          editRole === 'HOUSEKEEPING'
-                            ? editPayMethod || 'HOURLY'
-                            : 'HOURLY'
-                        }
+                        payMethod={editPayMethod || 'HOURLY'}
+                        clearPayRate={() => editEmployeeForm.setValue('pay_rate', '', { shouldDirty: true })}
                         role={editRole}
                       />
                     </form>

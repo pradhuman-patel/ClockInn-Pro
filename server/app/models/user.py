@@ -44,6 +44,7 @@ class PayRateType(str, enum.Enum):
 class PayMethod(str, enum.Enum):
     HOURLY = "HOURLY"
     PER_ROOM = "PER_ROOM"
+    SALARIED = "SALARIED"
 
 
 class User(Base):

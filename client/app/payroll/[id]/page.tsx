@@ -836,7 +836,7 @@ export default function PayrollDetailsPage() {
                                 <p className="text-xs text-foreground-muted">{item.details_json?.payment_method || 'Not set'}</p>
                               )}
                               {payrollRun.status === 'DRAFT' && item.details_json?.payment_method === 'Cash' &&
-                                item.details_json.pay_method !== 'PER_ROOM' &&
+                                item.details_json.pay_method === 'HOURLY' &&
                                 item.details_json.week_blocks?.some(block => block.regular_limit !== null) && (
                                 <label className="mt-2 flex items-center gap-2 text-sm text-foreground">
                                   <input type="checkbox" disabled={busy} className="accent-accent"
@@ -851,7 +851,7 @@ export default function PayrollDetailsPage() {
                                   {minutesToHours(item.details_json.cash_straight_minutes)}h over threshold at regular rate
                                 </p>
                               )}
-                              {payrollRun.status === 'DRAFT' && item.details_json?.pay_method !== 'PER_ROOM' && (
+                              {payrollRun.status === 'DRAFT' && (item.details_json?.pay_method ?? 'HOURLY') === 'HOURLY' && (
                                 <button type="button" disabled={busy} onClick={() => setEditingHours(item)}
                                   aria-label={`Edit hours for ${item.employee_name}`}
                                   className="mt-1 block py-1 text-sm font-medium text-accent hover:underline">
@@ -867,7 +867,7 @@ export default function PayrollDetailsPage() {
                               )}
                               {!!item.details_json?.vacation_minutes && (
                                 <p className="text-xs text-foreground-muted">
-                                  Vacation · {minutesToHours(item.details_json.vacation_minutes)}h · {formatCurrency(item.details_json.vacation_pay_cents ?? 0)}
+                                  Vacation · {minutesToHours(item.details_json.vacation_minutes)}h · {item.details_json.pay_method === 'SALARIED' ? 'Included in salary' : formatCurrency(item.details_json.vacation_pay_cents ?? 0)}
                                 </p>
                               )}
                               {!item.pay_rate_cents && (
@@ -883,17 +883,18 @@ export default function PayrollDetailsPage() {
                           </div>
                         </td>
                         <td className="px-4 py-3.5 align-middle text-center text-sm tabular-nums text-slate-900">
-                          {item.details_json?.pay_method === 'PER_ROOM'
+                          {item.details_json?.pay_method === 'SALARIED' ? 'Salary' : item.details_json?.pay_method === 'PER_ROOM'
                             ? `${item.details_json.rooms_cleaned ?? 0} rm${(item.details_json.rooms_cleaned ?? 0) === 1 ? '' : 's'}`
                             : minutesToHours(item.regular_minutes)}
                         </td>
                         <td className="px-4 py-3.5 align-middle text-center text-sm tabular-nums text-slate-900">
-                          {item.details_json?.pay_method === 'PER_ROOM'
+                          {['PER_ROOM', 'SALARIED'].includes(item.details_json?.pay_method ?? '')
                             ? '—'
                             : minutesToHours(item.overtime_minutes)}
                         </td>
                         <td className="px-4 py-3.5 align-middle text-center text-sm tabular-nums text-slate-700">
                           {formatCurrency(item.pay_rate_cents)}
+                          {item.details_json?.pay_method === 'SALARIED' && <span className="text-xs text-foreground-muted">/period</span>}
                           {item.details_json?.pay_method === 'PER_ROOM' ? (
                             <span className="text-xs text-foreground-muted">/rm</span>
                           ) : null}
@@ -958,6 +959,7 @@ export default function PayrollDetailsPage() {
             days={vacationItem.details_json?.vacation_days ?? {}}
             vacation={{
               minutes: vacationItem.details_json?.vacation_minutes,
+              salaried: vacationItem.details_json?.pay_method === 'SALARIED',
               perRoom: vacationItem.details_json?.pay_method === 'PER_ROOM',
               rate: vacationItem.details_json?.pay_method === 'PER_ROOM' ? vacationItem.details_json.vacation_rate_cents ?? null : vacationItem.pay_rate_cents,
               previousRate: vacationItem.details_json?.vacation_rate_cents ?? null,

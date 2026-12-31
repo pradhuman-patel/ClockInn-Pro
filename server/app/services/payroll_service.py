@@ -532,7 +532,7 @@ async def earlier_workweek_minutes(db, company_id, employee_id, start, settings)
 
 
 def vacation_details(change: VacationInput, start: date, end: date,
-                     per_room: bool, pay_rate_cents: int) -> Dict:
+                     pay_method: str, pay_rate_cents: int) -> Dict:
     """Price leave separately from worked minutes, both at generation and on edits."""
     entries = change.days or {}
     if any(not start <= day <= end for day in entries):
@@ -541,7 +541,11 @@ def vacation_details(change: VacationInput, start: date, end: date,
     minutes = change.total_minutes if change.total_minutes is not None else sum(days.values())
     if minutes > ((end - start).days + 1) * 1440:
         raise HTTPException(422, "Vacation hours exceed the length of this pay period.")
-    rate = change.hourly_rate_cents if per_room else pay_rate_cents
+    if pay_method == PayMethod.SALARIED:
+        # Salary covers the whole period. Track leave without paying it twice.
+        return {"vacation_days": days, "vacation_minutes": minutes,
+                "vacation_rate_cents": None, "vacation_pay_cents": 0}
+    rate = change.hourly_rate_cents if pay_method == PayMethod.PER_ROOM else pay_rate_cents
     if minutes and (not rate or rate < 0):
         raise HTTPException(422, "An hourly vacation rate is required.")
     pay = compute_pay_cents_decimal_safe(minutes, 0, rate or 0, Decimal(1))[2]
@@ -738,7 +742,7 @@ async def generate_payroll_run(
         if employee.id in requested:
             vacations[employee.id] = vacation_details(
                 requested[employee.id], period_start, period_end,
-                employee.pay_method == PayMethod.PER_ROOM, resolve_pay_rate_cents(employee),
+                employee.pay_method, resolve_pay_rate_cents(employee),
             )
 
     # Create payroll run
@@ -773,38 +777,42 @@ async def generate_payroll_run(
             overtime_multiplier = Decimal(str(overtime_multiplier))
 
         pay_method = employee.pay_method or PayMethod.HOURLY
-        if pay_method == PayMethod.PER_ROOM or str(pay_method) == PayMethod.PER_ROOM.value:
-            rooms_cleaned, room_numbers, rooms_by_date = await rooms_cleaned_in_period(
-                db,
-                company_id,
-                employee.id,
-                period_start,
-                period_end,
-                company_settings["timezone"],
-            )
-            rooms_overridden = False
-            if room_count_overrides:
-                normalized_rooms = {
-                    str(k).strip().lower(): v for k, v in room_count_overrides.items()
-                }
-                emp_key = str(employee.id).strip().lower()
-                if emp_key in normalized_rooms:
-                    try:
-                        rooms_cleaned = max(0, int(normalized_rooms[emp_key]))
-                        rooms_overridden = True
-                    except (TypeError, ValueError):
-                        pass
-            total_pay_cents = compute_per_room_pay_cents(rooms_cleaned, pay_rate_cents)
-            details_json = {
-                "pay_method": PayMethod.PER_ROOM.value,
-                "rooms_cleaned": rooms_cleaned,
-                "rate_cents_per_room": pay_rate_cents,
-                "rooms_by_date": {} if rooms_overridden else rooms_by_date,
-            }
-            if rooms_overridden:
-                details_json["rooms_overridden"] = True
+        if pay_method in (PayMethod.PER_ROOM, PayMethod.SALARIED):
+            if pay_method == PayMethod.SALARIED:
+                total_pay_cents = pay_rate_cents
+                details_json = {"pay_method": PayMethod.SALARIED.value}
             else:
-                details_json["room_numbers"] = room_numbers
+                rooms_cleaned, room_numbers, rooms_by_date = await rooms_cleaned_in_period(
+                    db,
+                    company_id,
+                    employee.id,
+                    period_start,
+                    period_end,
+                    company_settings["timezone"],
+                )
+                rooms_overridden = False
+                if room_count_overrides:
+                    normalized_rooms = {
+                        str(k).strip().lower(): v for k, v in room_count_overrides.items()
+                    }
+                    emp_key = str(employee.id).strip().lower()
+                    if emp_key in normalized_rooms:
+                        try:
+                            rooms_cleaned = max(0, int(normalized_rooms[emp_key]))
+                            rooms_overridden = True
+                        except (TypeError, ValueError):
+                            pass
+                total_pay_cents = compute_per_room_pay_cents(rooms_cleaned, pay_rate_cents)
+                details_json = {
+                    "pay_method": PayMethod.PER_ROOM.value,
+                    "rooms_cleaned": rooms_cleaned,
+                    "rate_cents_per_room": pay_rate_cents,
+                    "rooms_by_date": {} if rooms_overridden else rooms_by_date,
+                }
+                if rooms_overridden:
+                    details_json["rooms_overridden"] = True
+                else:
+                    details_json["room_numbers"] = room_numbers
             line_item = PayrollLineItem(
                 id=uuid.uuid4(),
                 payroll_run_id=payroll_run.id,
@@ -1162,7 +1170,7 @@ async def update_draft_hours(db: AsyncSession, company_id: UUID, actor_id: UUID,
     if not item:
         raise HTTPException(404, "Payroll item not found.")
     details = item.details_json or {}
-    if details.get("pay_method") == "PER_ROOM" or details.get("cash_payment"):
+    if details.get("pay_method", "HOURLY") != "HOURLY" or details.get("cash_payment"):
         raise HTTPException(409, "Only unpaid hourly lines can be edited.")
     original = details.get("days") or {}
     days = dict(original)

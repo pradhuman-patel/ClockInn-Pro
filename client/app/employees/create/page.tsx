@@ -59,7 +59,7 @@ export default function CreateEmployeePage() {
   const payRate = preview.pay_rate
   const role = preview.role || 'FRONTDESK'
   const payMethod =
-    role === 'HOUSEKEEPING' ? preview.pay_method || 'HOURLY' : 'HOURLY'
+    preview.pay_method || 'HOURLY'
   const hasPin = Boolean(preview.pin && String(preview.pin).length === 4)
 
   useEffect(() => {
@@ -160,6 +160,7 @@ export default function CreateEmployeePage() {
                 onCancel={() => router.push('/employees')}
                 showActions
                 payMethod={payMethod}
+                clearPayRate={() => setValue('pay_rate', '', { shouldDirty: true })}
                 role={role}
               />
             </form>
