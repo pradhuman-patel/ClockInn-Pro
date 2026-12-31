@@ -37,6 +37,7 @@ interface PayrollLineItem {
   total_pay_cents: number
   exceptions_count: number
   details_json?: {
+    review_hours?: { regular_minutes: number; overtime_minutes: number }
     vacation_days?: Record<string, number>
     vacation_minutes?: number
     vacation_pay_cents?: number
@@ -703,7 +704,10 @@ export default function PayrollDetailsPage() {
                               ) : (
                                 <p className="text-xs text-foreground-muted">{item.details_json?.payment_method || 'Not set'}</p>
                               )}
-                              {payrollRun.status === 'DRAFT' && item.details_json?.payment_method === 'Cash' &&
+                              {item.details_json?.review_hours && (
+                                <p className="mt-1 text-xs text-foreground-muted">Manual hours</p>
+                              )}
+                              {payrollRun.status === 'DRAFT' && !item.details_json?.review_hours && item.details_json?.payment_method === 'Cash' &&
                                 item.details_json.pay_method === 'HOURLY' &&
                                 item.details_json.week_blocks?.some(block => block.regular_limit !== null) && (
                                 <label className="mt-2 flex items-center gap-2 text-sm text-foreground">
@@ -844,6 +848,7 @@ export default function PayrollDetailsPage() {
           <DraftHoursDialog runId={payrollRunId} itemId={editingHours.id} name={editingHours.employee_name}
             start={payrollRun.period_start_date} end={payrollRun.period_end_date}
             days={editingHours.details_json?.days ?? {}}
+            manualHours={!!editingHours.details_json?.review_hours}
             onClose={() => setEditingHours(null)}
             onSaved={() => {
               setEditingHours(null)

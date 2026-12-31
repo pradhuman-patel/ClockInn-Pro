@@ -487,6 +487,11 @@ def generate_payroll_excel_report(
                 )
             continue
 
+        if row.get("review_hours"):
+            mins = row["total_minutes"]
+            _write_detail_row([employee_name, "—", mins, mins / 60, "Manual payroll hours"],
+                              header_name=True)
+            continue
         days = row.get("days") or {}
         if not days:
             mins = float(row.get("total_minutes", 0) or 0)

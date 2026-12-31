@@ -15,13 +15,14 @@ type Props = {
   end: string
   vacation?: { salaried?: boolean; minutes?: number; rate: number | null; previousRate: number | null; perRoom: boolean }
   days: Record<string, number>
+  manualHours?: boolean
   onClose: () => void
 } & (
   | { runId: string; itemId: string; onSaved: () => void; onApply?: never; reviewUsage?: never }
   | { runId?: never; itemId?: never; onSaved?: never; onApply: (value: ReviewVacation) => void; reviewUsage?: Record<string, number> | null }
 )
 
-export default function DraftHoursDialog({ runId, itemId, name, start, end, days, vacation, onClose, onSaved, onApply, reviewUsage }: Props) {
+export default function DraftHoursDialog({ runId, itemId, name, start, end, days, vacation, manualHours = false, onClose, onSaved, onApply, reviewUsage }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [values, setValues] = useState<Record<string, string>>({})
   const previousMinutes = vacation?.minutes ?? Object.values(days).reduce((sum, n) => sum + n, 0)
@@ -57,7 +58,7 @@ export default function DraftHoursDialog({ runId, itemId, name, start, end, days
   const cents = Math.round(Number(rate) * 100)
   const dirty = vacation
     ? total !== previousMinutes || (vacation.perRoom && total > 0 && cents !== vacation.previousRate)
-    : changes.length > 0
+    : changes.length > 0 || manualHours
 
   async function save() {
     if (saving || !dirty) return
@@ -81,7 +82,9 @@ export default function DraftHoursDialog({ runId, itemId, name, start, end, days
           previous_days: days, previous_rate_cents: vacation.previousRate,
           hourly_rate_cents: total && cents ? cents : null,
         })
-      } else await api.put(`/admin/payroll/runs/${runId}/items/${itemId}/hours`, { changes })
+      } else await api.put(`/admin/payroll/runs/${runId}/items/${itemId}/hours`, {
+        changes, replace_review_hours: manualHours,
+      })
       onSaved()
     } catch (err: any) {
       const detail = err.response?.data?.detail
@@ -98,7 +101,10 @@ export default function DraftHoursDialog({ runId, itemId, name, start, end, days
       <form className="flex max-h-[88dvh] flex-col" onSubmit={event => { event.preventDefault(); void save() }}>
         <header className="border-b border-border p-4">
           <h2 id="hours-title" className="font-semibold">{vacation ? 'Vacation hours' : 'Edit hours'} · {name}</h2>
-          {!vacation && <p className="mt-1 text-sm text-foreground-muted">Draft only. Original punches stay unchanged.</p>}
+          {!vacation && <p className="mt-1 text-sm text-foreground-muted">
+            {manualHours ? 'Using daily hours replaces the manual regular and OT totals and recalculates overtime.'
+              : 'Draft only. Original punches stay unchanged.'}
+          </p>}
           {vacation && (
             <div className="space-y-1 text-sm empty:hidden">
               {visibleUsage && Object.entries(visibleUsage.used_minutes).map(([year, minutes]) => (
@@ -149,7 +155,7 @@ export default function DraftHoursDialog({ runId, itemId, name, start, end, days
           {error && <p role="alert" className="order-first w-full text-sm text-danger">{error}</p>}
           <div className="ml-auto flex justify-end gap-2 text-sm">
             <button type="button" disabled={saving} onClick={onClose} className="rounded-md border border-border px-4 py-2">Cancel</button>
-            <button disabled={saving || !dirty} className="rounded-md bg-accent px-4 py-2 font-semibold text-white disabled:opacity-50">{saving ? 'Saving…' : onApply ? (!total && dirty ? 'Remove' : 'Apply') : 'Save'}</button>
+            <button disabled={saving || !dirty} className="rounded-md bg-accent px-4 py-2 font-semibold text-white disabled:opacity-50">{saving ? 'Saving…' : manualHours ? 'Use daily hours' : onApply ? (!total && dirty ? 'Remove' : 'Apply') : 'Save'}</button>
           </div>
         </footer>
       </form>

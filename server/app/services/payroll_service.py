@@ -13,7 +13,7 @@ from app.models.time_entry import TimeEntry, TimeEntryStatus
 from app.models.user import User, UserRole, UserStatus, PayRateType, PayMethod
 from app.models.company import Company
 from app.models.audit_log import AuditLog
-from app.schemas.payroll import VacationInput
+from app.schemas.payroll import ReviewHours, VacationInput
 from app.models.room import HousekeepingSheet, HousekeepingSheetItem, HousekeepingSheetKind
 from app.core.query_builder import get_paginated_results, build_company_filtered_query, filter_by_status
 import uuid
@@ -578,6 +578,30 @@ async def finalized_vacation_usage(db, company_id, employee_ids, start, end):
     return used
 
 
+def review_minutes(entries, entry_hour_overrides):
+    """Convert payroll-only edits to whole minutes for both preview and generation."""
+    if not entry_hour_overrides:
+        return {}
+    hours = {str(k).strip().lower(): v for k, v in entry_hour_overrides.items()}
+    return {
+        str(entry.id): max(0, round(hours[str(entry.id)] * 60))
+        for entry in entries if str(entry.id) in hours
+    }
+
+
+def manual_cash_review(details, regular_minutes, overtime_minutes):
+    """Keep the cash review for above-limit time still paid at the regular rate."""
+    if details.get("payment_method") != "Cash":
+        return 0
+    weeks = details["week_blocks"]
+    if any(week["regular_limit"] is None for week in weeks):
+        return 0
+    above = sum(max(0, w["total_minutes"] - w["regular_limit"]) for w in weeks)
+    removed = max(0, sum(w["total_minutes"] for w in weeks) - regular_minutes - overtime_minutes)
+    return max(0, above - removed - overtime_minutes,
+               regular_minutes - sum(w["regular_limit"] for w in weeks))
+
+
 async def generate_payroll_run(
     db: AsyncSession,
     company_id: UUID,
@@ -591,6 +615,7 @@ async def generate_payroll_run(
     bypass_schedule: bool = False,
     room_count_overrides: Optional[Dict[str, int]] = None,
     vacation_by_employee: Optional[Dict[UUID, VacationInput]] = None,
+    review_hours: Optional[Dict[UUID, ReviewHours]] = None,
 ) -> PayrollRun:
     """Generate a payroll run for a company."""
     # Get company
@@ -735,10 +760,17 @@ async def generate_payroll_run(
         )
     
     requested = vacation_by_employee or {}
-    if requested.keys() - {employee.id for employee in employees}:
+    manual = review_hours or {}
+    if (requested.keys() | manual.keys()) - {employee.id for employee in employees}:
         raise HTTPException(409, "The payroll roster changed. Review employees again.")
     vacations = {}
     for employee in employees:
+        change = manual.get(employee.id)
+        if change:
+            if (employee.pay_method or PayMethod.HOURLY) != PayMethod.HOURLY:
+                raise HTTPException(422, "Only hourly employees can have regular and OT overrides.")
+            if change.regular_minutes + change.overtime_minutes > ((period_end - period_start).days + 1) * 1440:
+                raise HTTPException(422, "Worked hours exceed the length of this pay period.")
         if employee.id in requested:
             vacations[employee.id] = vacation_details(
                 requested[employee.id], period_start, period_end,
@@ -843,20 +875,7 @@ async def generate_payroll_run(
             company_settings["timezone"],
         )
 
-        entry_minutes_overrides: Dict[str, int] = {}
-        if entry_hour_overrides:
-            # Accept both dashed and plain UUID string keys from the review UI
-            normalized_overrides = {
-                str(k).strip().lower(): v for k, v in entry_hour_overrides.items()
-            }
-            for entry in time_entries:
-                key = str(entry.id).strip().lower()
-                if key in normalized_overrides:
-                    try:
-                        hours_val = float(normalized_overrides[key])
-                    except (TypeError, ValueError):
-                        continue
-                    entry_minutes_overrides[str(entry.id)] = max(0, int(round(hours_val * 60)))
+        entry_minutes_overrides = review_minutes(time_entries, entry_hour_overrides)
         
         # Calculate minutes and pay
         regular_minutes, overtime_minutes, details, exceptions_count = compute_weekly_overtime_blocks(
@@ -876,6 +895,17 @@ async def generate_payroll_run(
                 "hour_overrides_applied": entry_minutes_overrides,
             }
         details = {**(details or {}), "pay_method": PayMethod.HOURLY.value}
+        change = manual.get(employee.id)
+        if change:
+            if any(entry.clock_out_at is None for entry in time_entries):
+                raise HTTPException(409, "Close open punches before overriding payroll hours.")
+            if (regular_minutes, overtime_minutes) != (change.source_regular_minutes, change.source_overtime_minutes):
+                raise HTTPException(409, "Employee hours changed. Reopen payroll review before generating.")
+            # Leave attendance, daily hours and workweek calculations intact for audit and reset.
+            regular_minutes, overtime_minutes = change.regular_minutes, change.overtime_minutes
+            details["review_hours"] = change.model_dump()
+            details["payment_method"] = employee.payment_method
+            details["cash_straight_minutes"] = manual_cash_review(details, regular_minutes, overtime_minutes)
         
         total_minutes = regular_minutes + overtime_minutes
         
@@ -1158,7 +1188,7 @@ async def delete_payroll_run(
 
 
 async def update_draft_hours(db: AsyncSession, company_id: UUID, actor_id: UUID,
-                             run_id: UUID, item_id: UUID, changes):
+                             run_id: UUID, item_id: UUID, changes, replace_review_hours=False):
     """Change paid daily minutes on a locked draft, never on attendance rows."""
     run = await db.scalar(select(PayrollRun).where(
         PayrollRun.id == run_id, PayrollRun.company_id == company_id
@@ -1176,6 +1206,8 @@ async def update_draft_hours(db: AsyncSession, company_id: UUID, actor_id: UUID,
     details = item.details_json or {}
     if details.get("pay_method", "HOURLY") != "HOURLY" or details.get("cash_payment"):
         raise HTTPException(409, "Only unpaid hourly lines can be edited.")
+    if bool(details.get("review_hours")) != replace_review_hours:
+        raise HTTPException(409, "The payroll override changed. Refresh the draft before editing hours.")
     original = details.get("days") or {}
     days = dict(original)
     edits = {}
@@ -1189,18 +1221,21 @@ async def update_draft_hours(db: AsyncSession, company_id: UUID, actor_id: UUID,
         days[key] = change.minutes
 
     details = {**details, "original_days": details.get("original_days", original)}
-    await reprice_draft_hours(db, run, lines, item, details, days)
+    previous_override = details.pop("review_hours", None)
+    await reprice_draft_hours(db, run, lines, item, details, days, previous_override)
     db.add(AuditLog(company_id=company_id, actor_user_id=actor_id, action="DRAFT_HOURS_CHANGED",
                     entity_type="payroll_line_item", entity_id=item.id,
-                    metadata_json={"run_id": str(run_id), "minutes": edits}))
+                    metadata_json={"run_id": str(run_id), "minutes": edits, "previous_override": previous_override}))
     await db.commit()
 
 
-async def reprice_draft_hours(db, run, lines, item, details, days):
+async def reprice_draft_hours(db, run, lines, item, details, days, manual=None):
     """Use the locked draft's weekly limits for hour, payment method and OT edits."""
     company_id = run.company_id
     blocks = [dict(b) for b in details.get("week_blocks", [])]
-    if not blocks or sum((details.get("days") or {}).values()) != item.total_minutes:
+    source_total = (manual["source_regular_minutes"] + manual["source_overtime_minutes"]
+                    if manual else item.total_minutes)
+    if not blocks or sum((details.get("days") or {}).values()) != source_total:
         raise HTTPException(409, "The saved daily breakdown is incomplete. Review this draft before editing.")
     # Older drafts did not store the remaining regular allowance for a partial week.
     if any("regular_limit" not in block for block in blocks):

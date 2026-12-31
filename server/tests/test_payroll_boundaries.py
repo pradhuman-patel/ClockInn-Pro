@@ -384,8 +384,26 @@ async def test_generate_with_review_vacation(tracking, worked, cash, period_tota
                 assert len(preview["employees"]) == 2
                 for employee in preview["employees"]:
                     assert employee["vacation_usage"] == ({"2024": 0} if tracking else None)
+                    if employee["pay_method"] == "HOURLY":
+                        assert employee["estimated_pay_cents"] == (0 if not worked else 90000 if cash else 95000)
                     if cash and employee["pay_method"] == "HOURLY":
                         assert (employee["regular_minutes"], employee["overtime_minutes"]) == (2700, 0)
+
+                if worked:
+                    from app.api.v1.endpoints.payroll import recalculate_payroll_review
+                    from app.schemas.payroll import PayrollReviewRequest
+
+                    row = next(e for e in preview["employees"] if e["pay_method"] == "HOURLY")
+                    edited = await recalculate_payroll_review(PayrollReviewRequest(
+                        payroll_type=PayrollType.WEEKLY, start_date=start, bypass_schedule=True,
+                        entry_hour_overrides={row["entries"][0]["id"]: 6.5},
+                    ), actor, db)
+                    changed = next(e for e in edited["employees"] if e["pay_method"] == "HOURLY")
+                    assert changed["entries"][0]["minutes"] == 390
+                    assert changed["regular_minutes"] == (2550 if cash else 2400)
+                    assert changed["overtime_minutes"] == (0 if cash else 150)
+                    assert changed["estimated_pay_cents"] == (85000 if cash else 87500)
+                    assert not await db.scalar(select(PayrollRun.id).where(PayrollRun.company_id == cid))
 
                 def request(leave):
                     return PayrollGenerateRequest.model_validate({

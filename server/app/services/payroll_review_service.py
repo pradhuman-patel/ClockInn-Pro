@@ -17,12 +17,14 @@ from app.models.company import Company
 from app.models.payroll import PayrollType
 from app.models.time_entry import TimeEntryStatus
 from app.models.user import User, UserRole, UserStatus, PayMethod
-from app.services.company_service import get_company_settings
 from app.services.payroll_schedule_service import (
     build_pay_schedule_status,
     parse_payroll_type,
 )
 from app.services.payroll_service import (
+    get_company_settings,
+    compute_pay_cents_decimal_safe,
+    review_minutes,
     paid_days,
     finalized_vacation_usage,
     earlier_workweek_minutes,
@@ -42,6 +44,7 @@ async def build_payroll_review_preview(
     start_date: date,
     include_inactive: bool = False,
     bypass_schedule: bool = False,
+    entry_hour_overrides: Optional[Dict[str, float]] = None,
 ) -> Dict[str, Any]:
     """
     List employees for a pay period with time entries and computed hours.
@@ -178,17 +181,22 @@ async def build_payroll_review_preview(
             tz_name,
         )
 
+        overrides = review_minutes(time_entries, entry_hour_overrides)
         regular_minutes, overtime_minutes, _details, exceptions_count = compute_weekly_overtime_blocks(
             time_entries,
             period_start,
             period_end,
             company_settings,
+            entry_minutes_overrides=overrides,
             straight_cash=employee.payment_method == "Cash",
             prior_week_minutes=await earlier_workweek_minutes(
                 db, company.id, employee.id, period_start, company_settings
             ),
         )
         total_minutes = regular_minutes + overtime_minutes
+        _, _, estimated_pay_cents = compute_pay_cents_decimal_safe(
+            regular_minutes, overtime_minutes, pay_rate_cents, overtime_multiplier
+        )
 
         entry_rows: List[Dict[str, Any]] = []
         for entry in sorted(
@@ -199,7 +207,9 @@ async def build_payroll_review_preview(
             clock_out_local = entry.clock_out_at.astimezone(tz) if entry.clock_out_at else None
             minutes = 0
             if entry.clock_in_at and entry.clock_out_at:
-                minutes = sum(paid_days(entry, period_start, period_end, company_settings).values())
+                minutes = sum(paid_days(
+                    entry, period_start, period_end, company_settings, overrides.get(str(entry.id))
+                ).values())
             entry_rows.append(
                 {
                     "id": str(entry.id),
@@ -226,7 +236,7 @@ async def build_payroll_review_preview(
                 "pay_rate_cents": pay_rate_cents,
                 "overtime_multiplier": float(overtime_multiplier),
                 "rooms_cleaned": None,
-                "estimated_pay_cents": None,
+                "estimated_pay_cents": estimated_pay_cents,
                 "room_numbers": [],
                 "regular_minutes": regular_minutes,
                 "overtime_minutes": overtime_minutes,

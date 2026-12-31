@@ -350,6 +350,7 @@ def payroll_run_to_report_rows(payroll_run) -> List[dict]:
                 "ot_pay": float(item.overtime_pay_cents or 0) / 100.0,
                 "total_pay": float(item.total_pay_cents or 0) / 100.0,
                 "exceptions": exceptions_count,
+                "review_hours": details.get("review_hours"),
                 "days": details.get("days") or {},
                 "rooms_by_date": details.get("rooms_by_date") or {},
                 "room_numbers": details.get("room_numbers") or [],

@@ -23,10 +23,12 @@ from app.schemas.payroll import (
     PayrollVoidRequest,
     EmployeePayrollResponse,
     PayrollReviewPreviewResponse,
+    PayrollReviewRequest,
     PayrollReviewHoursUpdate,
 )
 from app.services.payroll_service import (
     generate_payroll_run,
+    manual_cash_review,
     reprice_draft_hours,
     finalized_vacation_usage,
     vacation_details,
@@ -84,7 +86,25 @@ async def payroll_review_preview_endpoint(
     db: AsyncSession = Depends(get_db),
 ):
     """Employees + time entries for a pay period (review before generate)."""
-    from app.models.company import Company
+    request = PayrollReviewRequest(
+        payroll_type=payroll_type, start_date=start_date, include_inactive=include_inactive,
+        bypass_schedule=bypass_schedule,
+    )
+    return await _review_preview(request, current_user, db)
+
+
+@router.post("/admin/payroll/review-preview", response_model=PayrollReviewPreviewResponse)
+@handle_endpoint_errors(operation_name="recalculate_payroll_review")
+async def recalculate_payroll_review(
+    request: PayrollReviewRequest,
+    current_user: User = Depends(require_permission("payroll")),
+    db: AsyncSession = Depends(get_db),
+):
+    """Recalculate edited hours without changing closed punches or creating a run."""
+    return await _review_preview(request, current_user, db)
+
+
+async def _review_preview(request, current_user, db):
     from app.services.payroll_review_service import build_payroll_review_preview
 
     result = await db.execute(select(Company).where(Company.id == current_user.company_id))
@@ -94,10 +114,11 @@ async def payroll_review_preview_endpoint(
     return await build_payroll_review_preview(
         db,
         company,
-        payroll_type,
-        start_date,
-        include_inactive,
-        bypass_schedule=bypass_schedule,
+        request.payroll_type,
+        request.start_date,
+        request.include_inactive,
+        bypass_schedule=request.bypass_schedule,
+        entry_hour_overrides={str(key): value for key, value in request.entry_hour_overrides.items()},
     )
 
 
@@ -185,6 +206,7 @@ async def generate_payroll_endpoint(
         bypass_schedule=request.bypass_schedule,
         room_count_overrides=request.room_count_overrides,
         vacation_by_employee=request.vacation_by_employee,
+        review_hours=request.review_hours,
     )
     
     # Load line items with employees
@@ -791,6 +813,8 @@ async def update_draft_payment_method(
     is_cash = change.payment_method == "Cash"
     if change.cash_overtime_enabled is not None and (not hourly or not is_cash or previous != "Cash"):
         raise HTTPException(409, "Refresh payroll and select a cash hourly employee to change overtime.")
+    if details.get("review_hours") and change.cash_overtime_enabled is not None:
+        raise HTTPException(409, "Restore daily hours before changing automatic overtime.")
     # Older cash drafts keep their original company OT rules until explicitly changed.
     previous_ot = details.get("cash_overtime_enabled", True)
     apply_ot = change.cash_overtime_enabled
@@ -798,7 +822,11 @@ async def update_draft_payment_method(
         apply_ot = previous_ot if previous == change.payment_method else not is_cash
     if previous != change.payment_method or previous_ot != apply_ot:
         updated = {**details, "payment_method": change.payment_method}
-        if hourly and (previous == "Cash" or is_cash):
+        if details.get("review_hours"):
+            updated["cash_overtime_enabled"] = not is_cash
+            updated["cash_straight_minutes"] = manual_cash_review(updated, item.regular_minutes, item.overtime_minutes)
+            item.details_json = updated
+        elif hourly and (previous == "Cash" or is_cash):
             updated["cash_overtime_enabled"] = apply_ot
             lines = (await db.scalars(select(PayrollLineItem).where(
                 PayrollLineItem.payroll_run_id == run.id, PayrollLineItem.company_id == company_id
@@ -823,7 +851,8 @@ async def edit_draft_hours(
     db: AsyncSession = Depends(get_db),
 ):
     from app.services.payroll_service import update_draft_hours
-    await update_draft_hours(db, current_user.company_id, current_user.id, run_id, item_id, change.changes)
+    await update_draft_hours(db, current_user.company_id, current_user.id, run_id, item_id,
+                             change.changes, change.replace_review_hours)
     return {"saved": True}
 
 

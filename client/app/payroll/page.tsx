@@ -210,6 +210,7 @@ export default function AdminPayrollPage() {
         start_date: data.start_date,
         include_inactive: data.include_inactive,
         entry_hour_overrides: data.entry_hour_overrides || undefined,
+        review_hours: data.review_hours,
         room_count_overrides: data.room_count_overrides || undefined,
         vacation_by_employee: data.vacation_by_employee,
         bypass_schedule: Boolean(data.bypass_schedule),
@@ -800,7 +801,6 @@ export default function AdminPayrollPage() {
           }}
           onGenerate={onGeneratePayroll}
           onError={(message) => toast.error(message)}
-          onInfo={(message) => toast.success(message)}
         />
       </div>
     </Layout>

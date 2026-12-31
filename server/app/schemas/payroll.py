@@ -18,12 +18,21 @@ class VacationInput(BaseModel):
         return self
 
 
+class ReviewHours(BaseModel):
+    """Manual period totals and the calculated hours the reviewer saw."""
+    regular_minutes: int = Field(strict=True, ge=0)
+    overtime_minutes: int = Field(strict=True, ge=0)
+    source_regular_minutes: int = Field(strict=True, ge=0)
+    source_overtime_minutes: int = Field(strict=True, ge=0)
+
+
 class PayrollGenerateRequest(BaseModel):
     payroll_type: PayrollType
     start_date: date
     include_inactive: bool = False
     employee_ids: Optional[List[UUID]] = None
     vacation_by_employee: Dict[UUID, VacationInput] = Field(default_factory=dict)
+    review_hours: Dict[UUID, ReviewHours] = Field(default_factory=dict)
     # entry_id -> paid hours as reviewed in the generate dialog
     entry_hour_overrides: Optional[Dict[str, float]] = None
     # employee_id -> rooms cleaned as reviewed in the generate dialog
@@ -147,6 +156,14 @@ class EmployeePayrollResponse(BaseModel):
         from_attributes = True
 
 
+class PayrollReviewRequest(BaseModel):
+    payroll_type: PayrollType
+    start_date: date
+    include_inactive: bool = False
+    bypass_schedule: bool = False
+    entry_hour_overrides: Dict[UUID, Annotated[float, Field(ge=0, le=24)]] = Field(default_factory=dict)
+
+
 class PayrollReviewEntry(BaseModel):
     id: str
     clock_in_at: Optional[str] = None
@@ -215,7 +232,14 @@ class DraftDayEdit(BaseModel):
 
 
 class DraftHoursUpdate(BaseModel):
-    changes: List[DraftDayEdit] = Field(min_length=1, max_length=31)
+    changes: List[DraftDayEdit] = Field(max_length=31)
+    replace_review_hours: bool = False
+
+    @model_validator(mode="after")
+    def require_change(self):
+        if not self.changes and not self.replace_review_hours:
+            raise ValueError("Select at least one day to edit.")
+        return self
 
 
 class DraftVacation(VacationInput):
