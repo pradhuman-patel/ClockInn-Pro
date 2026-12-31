@@ -5,7 +5,7 @@ import { eachDayOfInterval, format, parseISO } from 'date-fns'
 import api from '@/lib/api'
 
 export type ReviewVacation = {
-  days: Record<string, number>
+  total_minutes: number
   hourly_rate_cents: number | null
 }
 
@@ -13,7 +13,7 @@ type Props = {
   name: string
   start: string
   end: string
-  vacation?: { rate: number | null; previousRate: number | null; perRoom: boolean }
+  vacation?: { minutes?: number; rate: number | null; previousRate: number | null; perRoom: boolean }
   days: Record<string, number>
   onClose: () => void
 } & (
@@ -24,6 +24,8 @@ type Props = {
 export default function DraftHoursDialog({ runId, itemId, name, start, end, days, vacation, onClose, onSaved, onApply, reviewUsage }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [values, setValues] = useState<Record<string, string>>({})
+  const previousMinutes = vacation?.minutes ?? Object.values(days).reduce((sum, n) => sum + n, 0)
+  const [hours, setHours] = useState(() => previousMinutes ? String(Number((previousMinutes / 60).toFixed(2))) : '')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   useEffect(() => {
@@ -49,13 +51,13 @@ export default function DraftHoursDialog({ runId, itemId, name, start, end, days
   const changes = Object.entries(values).map(([day, value]) => ({
     day, previous_minutes: days[day] ?? 0, minutes: Math.round(Number(value) * 60),
   })).filter(row => row.minutes !== row.previous_minutes)
-  const total = Object.values(days).reduce((sum, n) => sum + n, 0)
-    + changes.reduce((sum, row) => sum + row.minutes - row.previous_minutes, 0)
-
-  const updated = { ...days }
-  changes.forEach(row => { updated[row.day] = row.minutes })
+  const total = vacation
+    ? Math.round(Number(hours) * 60)
+    : previousMinutes + changes.reduce((sum, row) => sum + row.minutes - row.previous_minutes, 0)
   const cents = Math.round(Number(rate) * 100)
-  const dirty = changes.length > 0 || (vacation?.perRoom && total > 0 && cents !== vacation.previousRate)
+  const dirty = vacation
+    ? total !== previousMinutes || (vacation.perRoom && total > 0 && cents !== vacation.previousRate)
+    : changes.length > 0
 
   async function save() {
     if (saving || !dirty) return
@@ -65,7 +67,7 @@ export default function DraftHoursDialog({ runId, itemId, name, start, end, days
     }
     if (onApply) {
       onApply({
-        days: Object.fromEntries(Object.entries(updated).filter(([, minutes]) => minutes > 0)),
+        total_minutes: total,
         hourly_rate_cents: total ? cents : null,
       })
       return
@@ -75,7 +77,8 @@ export default function DraftHoursDialog({ runId, itemId, name, start, end, days
     try {
       if (vacation) {
         await api.put(vacationPath, {
-          days: updated, previous_days: days, previous_rate_cents: vacation.previousRate,
+          total_minutes: total, previous_minutes: previousMinutes,
+          previous_days: days, previous_rate_cents: vacation.previousRate,
           hourly_rate_cents: total && cents ? cents : null,
         })
       } else await api.put(`/admin/payroll/runs/${runId}/items/${itemId}/hours`, { changes })
@@ -114,7 +117,21 @@ export default function DraftHoursDialog({ runId, itemId, name, start, end, days
           )}
         </header>
         <div className="min-h-0 overflow-y-auto px-4">
-          {dates.map(date => {
+          {vacation ? (
+            <label className="flex items-center justify-between gap-3 py-4 text-sm">
+              <span>Total vacation hours
+                <span className="block text-foreground-muted">
+                  {format(dates[0], 'MMM d')} – {format(dates[dates.length - 1], 'MMM d, yyyy')}
+                </span>
+                {visibleUsage?.annual_hours && start.slice(0, 4) !== end.slice(0, 4) && (!Object.keys(days).length || total !== previousMinutes) && (
+                  <span className="block text-foreground-muted">Counts toward {end.slice(0, 4)} usage</span>
+                )}
+              </span>
+              <input type="number" inputMode="decimal" required min="0" max={dates.length * 24} step="0.01"
+                placeholder="0" disabled={saving} value={hours} onChange={e => { setHours(e.target.value); setError('') }}
+                className="w-24 rounded-md border border-border bg-page px-2 py-2 text-right" />
+            </label>
+          ) : dates.map(date => {
             const day = format(date, 'yyyy-MM-dd')
             return (
               <label key={day} className="flex items-center justify-between gap-3 border-b border-border py-2 text-sm">

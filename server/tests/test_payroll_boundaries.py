@@ -202,7 +202,8 @@ async def test_missing_rates_keep_hourly_and_room_employees_in_review_and_draft(
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("tracking", [False, True])
-async def test_draft_daily_hours_recalculate_weekly_pay_without_editing_punches(tracking):
+@pytest.mark.parametrize("period_total", [False, True])
+async def test_draft_daily_hours_recalculate_weekly_pay_without_editing_punches(tracking, period_total):
     from uuid import uuid4
     from sqlalchemy import select
     from sqlalchemy.ext.asyncio import AsyncSession
@@ -271,7 +272,8 @@ async def test_draft_daily_hours_recalculate_weekly_pay_without_editing_punches(
                 # Replace, clear, then re-enter leave without double counting.
                 for minutes, gross in [(480, 118000), (0, 102000), (2880, 198000)]:
                     revised = {MON: minutes} if minutes == 480 else (vacation.days if minutes else {})
-                    change = DraftVacation(days=revised, previous_days=line.details_json["vacation_days"],
+                    payload = {"total_minutes": minutes, "previous_minutes": line.details_json["vacation_minutes"]} if period_total else {"days": revised}
+                    change = DraftVacation(**payload, previous_days=line.details_json["vacation_days"],
                                            previous_rate_cents=line.details_json["vacation_rate_cents"])
                     await edit_draft_vacation(run.id, line.id, change, actor, db)
                     await db.refresh(run)
@@ -279,6 +281,13 @@ async def test_draft_daily_hours_recalculate_weekly_pay_without_editing_punches(
                     assert line.total_pay_cents == run.total_gross_pay_cents == gross
                     assert line.details_json["vacation_minutes"] == minutes
                     assert (run.total_regular_hours, run.total_overtime_hours) == (48, 2)
+                if period_total:
+                    assert line.details_json["vacation_days"] == {}
+                    with pytest.raises(HTTPException) as stale:
+                        await edit_draft_vacation(run.id, line.id, DraftVacation(
+                            total_minutes=0, previous_days={}, previous_minutes=480, previous_rate_cents=2000
+                        ), actor, db)
+                    assert stale.value.status_code == 409
                 reset = [DraftDayEdit(day=MON, previous_minutes=600, minutes=480)]
                 await update_draft_hours(*args, reset)
                 assert run.total_overtime_hours == 0 and run.total_gross_pay_cents == 192000
@@ -295,7 +304,8 @@ async def test_draft_daily_hours_recalculate_weekly_pay_without_editing_punches(
                     await edit_draft_vacation(run.id, line.id, vacation, actor, db)
                 assert locked.value.status_code == 409
                 usage = await vacation_usage(run.id, line.id, actor, db)
-                assert usage["used_minutes"] == ({"2026": 1920, "2027": 960} if tracking else {})
+                expected = {"2026": 0, "2027": 2880} if period_total else {"2026": 1920, "2027": 960}
+                assert usage["used_minutes"] == (expected if tracking else {})
                 run.status = PayrollStatus.VOID
                 await db.flush()
                 assert not any((await vacation_usage(run.id, line.id, actor, db))["used_minutes"].values())
@@ -325,7 +335,8 @@ def test_vacation_report_exports():
 @pytest.mark.asyncio
 @pytest.mark.parametrize("tracking", [False, True])
 @pytest.mark.parametrize("worked", [False, True])
-async def test_generate_with_review_vacation(tracking, worked):
+@pytest.mark.parametrize("period_total", [False, True])
+async def test_generate_with_review_vacation(tracking, worked, period_total):
     from uuid import uuid4
     from fastapi import HTTPException
     from sqlalchemy import select
@@ -376,6 +387,8 @@ async def test_generate_with_review_vacation(tracking, worked):
                     })
 
                 for invalid in [
+                    {str(hourly): {"total_minutes": 7 * 1440 + 1}},
+                    {str(rooms): {"total_minutes": 90}},
                     {str(hourly): {"days": {"2024-01-08": 30}}},
                     {str(rooms): {"days": {"2024-01-01": 30}}},
                     {str(uuid4()): {"days": {"2024-01-01": 60}}},
@@ -384,9 +397,13 @@ async def test_generate_with_review_vacation(tracking, worked):
                         await generate_payroll_endpoint(request(invalid), actor, db)
                     assert rejected.value.status_code in (409, 422)
                 assert not await db.scalar(select(PayrollRun.id).where(PayrollRun.company_id == cid))
+                def leave(day, minutes, rate):
+                    entry = {"total_minutes": minutes} if period_total else {"days": {day: minutes}}
+                    return {**entry, "hourly_rate_cents": rate}
+
                 result = await generate_payroll_endpoint(request({
-                    str(hourly): {"days": {"2024-01-01": 480}, "hourly_rate_cents": 2000},
-                    str(rooms): {"days": {"2024-01-03": 90}, "hourly_rate_cents": 1500},
+                    str(hourly): leave("2024-01-01", 480, 2000),
+                    str(rooms): leave("2024-01-03", 90, 1500),
                 }), actor, db)
                 lines = {line.employee_id: line for line in result.line_items}
                 wages = 95000 if worked else 0  # 40h at $20 plus 5h at $30
@@ -401,7 +418,8 @@ async def test_generate_with_review_vacation(tracking, worked):
                 assert lines[rooms].details_json["vacation_minutes"] == 90
                 assert result.total_gross_pay_cents == wages + 20650
                 await edit_draft_vacation(result.id, lines[hourly].id, DraftVacation(
-                    days={start: 240}, previous_days={start: 480}, previous_rate_cents=2000
+                    total_minutes=240, previous_minutes=480,
+                    previous_days={} if period_total else {start: 480}, previous_rate_cents=2000
                 ), actor, db)
                 assert (await db.get(PayrollRun, result.id)).total_gross_pay_cents == wages + 12650
                 punches = await db.execute(select(TimeEntry.clock_in_at, TimeEntry.clock_out_at)

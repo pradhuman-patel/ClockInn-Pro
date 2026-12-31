@@ -936,6 +936,7 @@ export default function PayrollDetailsPage() {
             start={payrollRun.period_start_date} end={payrollRun.period_end_date}
             days={vacationItem.details_json?.vacation_days ?? {}}
             vacation={{
+              minutes: vacationItem.details_json?.vacation_minutes,
               perRoom: vacationItem.details_json?.pay_method === 'PER_ROOM',
               rate: vacationItem.details_json?.pay_method === 'PER_ROOM' ? vacationItem.details_json.vacation_rate_cents ?? null : vacationItem.pay_rate_cents,
               previousRate: vacationItem.details_json?.vacation_rate_cents ?? null,

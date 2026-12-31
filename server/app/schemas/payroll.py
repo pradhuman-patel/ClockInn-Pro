@@ -7,8 +7,15 @@ from app.models.payroll import PayrollType, PayrollStatus, AdjustmentType
 
 
 class VacationInput(BaseModel):
-    days: Dict[date, Annotated[int, Field(strict=True, ge=0, le=1440)]] = Field(max_length=31)
+    days: Optional[Dict[date, Annotated[int, Field(strict=True, ge=0, le=1440)]]] = Field(None, max_length=31)
+    total_minutes: Optional[int] = Field(None, strict=True, ge=0, le=31 * 1440)
     hourly_rate_cents: Optional[int] = Field(None, strict=True, gt=0, le=1000000)
+
+    @model_validator(mode="after")
+    def one_vacation_format(self):
+        if (self.days is None) == (self.total_minutes is None):
+            raise ValueError("Provide either daily vacation entries or a period total.")
+        return self
 
 
 class PayrollGenerateRequest(BaseModel):
@@ -210,4 +217,5 @@ class DraftHoursUpdate(BaseModel):
 
 class DraftVacation(VacationInput):
     previous_days: Dict[date, int] = Field(max_length=31)
+    previous_minutes: Optional[int] = Field(None, strict=True, ge=0)
     previous_rate_cents: Optional[int] = None

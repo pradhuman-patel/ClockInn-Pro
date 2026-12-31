@@ -527,32 +527,41 @@ async def earlier_workweek_minutes(db, company_id, employee_id, start, settings)
 def vacation_details(change: VacationInput, start: date, end: date,
                      per_room: bool, pay_rate_cents: int) -> Dict:
     """Price leave separately from worked minutes, both at generation and on edits."""
-    if any(not start <= day <= end for day in change.days):
+    entries = change.days or {}
+    if any(not start <= day <= end for day in entries):
         raise HTTPException(422, "Vacation dates must be within this pay period.")
-    days = {day.isoformat(): minutes for day, minutes in change.days.items() if minutes}
+    days = {day.isoformat(): minutes for day, minutes in entries.items() if minutes}
+    minutes = change.total_minutes if change.total_minutes is not None else sum(days.values())
+    if minutes > ((end - start).days + 1) * 1440:
+        raise HTTPException(422, "Vacation hours exceed the length of this pay period.")
     rate = change.hourly_rate_cents if per_room else pay_rate_cents
-    if days and (not rate or rate < 0):
+    if minutes and (not rate or rate < 0):
         raise HTTPException(422, "An hourly vacation rate is required.")
-    minutes = sum(days.values())
     pay = compute_pay_cents_decimal_safe(minutes, 0, rate or 0, Decimal(1))[2]
     return {"vacation_days": days, "vacation_minutes": minutes,
-            "vacation_rate_cents": rate if days else None, "vacation_pay_cents": pay}
+            "vacation_rate_cents": rate if minutes else None, "vacation_pay_cents": pay}
 
 
 async def finalized_vacation_usage(db, company_id, employee_ids, start, end):
-    """One lookup for all reviewed employees, grouped by the year leave was taken."""
+    """Use the period end year for totals and the original dates for legacy leave."""
     years = range(start.year, end.year + 1)
     used = {uid: {str(year): 0 for year in years} for uid in employee_ids}
     records = await db.execute(select(
-        PayrollLineItem.employee_id, PayrollLineItem.details_json["vacation_days"]
+        PayrollLineItem.employee_id, PayrollLineItem.details_json["vacation_days"],
+        PayrollLineItem.details_json["vacation_minutes"], PayrollRun.period_end_date
     ).join(PayrollRun, PayrollRun.id == PayrollLineItem.payroll_run_id).where(
         PayrollRun.company_id == company_id, PayrollLineItem.company_id == company_id,
         PayrollLineItem.employee_id.in_(used.keys()), PayrollRun.status == PayrollStatus.FINALIZED,
         PayrollRun.period_start_date <= date(end.year, 12, 31),
         PayrollRun.period_end_date >= date(start.year, 1, 1),
     ))
-    for uid, days in records:
-        for day, minutes in (days or {}).items():
+    for uid, days, total, period_end in records:
+        if not days:
+            year = str(period_end.year)
+            if year in used[uid]:
+                used[uid][year] += total or 0
+            continue
+        for day, minutes in days.items():
             if day[:4] in used[uid]:
                 used[uid][day[:4]] += minutes
     return used

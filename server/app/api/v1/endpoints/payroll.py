@@ -822,7 +822,7 @@ async def vacation_usage(
     current_user: User = Depends(require_permission("payroll")),
     db: AsyncSession = Depends(get_db),
 ):
-    """Count finalized vacation by date taken. Voiding a run restores usage automatically."""
+    """Count finalized vacation. Voiding a run restores usage automatically."""
     company = current_user.company_id
     row = (await db.execute(select(
         PayrollLineItem.employee_id, PayrollRun.period_start_date, PayrollRun.period_end_date
@@ -868,11 +868,17 @@ async def edit_draft_vacation(
     if details.get("cash_payment"):
         raise HTTPException(409, "Payment already recorded.")
     before = details.get("vacation_days", {})
+    before_minutes = details.get("vacation_minutes", sum(before.values()))
+    expected_minutes = change.previous_minutes if change.previous_minutes is not None else sum(change.previous_days.values())
     if (before != {d.isoformat(): m for d, m in change.previous_days.items()}
+            or before_minutes != expected_minutes
             or details.get("vacation_rate_cents") != change.previous_rate_cents):
         raise HTTPException(409, "Vacation changed. Refresh the draft before editing.")
     leave = vacation_details(change, run.period_start_date, run.period_end_date,
                              details.get("pay_method") == "PER_ROOM", item.pay_rate_cents)
+    if before and change.total_minutes == before_minutes:
+        # A rate-only edit must not move legacy leave between calendar years.
+        leave["vacation_days"] = before
     days, rate, pay = leave["vacation_days"], leave["vacation_rate_cents"], leave["vacation_pay_cents"]
     delta = pay - details.get("vacation_pay_cents", 0)
     item.details_json = {**details, **leave}
@@ -882,6 +888,7 @@ async def edit_draft_vacation(
     db.add(AuditLog(company_id=company, actor_user_id=current_user.id, action="DRAFT_VACATION_CHANGED",
                     entity_type="payroll_line_item", entity_id=item.id,
                     metadata_json={"run_id": str(run_id), "before": before, "after": days,
+                                   "before_minutes": before_minutes, "after_minutes": leave["vacation_minutes"],
                                    "previous_rate": change.previous_rate_cents, "rate": rate, "pay_cents": pay}))
     await db.commit()
     return {"saved": True}

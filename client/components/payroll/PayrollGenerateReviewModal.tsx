@@ -589,7 +589,7 @@ export default function PayrollGenerateReviewModal({
                   const verified = verifiedIds.has(emp.employee_id)
                   const expanded = emp.employee_id === selectedEmployeeId
                   const leave = vacations[emp.employee_id]
-                  const minutes = leave ? Object.values(leave.days).reduce((sum, n) => sum + n, 0) : 0
+                  const minutes = leave?.total_minutes ?? 0
                   const vacationPay = Math.round(minutes * (leave?.hourly_rate_cents ?? 0) / 60)
                   return (
                     <div
@@ -850,9 +850,10 @@ export default function PayrollGenerateReviewModal({
           name={vacationEmployee.employee_name}
           start={preview.period_start}
           end={preview.period_end}
-          days={vacations[vacationEmployee.employee_id]?.days ?? {}}
+          days={{}}
           reviewUsage={vacationEmployee.vacation_usage}
           vacation={{
+            minutes: vacations[vacationEmployee.employee_id]?.total_minutes,
             perRoom: isPerRoomEmployee(vacationEmployee),
             rate: isPerRoomEmployee(vacationEmployee)
               ? vacations[vacationEmployee.employee_id]?.hourly_rate_cents ?? null
@@ -863,7 +864,7 @@ export default function PayrollGenerateReviewModal({
           onApply={leave => {
             const id = vacationEmployee.employee_id
             const next = { ...vacations }
-            if (Object.keys(leave.days).length) next[id] = leave
+            if (leave.total_minutes) next[id] = leave
             else delete next[id]
             setVacations(next)
             setVerifiedIds(previous => {
