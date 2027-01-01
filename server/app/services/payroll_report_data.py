@@ -3,6 +3,36 @@ from decimal import Decimal, ROUND_HALF_UP
 
 
 PAYMENT_METHODS = ("Cash", "Check", "Direct Deposit", "Unassigned")
+PAY_BASES = {"HOURLY": "Hourly", "SALARIED": "Salaried", "PER_ROOM": "Per room"}
+
+# Both reports show these fields between the employee and gross/payment columns.
+EARNINGS_COLUMNS = {
+    "HOURLY": (
+        ("regular_hours", "Regular hrs"), ("ot_hours", "OT hrs"), ("rate", "Rate"),
+        ("regular_pay", "Regular pay"), ("ot_pay", "OT pay"),
+    ),
+    "SALARIED": (("rate", "Base salary"),),
+    "PER_ROOM": (
+        ("rooms_cleaned", "Rooms"), ("rate", "Rate / room"),
+        ("regular_pay", "Room pay"), ("vacation_pay", "Vacation pay"),
+    ),
+}
+
+
+def pay_basis(row):
+    """Use the saved pay basis. Older runs without one were hourly."""
+    basis = str(row.get("pay_method") or "").upper()
+    return basis if basis in PAY_BASES else "HOURLY"
+
+
+def pay_basis_groups(rows):
+    groups = {basis: [] for basis in PAY_BASES}
+    for row in rows:
+        groups[pay_basis(row)].append(row)
+    return {
+        basis: sorted(group, key=lambda row: str(row.get("employee_name", "")).casefold())
+        for basis, group in groups.items() if group
+    }
 
 
 def include_in_payroll_export(item) -> bool:
@@ -27,22 +57,15 @@ def payment_method(row):
 
 
 def payment_groups(rows):
-    """Sort within each method while retaining unknown and zero-pay entries."""
+    """Keep the earnings report order on each payment list."""
     grouped = {method: [] for method in PAYMENT_METHODS}
     for row in rows:
         grouped[payment_method(row)].append(row)
-    return {
-        method: sorted(group, key=lambda row: str(row.get("employee_name", "")).casefold())
-        for method, group in grouped.items() if group
-    }
+    return {method: group for method, group in grouped.items() if group}
 
 
 def _money(value):
     return Decimal(str(value or 0)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-
-
-def _is_per_room_row(row):
-    return str(row.get("pay_method") or "").upper() == "PER_ROOM"
 
 
 def _row_rooms(row):
@@ -50,6 +73,26 @@ def _row_rooms(row):
         return int(row.get("rooms_cleaned") or 0)
     except (TypeError, ValueError):
         return 0
+
+
+def earnings_values(basis, row):
+    for key, _ in EARNINGS_COLUMNS[basis]:
+        if key == "rooms_cleaned":
+            yield _row_rooms(row)
+        elif key.endswith("_hours"):
+            yield float(row.get(key) or 0)
+        else:
+            yield _money(row.get(key))
+
+
+def section_summary(basis, group):
+    totals = compute_payroll_report_totals(group)
+    label = PAY_BASES[basis]
+    if basis == "HOURLY":
+        label += f"  ·  {totals['total_regular_hours']:,.2f} regular hrs  ·  {totals['total_ot_hours']:,.2f} OT hrs"
+    elif basis == "PER_ROOM":
+        label += f"  ·  {totals['total_rooms']:,} rooms"
+    return label, totals["total_gross_pay"]
 
 
 def compute_payroll_report_totals(rows, total_gross_pay=None):
@@ -61,8 +104,8 @@ def compute_payroll_report_totals(rows, total_gross_pay=None):
         amounts[payment_method(row)] += _money(row.get("total_pay"))
     allocated = sum(amounts.values())
     gross = allocated if total_gross_pay is None else _money(total_gross_pay)
-    hourly = [row for row in rows if not _is_per_room_row(row)]
-    per_room = [row for row in rows if _is_per_room_row(row)]
+    hourly = [row for row in rows if pay_basis(row) == "HOURLY"]
+    per_room = [row for row in rows if pay_basis(row) == "PER_ROOM"]
     return {
         "employee_count": count,
         "total_regular_hours": sum(float(row.get("regular_hours") or 0) for row in hourly),

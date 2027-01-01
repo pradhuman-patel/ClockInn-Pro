@@ -80,9 +80,11 @@ def test_cpa_extends_template_and_handles_rates_and_literal_names():
     hourly = item("=1+2", 1500, 30, 3750)
     hourly.overtime_minutes = 60
     hourly.overtime_multiplier = Decimal("2.00")
-    rooms = item("Rooms", 525, 0, 3600, pay_method="PER_ROOM", rooms_cleaned=4,
+    # The saved gross can differ from rooms × rate plus vacation.
+    rooms = item("Rooms", 525, 0, 3825, pay_method="PER_ROOM", rooms_cleaned=4,
                  vacation_minutes=60, vacation_rate_cents=1500)
-    payroll = run([hourly, rooms] + [item(str(i), 0, 60, 0) for i in range(11)])
+    cash = item("Cash rooms", 600, 0, 4800, "Cash", pay_method="PER_ROOM", rooms_cleaned=8)
+    payroll = run([hourly, cash, rooms] + [item(str(i), 0, 60, 0) for i in range(11)])
     payroll.payroll_type = PayrollType.WEEKLY
     payroll.period_start_date = date(2026, 12, 21)
     data = generate_cpa_workbook(payroll)
@@ -90,11 +92,14 @@ def test_cpa_extends_template_and_handles_rates_and_literal_names():
     assert s["B5"].value == "WEEKLY (Weekly)"
     assert s["B10"].value == "=1+2" and s["B10"].data_type == "s"
     assert s["E10"].value == "=C10*2.00"
-    assert s["D11"].value == 4 and "H11*15" in s["I11"].value
+    assert (s["B11"].value, s["C11"].value, s["D11"].value) == ("Rooms", 38.25, 1)
+    assert "rms" not in s["D11"].number_format
+    assert s["I11"].value == "=ROUND(C11*D11,2)"
     assert s["A22"].value == 13 and s["I23"].value == "=SUM(I10:I22)"
     cached = load_workbook(data, data_only=True).active
     assert cached["E10"].value == 30
-    assert cached["I23"].value == 73.50
+    assert cached["I11"].value == 38.25
+    assert cached["I23"].value == 75.75
 
 
 @pytest.mark.asyncio

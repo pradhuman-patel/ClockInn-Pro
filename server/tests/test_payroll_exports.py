@@ -124,3 +124,75 @@ def test_payroll_summary_counts_unique_employees_and_handles_missing_methods():
     mismatch = compute_payroll_report_totals(rows, total_gross_pay=3)
     assert not mismatch["balanced"]
     assert [value for _, value in mismatch["kpis"][2:]] == [None, None]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("with_hourly", [True, False])
+async def test_pay_basis_sections_hide_nonhourly_time(monkeypatch, with_hourly):
+    from reportlab.platypus import Paragraph
+
+    rooms = line("Arden", "Check", 22000, vacation=4000)
+    rooms.details_json.update(pay_method="PER_ROOM", rooms_cleaned=30, rooms_by_date={"2026-12-15": 30})
+    rooms.pay_rate_cents = 600
+    salary = line("Blair", "Check", 175000)
+    salary.pay_rate_cents = 170000
+    salary.details_json.update(pay_method="SALARIED")
+    for item in (rooms, salary):
+        item.regular_minutes, item.overtime_minutes, item.total_minutes = 5850, 405, 6255
+        item.details_json.update(vacation_minutes=435, days={"2026-12-15": 6255})
+
+    legacy = line("Zoe", "Check", 64500)
+    legacy.regular_minutes, legacy.overtime_minutes, legacy.total_minutes = 2400, 120, 2520
+    legacy.regular_pay_cents, legacy.overtime_pay_cents = 60000, 4500
+    hourly = line("Casey", "Cash", 56000, vacation=16000)
+    hourly.details_json.update(pay_method="HOURLY", vacation_minutes=480, vacation_rate_cents=2000)
+    hourly.regular_minutes = hourly.total_minutes = 1200
+    run = SimpleNamespace(
+        company=None, generator=None, payroll_type=SimpleNamespace(value="BIWEEKLY"),
+        status=SimpleNamespace(value="FINALIZED"), generated_at=datetime(2026, 12, 30),
+        period_start_date=date(2026, 12, 14), period_end_date=date(2026, 12, 27),
+        total_regular_hours=255, total_overtime_hours=15.5,
+        total_gross_pay_cents=317500 if with_hourly else 197000,
+        line_items=[rooms, legacy, salary, hourly] if with_hourly else [rooms, salary],
+    )
+    drawn = []
+    draw = Paragraph.draw
+
+    def record_text(paragraph):
+        drawn.append(paragraph.getPlainText())
+        draw(paragraph)
+
+    monkeypatch.setattr(Paragraph, "draw", record_text)
+    assert render_payroll_report_pdf(run).startswith(b"%PDF")
+    book = load_workbook(await generate_payroll_excel(None, run))
+    report = [[cell for cell in row if cell is not None] for row in list(book.active.values)[12:]]
+    report = [row for row in report if row]
+    assert report[-1] == ["Total gross pay", run.total_gross_pay_cents / 100]
+    assert [row[0] for row in list(book["Check"].values)[4:-1]] == (
+        ["Zoe", "Blair", "Arden"] if with_hourly else ["Blair", "Arden"]
+    )
+    assert list(book["Daily Rooms"].values)[4][:3] == ("Arden", "2026-12-15", 30)
+    if with_hourly:
+        assert report[0] == ["Hourly  ·  60.00 regular hrs  ·  2.00 OT hrs", 1205]
+        assert [row[0] for row in report[2:4]] == ["Casey", "Zoe"]
+        assert drawn.index("Regular hrs") < drawn.index("Zoe") < drawn.index("Salaried")
+        assert [row[0] for row in list(book["Daily Hours"].values)[4:]] == ["Casey", "Zoe"]
+        assert list(book["Vacation"].values)[1:] == [("Casey", 8, 20, 160)]
+    else:
+        assert "Daily Hours" not in book and "Vacation" not in book
+        assert report[0][0] == "Salaried"
+        assert "Regular hrs" not in drawn
+
+    assert report[-7:-1] == [
+        ["Salaried", 1750],
+        ["Employee", "Base salary", "Gross pay", "Payment method"],
+        ["Blair", 1700, 1750, "Check"],
+        ["Per room  ·  30 rooms", 220],
+        ["Employee", "Rooms", "Rate / room", "Room pay", "Vacation pay", "Gross pay", "Payment method"],
+        ["Arden", 30, 6, 180, 40, 220, "Check"],
+    ]
+    assert drawn.index("Base salary") < drawn.index("Rooms") < drawn.index("Arden")
+    nonhourly = " ".join(drawn[drawn.index("Salaried"):])
+    assert "$1,750.00" in nonhourly and "$220.00" in nonhourly
+    for hidden in ("hrs", "hours", "97.50", "6.75", "7.25h"):
+        assert hidden not in nonhourly.lower()

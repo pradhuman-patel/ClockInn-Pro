@@ -25,7 +25,8 @@ from reportlab.platypus import (
 )
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from app.services.payroll_report_data import (
-    _is_per_room_row, _row_rooms, compute_payroll_report_totals, payment_groups,
+    EARNINGS_COLUMNS, compute_payroll_report_totals, earnings_values,
+    pay_basis_groups, payment_method, section_summary,
 )
 
 
@@ -372,62 +373,54 @@ def generate_payroll_report_pdf(
         leading=10,
     )
 
-    col_widths = [n * inch for n in (1.85, 1.00, 0.60, 0.90, 0.98, 0.92, 1.15)]
-    headers = [
-        Paragraph("Employee", header_left),
-        Paragraph("Hrs / Rms", header_cell),
-        Paragraph("OT Hrs", header_cell),
-        Paragraph("Rate", header_cell),
-        Paragraph("Reg Pay", header_cell),
-        Paragraph("OT Pay", header_cell),
-        Paragraph("Total", header_cell),
-    ]
-
-    def earnings_row(row):
-        total_pay = float(row.get("total_pay", 0) or 0)
-        per_room = _is_per_room_row(row)
-        rooms = _row_rooms(row)
-        if row.get("pay_method") == "SALARIED":
-            hours_cell, ot_cell, rate_cell = "Salary", "—", "Fixed"
-        elif per_room:
-            hours_cell = f"{rooms} rm" if rooms == 1 else f"{rooms} rms"
-            ot_cell = "—"
-            rate_cell = f"${float(row.get('rate', 0) or 0):,.2f}/rm"
-        else:
-            hours_cell = f"{float(row.get('regular_hours', 0) or 0):,.2f}"
-            ot_cell = f"{float(row.get('ot_hours', 0) or 0):,.2f}"
-            rate_cell = f"${float(row.get('rate', 0) or 0):,.2f}"
-
-        name = sanitize_html(str(row.get("employee_name", "")))
-        if row.get("vacation_hours"):
-            vacation = "included" if row.get("pay_method") == "SALARIED" else f"${row['vacation_pay']:,.2f}"
-            name += f"<br/>Vacation {row['vacation_hours']:.2f}h · {vacation}"
-        return [
-            Paragraph(name, cell_left),
-            Paragraph(hours_cell, cell_center),
-            Paragraph(ot_cell, cell_center),
-            Paragraph(rate_cell, cell_center),
-            Paragraph(f"${float(row.get('regular_pay', 0) or 0):,.2f}", cell_center),
-            Paragraph(f"${float(row.get('ot_pay', 0) or 0):,.2f}", cell_center),
-            Paragraph(f"${total_pay:,.2f}", cell_total),
-        ]
-
+    # The last two columns stay aligned even when the basis changes.
+    widths = {
+        "HOURLY": (1.70, 0.74, 0.56, 0.70, 0.83, 0.77),
+        "SALARIED": (3.65, 1.65),
+        "PER_ROOM": (1.70, 0.65, 0.95, 1.00, 1.00),
+    }
     shared_style = [
         ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-        ("LEFTPADDING", (0, 0), (-1, -1), 5),
-        ("RIGHTPADDING", (0, 0), (-1, -1), 5),
-        ("TOPPADDING", (0, 0), (-1, -1), 6),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+        ("LEFTPADDING", (0, 0), (-1, -1), 4),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+        ("TOPPADDING", (0, 0), (-1, -1), 5),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
     ]
-    # Keep the payment method and column labels on every continuation page.
-    for method, group in payment_groups(rows).items():
-        heading = [
-            Paragraph(method, totals_left), "", "", "", "", "",
-            Paragraph(f"${totals['payment_totals'][method]:,.2f}", totals_center),
-        ]
-        table = Table([heading, headers, *map(earnings_row, group)], colWidths=col_widths, repeatRows=2)
+
+    def earnings_row(basis, row):
+        name = sanitize_html(str(row.get("employee_name", "")))
+        if row.get("vacation_hours"):
+            if basis == "HOURLY":
+                name += f"<br/>Vacation {row['vacation_hours']:.2f}h · ${row['vacation_pay']:,.2f}"
+            elif basis == "SALARIED":
+                name += "<br/>Vacation included in salary"
+        cells = [Paragraph(name, cell_left)]
+        for (key, _), value in zip(EARNINGS_COLUMNS[basis], earnings_values(basis, row)):
+            if key == "rooms_cleaned":
+                text = f"{value:,}"
+            elif key.endswith("_hours"):
+                text = f"{value:,.2f}"
+            else:
+                text = f"${value:,.2f}"
+            cells.append(Paragraph(text, cell_center))
+        cells.append(Paragraph(f"${row.get('total_pay') or 0:,.2f}", cell_total))
+        cells.append(Paragraph(payment_method(row), cell_center))
+        return cells
+
+    for basis, group in pay_basis_groups(rows).items():
+        label, gross = section_summary(basis, group)
+        heading = [Paragraph(label, totals_left), *([""] * len(EARNINGS_COLUMNS[basis])),
+                   Paragraph(f"${gross:,.2f}", totals_center), ""]
+        headers = [Paragraph("Employee", header_left),
+                   *(Paragraph(title, header_cell) for _, title in EARNINGS_COLUMNS[basis]),
+                   Paragraph("Gross pay", header_cell), Paragraph("Payment", header_cell)]
+        table = Table(
+            [heading, headers, *(earnings_row(basis, row) for row in group)],
+            colWidths=[width * inch for width in (*widths[basis], 1.05, 1.05)],
+            repeatRows=2,
+        )
         table.setStyle(TableStyle(shared_style + [
-            ("SPAN", (0, 0), (-2, 0)),
+            ("SPAN", (0, 0), (-3, 0)),
             ("BACKGROUND", (0, 0), (-1, 0), slate_900),
             ("BACKGROUND", (0, 1), (-1, 1), slate_700),
             ("ROWBACKGROUNDS", (0, 2), (-1, -1), [colors.white, slate_50]),
@@ -435,25 +428,13 @@ def generate_payroll_report_pdf(
         ]))
         story.extend([table, Spacer(1, 10)])
 
-    if totals["has_per_room"] and totals["total_rooms"]:
-        hours_total = (
-            f"{totals['total_regular_hours']:.1f}h · {totals['total_rooms']}rm"
-            if totals["total_regular_hours"]
-            else f"{totals['total_rooms']}rm"
-        )
-    else:
-        hours_total = f"{totals['total_regular_hours']:.2f}"
-
-    footer_row = [
-        Paragraph("TOTALS", totals_left),
-        Paragraph(hours_total, totals_center),
-        Paragraph(f"{totals['total_ot_hours']:,.2f}", totals_center),
-        "",
-        Paragraph(f"${totals['total_regular_pay']:,.2f}", totals_center),
-        Paragraph(f"${totals['total_ot_pay']:,.2f}", totals_center),
+    methods = "   ·   ".join(
+        f"{method}  ${amount:,.2f}" for method, amount in totals["payment_totals"].items() if amount
+    )
+    footer_table = Table([[
+        Paragraph(methods, totals_left), Paragraph("Total gross pay", totals_center),
         Paragraph(f"${totals['total_gross_pay']:,.2f}", totals_center),
-    ]
-    footer_table = Table([footer_row], colWidths=col_widths)
+    ]], colWidths=[5.30 * inch, 1.05 * inch, 1.05 * inch])
     footer_table.setStyle(TableStyle(shared_style + [("BACKGROUND", (0, 0), (-1, -1), slate_900)]))
     story.append(footer_table)
 

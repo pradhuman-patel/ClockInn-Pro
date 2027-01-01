@@ -158,7 +158,10 @@ async def test_fixed_salary_per_period(period, shifts):
                 args = ("Test", period.value, start, run.period_end_date, datetime.now(timezone.utc), "Admin", "DRAFT", rows)
                 assert generate_payroll_report_pdf(*args).startswith(b"%PDF")
                 workbook = load_workbook(generate_payroll_excel_report(*args))
-                assert any(row[0] == "Manager" and "Salary" in row and 1700.25 in row for row in workbook.active.values)
+                report = list(workbook.active.values)
+                salary = next(i for i, row in enumerate(report) if row[0] == "Salaried")
+                assert "Base salary" in report[salary + 1]
+                assert any(row[0] == "Manager" and row[6] == 1700.25 for row in report[salary + 2:])
                 await finalize_payroll_run(db, run.id, cid, uid)
                 assert (await finalized_vacation_usage(db, cid, [uid], start, run.period_end_date))[uid]["2024"] == 600
                 with pytest.raises(HTTPException):

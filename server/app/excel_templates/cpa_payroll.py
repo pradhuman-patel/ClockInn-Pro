@@ -64,7 +64,6 @@ def generate_cpa_workbook(run) -> BytesIO | None:
         number = book.add_format({**centered, "bold": True})
         name = book.add_format(base)
         hours = book.add_format({**centered, "num_format": "0.00"})
-        rooms = book.add_format({**centered, "num_format": '0" rms"'})
         unit = book.add_format(centered)
         money = book.add_format({**base, "num_format": CURRENCY})
         gross = book.add_format({**base, "num_format": CURRENCY, "bold": True})
@@ -81,22 +80,18 @@ def generate_cpa_workbook(run) -> BytesIO | None:
             vacation = (details.get("vacation_minutes") or 0) / 60
             sheet.write_number(f"A{row}", row - FIRST_ROW + 1, number)
             sheet.write_string(f"B{row}", item.employee.name if item.employee else "Unknown", name)
-            # The salary formula must still match the saved gross after Excel recalculates.
-            rate = item.total_pay_cents if basis == "SALARIED" else item.pay_rate_cents
+            # CPA reports per-room earnings as one fixed payment, including any leave.
+            fixed_pay = basis in ("SALARIED", "PER_ROOM")
+            rate = item.total_pay_cents if fixed_pay else item.pay_rate_cents
             sheet.write_number(f"C{row}", rate / 100, money)
             sheet.write_number(f"F{row}", item.overtime_minutes / 60 if basis == "HOURLY" else 0, hours)
             sheet.write_number(f"G{row}", 0, hours)
             sheet.write_number(f"H{row}", vacation, hours)
 
             # The template represents fixed salary with one pay-period unit.
-            # Salary already covers leave. Room-based leave has its own hourly rate.
-            if basis == "SALARIED":
+            if fixed_pay:
                 sheet.write_number(f"D{row}", 1, unit)
                 formula = f"=ROUND(C{row}*D{row},2)"
-            elif basis == "PER_ROOM":
-                sheet.write_number(f"D{row}", details.get("rooms_cleaned") or 0, rooms)
-                rate = (details.get("vacation_rate_cents") or 0) / 100
-                formula = f"=ROUND(C{row}*D{row},2)+ROUND(H{row}*{rate},2)"
             else:
                 sheet.write_number(f"D{row}", item.regular_minutes / 60, hours)
                 multiplier = item.overtime_multiplier

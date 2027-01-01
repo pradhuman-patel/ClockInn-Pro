@@ -427,7 +427,5 @@ async def generate_payroll_excel(
         status=status,
         rows=rows,
         pay_date=pay_date,
-        total_regular_hours=float(payroll_run.total_regular_hours or 0),
-        total_ot_hours=float(payroll_run.total_overtime_hours or 0),
         total_gross_pay=float(payroll_run.total_gross_pay_cents or 0) / 100.0,
     )
