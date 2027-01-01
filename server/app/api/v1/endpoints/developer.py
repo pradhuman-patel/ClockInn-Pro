@@ -22,6 +22,7 @@ from app.models.company import Company
 from app.models.session import Session
 from app.models.time_entry import TimeEntry
 from app.services.email_service import email_service
+from app.services.company_storage import company_storage
 from app.services.company_service import (
     get_company_info,
     get_company_settings,
@@ -116,6 +117,7 @@ async def get_developer_storage(
         "files_included_gb": settings.SUPABASE_INCLUDED_FILES_GB or None if hosted else None,
         "file_bytes": file_bytes,
         "has_file_storage": hosted,
+        "companies": await company_storage(db),
     }
 
 

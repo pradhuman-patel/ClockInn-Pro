@@ -1,3 +1,9 @@
+interface CompanyUsage {
+  name: string
+  slug: string
+  data_bytes: number
+}
+
 export interface StorageTotals {
   database_bytes: number | null
   disk_capacity_gb: number | null
@@ -5,6 +11,7 @@ export interface StorageTotals {
   has_file_storage: boolean
   file_bytes: number | null
   files_included_gb: number | null
+  companies?: CompanyUsage[] | null
 }
 
 function formatSize(bytes: number) {
@@ -15,6 +22,55 @@ function formatSize(bytes: number) {
     unit++
   }
   return bytes.toLocaleString('en-US', { maximumFractionDigits: 2 }) + ' ' + units[unit]
+}
+
+function CompanyBreakdown({ companies }: { companies: StorageTotals['companies'] }) {
+  const total = companies?.reduce((sum, row) => sum + row.data_bytes, 0) ?? 0
+  const names = new Set<string>()
+  const duplicates = new Set<string>()
+  for (const row of companies ?? []) {
+    if (names.has(row.name)) duplicates.add(row.name)
+    names.add(row.name)
+  }
+
+  return (
+    <div className="border-t border-border pt-4">
+      <h3 className="text-sm font-semibold text-foreground">Database usage by company</h3>
+      {companies?.length ? (
+        <>
+          <p className="mt-1 text-xs text-foreground-muted">
+            Estimated share of company data. Excludes shared records, indexes and separate file storage.
+          </p>
+          <ul className="mt-2 max-h-80 divide-y divide-border overflow-y-auto">
+            {companies.map(row => {
+              const percent = total ? row.data_bytes / total * 100 : 0
+              return (
+                <li key={row.slug} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 py-3 text-sm sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_6rem]">
+                  <span className="break-words font-medium text-foreground">
+                    {row.name}
+                    {duplicates.has(row.name) && <span className="block text-xs text-foreground-muted">{row.slug}</span>}
+                  </span>
+                  <span className="col-span-2 row-start-2 flex items-center gap-3 sm:col-span-1 sm:row-start-auto">
+                    <span className="h-1.5 flex-1 overflow-hidden rounded-sm bg-border" aria-hidden="true">
+                      <span className="block h-full bg-accent" style={{ width: percent + '%', minWidth: percent ? 2 : 0 }} />
+                    </span>
+                    <span className="w-12 text-right text-xs text-foreground-muted">
+                      {percent > 0 && percent < 0.1 ? '<0.1' : percent.toFixed(1)}%
+                    </span>
+                  </span>
+                  <span className="text-right font-medium text-foreground">{formatSize(row.data_bytes)}</span>
+                </li>
+              )
+            })}
+          </ul>
+        </>
+      ) : (
+        <p className="mt-2 text-sm text-foreground-muted">
+          {companies ? 'No companies yet.' : 'Company usage unavailable. Refresh to try again.'}
+        </p>
+      )}
+    </div>
+  )
 }
 
 function UsageRow({ label, bytes, gb, basis }: {
@@ -65,6 +121,7 @@ export default function StorageUsage({ totals, loading }: { totals: StorageTotal
           <p className="text-xs text-foreground-muted">
             Database size excludes system logs.{totals.has_file_storage && ' Supabase can expand the disk as needed.'}
           </p>
+          <CompanyBreakdown companies={totals.companies} />
         </>
       ) : loading ? (
         <div className="grid gap-6 sm:grid-cols-2" aria-label="Loading storage usage">

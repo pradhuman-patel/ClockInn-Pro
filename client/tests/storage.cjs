@@ -36,3 +36,14 @@ test('size can exceed the allowance without an overflowing bar', () => {
   assert.match(html, /width:100%/)
   assert.doesNotMatch(html, /Project files/)
 })
+test('shares use only company data and distinguish duplicate names', () => {
+  const html = render({ companies: [
+    { name: 'Hotel', slug: 'north', data_bytes: 3000000 },
+    { name: 'Hotel', slug: 'south', data_bytes: 1000000 },
+  ] })
+  for (const label of ['north', 'south', '3 MB', '1 MB', '75.0%', '25.0%']) assert.ok(html.includes(label))
+})
+test('company storage distinguishes empty and unavailable results', () => {
+  assert.match(render({ companies: [] }), /No companies yet/)
+  assert.match(render({ companies: null }), /Company usage unavailable/)
+})
