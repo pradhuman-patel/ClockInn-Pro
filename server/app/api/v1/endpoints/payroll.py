@@ -15,6 +15,7 @@ from app.schemas.payroll import (
     DraftPaymentMethod,
     DraftHoursUpdate,
     DraftVacation,
+    SalaryOverride,
     PayrollGenerateRequest,
     PayrollRunResponse,
     PayrollRunSummaryResponse,
@@ -207,6 +208,7 @@ async def generate_payroll_endpoint(
         room_count_overrides=request.room_count_overrides,
         vacation_by_employee=request.vacation_by_employee,
         review_hours=request.review_hours,
+        salary_overrides=request.salary_overrides,
     )
     
     # Load line items with employees
@@ -822,7 +824,7 @@ async def update_draft_payment_method(
         apply_ot = previous_ot if previous == change.payment_method else not is_cash
     if previous != change.payment_method or previous_ot != apply_ot:
         updated = {**details, "payment_method": change.payment_method}
-        if details.get("review_hours"):
+        if hourly and details.get("review_hours"):
             updated["cash_overtime_enabled"] = not is_cash
             updated["cash_straight_minutes"] = manual_cash_review(updated, item.regular_minutes, item.overtime_minutes)
             item.details_json = updated
@@ -881,6 +883,52 @@ async def vacation_usage(
     return {"annual_hours": 40, "used_minutes": usage[row.employee_id]}
 
 
+async def _lock_draft_item(db: AsyncSession, company: UUID, run_id: UUID, item_id: UUID):
+    """Lock the run before the line to serialize edits with finalization."""
+    run = await db.scalar(select(PayrollRun).where(
+        PayrollRun.id == run_id, PayrollRun.company_id == company
+    ).with_for_update())
+    if not run:
+        raise HTTPException(404, "Payroll run not found.")
+    if run.status != PayrollStatus.DRAFT:
+        raise HTTPException(409, "Only draft payroll can be edited.")
+    item = await db.scalar(select(PayrollLineItem).where(
+        PayrollLineItem.id == item_id, PayrollLineItem.company_id == company,
+        PayrollLineItem.payroll_run_id == run_id
+    ).with_for_update())
+    if not item:
+        raise HTTPException(404, "Payroll item not found.")
+    details = item.details_json or {}
+    if details.get("cash_payment"):
+        raise HTTPException(409, "Payment already recorded.")
+    return run, item, details
+
+
+@router.put("/admin/payroll/runs/{run_id}/items/{item_id}/salary")
+async def edit_draft_salary(
+    run_id: UUID, item_id: UUID, change: SalaryOverride,
+    current_user: User = Depends(require_permission("payroll")),
+    db: AsyncSession = Depends(get_db),
+):
+    from app.models.audit_log import AuditLog
+
+    company = current_user.company_id
+    run, item, details = await _lock_draft_item(db, company, run_id, item_id)
+    if details.get("pay_method") != "SALARIED":
+        raise HTTPException(422, "Gross pay can only be edited for salaried employees.")
+    if change.previous_cents != item.total_pay_cents:
+        raise HTTPException(409, "Gross pay changed. Refresh payroll before editing.")
+    if change.gross_cents != item.total_pay_cents:
+        run.total_gross_pay_cents += change.gross_cents - item.total_pay_cents
+        # Salary covers vacation. Preserve the original period rate for reset.
+        item.regular_pay_cents = item.total_pay_cents = change.gross_cents
+        db.add(AuditLog(company_id=company, actor_user_id=current_user.id,
+                        action="DRAFT_SALARY_CHANGED", entity_type="payroll_line_item",
+                        entity_id=item.id, metadata_json={"run_id": str(run_id), **change.model_dump()}))
+        await db.commit()
+    return {"saved": True}
+
+
 @router.put("/admin/payroll/runs/{run_id}/items/{item_id}/vacation")
 async def edit_draft_vacation(
     run_id: UUID, item_id: UUID, change: DraftVacation,
@@ -891,22 +939,7 @@ async def edit_draft_vacation(
     from datetime import datetime, timezone
 
     company = current_user.company_id
-    run = await db.scalar(select(PayrollRun).where(
-        PayrollRun.id == run_id, PayrollRun.company_id == company
-    ).with_for_update())
-    if not run:
-        raise HTTPException(404, "Payroll run not found.")
-    if run.status != PayrollStatus.DRAFT:
-        raise HTTPException(409, "Vacation can only be edited in a draft.")
-    item = await db.scalar(select(PayrollLineItem).where(
-        PayrollLineItem.id == item_id, PayrollLineItem.company_id == company,
-        PayrollLineItem.payroll_run_id == run_id
-    ).with_for_update())
-    if not item:
-        raise HTTPException(404, "Payroll item not found.")
-    details = item.details_json or {}
-    if details.get("cash_payment"):
-        raise HTTPException(409, "Payment already recorded.")
+    run, item, details = await _lock_draft_item(db, company, run_id, item_id)
     before = details.get("vacation_days", {})
     before_minutes = details.get("vacation_minutes", sum(before.values()))
     expected_minutes = change.previous_minutes if change.previous_minutes is not None else sum(change.previous_days.values())

@@ -1,9 +1,10 @@
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, computed_field, model_validator
 from typing import Optional, List, Dict, Literal, Annotated
 from datetime import date, datetime, timedelta
 from uuid import UUID
 from decimal import Decimal
 from app.models.payroll import PayrollType, PayrollStatus, AdjustmentType
+from app.services.payroll_report_data import include_in_payroll_export
 
 
 class VacationInput(BaseModel):
@@ -20,10 +21,16 @@ class VacationInput(BaseModel):
 
 class ReviewHours(BaseModel):
     """Manual period totals and the calculated hours the reviewer saw."""
+    pay_method: Literal["HOURLY", "SALARIED", "PER_ROOM"] = "HOURLY"
     regular_minutes: int = Field(strict=True, ge=0)
     overtime_minutes: int = Field(strict=True, ge=0)
     source_regular_minutes: int = Field(strict=True, ge=0)
     source_overtime_minutes: int = Field(strict=True, ge=0)
+
+
+class SalaryOverride(BaseModel):
+    previous_cents: int = Field(strict=True, ge=0, le=2147483647)
+    gross_cents: int = Field(strict=True, ge=0, le=2147483647)
 
 
 class PayrollGenerateRequest(BaseModel):
@@ -33,6 +40,7 @@ class PayrollGenerateRequest(BaseModel):
     employee_ids: Optional[List[UUID]] = None
     vacation_by_employee: Dict[UUID, VacationInput] = Field(default_factory=dict)
     review_hours: Dict[UUID, ReviewHours] = Field(default_factory=dict)
+    salary_overrides: Dict[UUID, SalaryOverride] = Field(default_factory=dict)
     # entry_id -> paid hours as reviewed in the generate dialog
     entry_hour_overrides: Optional[Dict[str, float]] = None
     # employee_id -> rooms cleaned as reviewed in the generate dialog
@@ -62,6 +70,11 @@ class PayrollLineItemResponse(BaseModel):
     total_pay_cents: int
     exceptions_count: int
     details_json: Optional[dict] = None
+
+    @computed_field
+    @property
+    def included_in_export(self) -> bool:
+        return include_in_payroll_export(self)
 
     class Config:
         from_attributes = True

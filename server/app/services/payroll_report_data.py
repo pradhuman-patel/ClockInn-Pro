@@ -5,6 +5,22 @@ from decimal import Decimal, ROUND_HALF_UP
 PAYMENT_METHODS = ("Cash", "Check", "Direct Deposit", "Unassigned")
 
 
+def include_in_payroll_export(item) -> bool:
+    """Omit empty roster rows using only the saved run, never live attendance."""
+    details = item.details_json or {}
+    # A zero rate can mask real work. Salary, leave and manual hours can
+    # also be payable without any punches.
+    return bool(
+        item.total_pay_cents
+        or item.regular_minutes
+        or item.overtime_minutes
+        or details.get("vacation_minutes")
+        or details.get("rooms_cleaned")
+        or details.get("time_entry_ids")
+        or details.get("exceptions")
+    )
+
+
 def payment_method(row):
     method = row.get("payment_method")
     return method if method in PAYMENT_METHODS else "Unassigned"

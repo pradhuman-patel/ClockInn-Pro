@@ -3,6 +3,7 @@ from io import BytesIO
 
 import xlsxwriter
 
+from app.services.payroll_report_data import include_in_payroll_export
 from app.services.payroll_schedule_service import pay_date_for_run
 
 CURRENCY = '"$"#,##0.00_);[Red]\\("$"#,##0.00\\)'
@@ -15,6 +16,7 @@ def generate_cpa_workbook(run) -> BytesIO | None:
     checks = [
         item for item in run.line_items
         if (item.details_json or {}).get("payment_method") == "Check"
+        and include_in_payroll_export(item)
     ]
     if not checks:
         return None
@@ -79,8 +81,10 @@ def generate_cpa_workbook(run) -> BytesIO | None:
             vacation = (details.get("vacation_minutes") or 0) / 60
             sheet.write_number(f"A{row}", row - FIRST_ROW + 1, number)
             sheet.write_string(f"B{row}", item.employee.name if item.employee else "Unknown", name)
-            sheet.write_number(f"C{row}", item.pay_rate_cents / 100, money)
-            sheet.write_number(f"F{row}", item.overtime_minutes / 60, hours)
+            # The salary formula must still match the saved gross after Excel recalculates.
+            rate = item.total_pay_cents if basis == "SALARIED" else item.pay_rate_cents
+            sheet.write_number(f"C{row}", rate / 100, money)
+            sheet.write_number(f"F{row}", item.overtime_minutes / 60 if basis == "HOURLY" else 0, hours)
             sheet.write_number(f"G{row}", 0, hours)
             sheet.write_number(f"H{row}", vacation, hours)
 
@@ -107,7 +111,8 @@ def generate_cpa_workbook(run) -> BytesIO | None:
         footer = last + 1
         sheet.write_row(f"A{footer}", ["", "Totals", "", "", ""], total)
         for col, value in (
-            ("F", sum(i.overtime_minutes for i in checks) / 60),
+            ("F", sum(i.overtime_minutes for i in checks
+                      if (i.details_json or {}).get("pay_method", "HOURLY") == "HOURLY") / 60),
             ("G", 0),
             ("H", sum((i.details_json or {}).get("vacation_minutes") or 0 for i in checks) / 60),
             ("I", sum(i.total_pay_cents for i in checks) / 100),

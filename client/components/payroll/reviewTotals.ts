@@ -24,6 +24,8 @@ export type ReviewEmployee = {
 }
 
 export type ReviewInputs = {
+  salary?: string
+  rooms?: string
   regular?: string
   overtime?: string
   vacation?: string
@@ -31,6 +33,7 @@ export type ReviewInputs = {
 }
 
 export type ReviewHours = {
+  pay_method: ReviewEmployee['pay_method']
   regular_minutes: number
   overtime_minutes: number
   source_regular_minutes: number
@@ -38,6 +41,14 @@ export type ReviewHours = {
 }
 
 export const formatHours = (minutes: number) => (minutes / 60).toFixed(2)
+
+export type SalaryOverride = { previous_cents: number; gross_cents: number }
+
+export function parseGrossCents(value: string) {
+  if (!/^(?:\d+(?:\.\d{0,2})?|\.\d{1,2})$/.test(value)) return null
+  const cents = Math.round(Number(value) * 100)
+  return cents <= 2147483647 ? cents : null
+}
 
 export function parseHours(value: string | undefined, fallback: number, maxHours: number) {
   if (value === undefined) return fallback
@@ -48,10 +59,12 @@ export function parseHours(value: string | undefined, fallback: number, maxHours
 export function reviewTotals(
   employees: ReviewEmployee[],
   inputs: Record<string, ReviewInputs>,
-  rooms: Record<string, number>,
   maxHours: number,
 ) {
   const reviewHours: Record<string, ReviewHours> = {}
+  const salaries: Record<string, SalaryOverride> = {}
+  const roomCounts: Record<string, number> = {}
+  const roomRates: Record<string, number> = {}
   const vacations: Record<string, ReviewVacation> = {}
   let totalMinutes = 0
   let totalCents = 0
@@ -60,27 +73,46 @@ export function reviewTotals(
     const id = emp.employee_id
     const draft = inputs[id] ?? {}
     const hourly = emp.pay_method === 'HOURLY'
-    const regular = parseHours(hourly ? draft.regular : undefined, emp.regular_minutes, maxHours)
-    const overtime = parseHours(hourly ? draft.overtime : undefined, emp.overtime_minutes, maxHours)
+    const regular = parseHours(draft.regular, emp.regular_minutes, maxHours)
+    const overtime = parseHours(draft.overtime, emp.overtime_minutes, maxHours)
     const leave = parseHours(draft.vacation, 0, maxHours)
     const regularMinutes = regular ?? emp.regular_minutes
     const overtimeMinutes = overtime ?? emp.overtime_minutes
     const leaveMinutes = leave ?? 0
     const leaveRate = emp.pay_method === 'PER_ROOM' ? draft.vacationRate : emp.pay_rate_cents
     const needsRate = leaveMinutes > 0 && emp.pay_method !== 'SALARIED' && !leaveRate
-    const error = regular === null || overtime === null || leave === null
+    const perRoom = emp.pay_method === 'PER_ROOM'
+    const sourceRooms = emp.rooms_cleaned ?? 0
+    const rawRooms = perRoom ? draft.rooms ?? String(sourceRooms) : '0'
+    const invalidRooms = !/^\d+$/.test(rawRooms) || Number(rawRooms) > 9999
+    const roomCount = invalidRooms ? sourceRooms : Number(rawRooms)
+    if (perRoom) {
+      roomCounts[id] = roomCount
+      roomRates[id] = emp.pay_rate_cents
+    }
+    const gross = emp.pay_method === 'SALARIED' && draft.salary !== undefined
+      ? parseGrossCents(draft.salary) : emp.estimated_pay_cents
+    if (emp.pay_method === 'SALARIED' && gross !== null && gross !== emp.estimated_pay_cents) {
+      salaries[id] = { previous_cents: emp.estimated_pay_cents, gross_cents: gross }
+    }
+    const error = gross === null ? 'Enter a valid gross amount with up to two decimal places.'
+      : invalidRooms ? 'Enter a whole number of rooms from 0 to 9,999.'
+      : regular === null || overtime === null || leave === null
       ? `Enter 0–${maxHours} hours with up to two decimal places.`
       : regularMinutes + overtimeMinutes > maxHours * 60
         ? `Regular and OT hours cannot exceed ${maxHours} for this period.`
         : needsRate ? 'Vacation rate required.' : null
-    const roomCount = rooms[id] ?? emp.rooms_cleaned ?? 0
-    let earnings = emp.pay_method === 'PER_ROOM' ? roomCount * emp.pay_rate_cents : emp.estimated_pay_cents
-    const manual = hourly && (regularMinutes !== emp.regular_minutes || overtimeMinutes !== emp.overtime_minutes)
+    let earnings = perRoom ? roomCount * emp.pay_rate_cents : gross ?? emp.estimated_pay_cents
+    const manual = regularMinutes !== emp.regular_minutes || overtimeMinutes !== emp.overtime_minutes
     if (manual) {
       reviewHours[id] = {
+        pay_method: emp.pay_method,
         regular_minutes: regularMinutes, overtime_minutes: overtimeMinutes,
         source_regular_minutes: emp.regular_minutes, source_overtime_minutes: emp.overtime_minutes,
       }
+    }
+    // Hours on salary and per-room lines are for tracking only.
+    if (manual && hourly) {
       // Match payroll's separate rounding of regular and overtime pay to cents.
       const multiplier = Math.round(emp.overtime_multiplier * 100)
       earnings = Math.round(regularMinutes * emp.pay_rate_cents / 60)
@@ -98,7 +130,7 @@ export function reviewTotals(
     totalMinutes += minutes
     totalCents += cents
     openPunches += emp.open_entry_count
-    return { emp, minutes, cents, leaveMinutes, roomCount, manual, error, needsRate }
+    return { emp, minutes, cents, leaveMinutes, roomCount, invalidRooms, manual, error, needsRate }
   })
-  return { rows, totalMinutes, totalCents, openPunches, reviewHours, vacations }
+  return { rows, totalMinutes, totalCents, openPunches, reviewHours, salaries, vacations, roomCounts, roomRates }
 }

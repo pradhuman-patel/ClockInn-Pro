@@ -4,6 +4,7 @@ from datetime import datetime, date, timedelta
 from io import BytesIO
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, and_, or_, func
+from app.services.payroll_report_data import include_in_payroll_export
 from app.services.payroll_service import allocate_minutes, paid_days, compute_weekly_overtime_blocks, earlier_workweek_minutes
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import letter, landscape
@@ -329,6 +330,8 @@ def payroll_run_to_report_rows(payroll_run) -> List[dict]:
     """Line items → PDF/Excel rows. Per-room employees use rooms cleaned × rate."""
     rows: List[dict] = []
     for item in payroll_run.line_items or []:
+        if not include_in_payroll_export(item):
+            continue
         details = item.details_json or {}
         pay_method = str(details.get("pay_method") or "HOURLY").upper()
         rooms_cleaned = _safe_int(details.get("rooms_cleaned"), 0) if pay_method == "PER_ROOM" else 0

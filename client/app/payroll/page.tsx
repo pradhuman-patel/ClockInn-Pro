@@ -211,7 +211,9 @@ export default function AdminPayrollPage() {
         include_inactive: data.include_inactive,
         entry_hour_overrides: data.entry_hour_overrides || undefined,
         review_hours: data.review_hours,
-        room_count_overrides: data.room_count_overrides || undefined,
+        salary_overrides: data.salary_overrides,
+        room_count_overrides: data.room_count_overrides,
+        reviewed_room_rates: data.reviewed_room_rates,
         vacation_by_employee: data.vacation_by_employee,
         bypass_schedule: Boolean(data.bypass_schedule),
       })

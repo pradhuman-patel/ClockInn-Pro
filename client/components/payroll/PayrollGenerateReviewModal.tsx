@@ -5,7 +5,8 @@ import { format, parseISO } from 'date-fns'
 import api from '@/lib/api'
 import DraftHoursDialog, { type ReviewVacation } from './DraftHoursDialog'
 import { formatCurrency } from './PaySummary'
-import { formatHours, parseHours, reviewTotals, type ReviewEmployee, type ReviewHours, type ReviewInputs } from './reviewTotals'
+import SalaryField from './SalaryField'
+import { formatHours, parseHours, reviewTotals, type ReviewEmployee, type ReviewHours, type ReviewInputs, type SalaryOverride } from './reviewTotals'
 import logger from '@/lib/logger'
 import { ButtonSpinner } from '@/components/LoadingSpinner'
 
@@ -15,8 +16,10 @@ export type PayrollGenerateFormValues = {
   include_inactive: boolean
   entry_hour_overrides?: Record<string, number>
   review_hours?: Record<string, ReviewHours>
+  salary_overrides?: Record<string, SalaryOverride>
   vacation_by_employee?: Record<string, ReviewVacation>
   room_count_overrides?: Record<string, number>
+  reviewed_room_rates?: Record<string, number>
   bypass_schedule?: boolean
 }
 
@@ -112,7 +115,6 @@ export default function PayrollGenerateReviewModal({
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [edits, setEdits] = useState<Record<string, string>>({})
   const [hours, setHours] = useState<Record<string, number>>({})
-  const [rooms, setRooms] = useState<Record<string, number>>({})
   const [inputs, setInputs] = useState<Record<string, ReviewInputs>>({})
   const [vacationEmployee, setVacationEmployee] = useState<ReviewEmployee | null>(null)
   // Closing an open punch is a separate write. Never repeat it if repricing fails.
@@ -128,16 +130,15 @@ export default function PayrollGenerateReviewModal({
     setSelectedId(null)
     setEdits({})
     setHours({})
-    setRooms({})
     setInputs({})
     setVacationEmployee(null)
     closedPunches.current.clear()
   }, [open, initialValues])
 
   const maxHours = payrollType === 'BIWEEKLY' ? 336 : 168
-  const { rows, totalMinutes, totalCents, openPunches, reviewHours, vacations } = useMemo(
-    () => reviewTotals(preview?.employees ?? [], inputs, rooms, maxHours),
-    [preview, inputs, rooms, maxHours]
+  const { rows, totalMinutes, totalCents, openPunches, reviewHours, salaries, vacations, roomCounts, roomRates } = useMemo(
+    () => reviewTotals(preview?.employees ?? [], inputs, maxHours),
+    [preview, inputs, maxHours]
   )
   const invalid = rows.some(row => row.error)
   const busy = generating || loadingPreview
@@ -202,7 +203,6 @@ export default function PayrollGenerateReviewModal({
       setHours(overrides)
       if (!employee) {
         setInputs({})
-        setRooms({})
         closedPunches.current.clear()
       }
       closeDetails()
@@ -216,30 +216,16 @@ export default function PayrollGenerateReviewModal({
     }
   }
 
-  function applyDetails(employee: ReviewEmployee) {
-    if (employee.pay_method !== 'PER_ROOM') return loadPreview(employee)
-    const value = edits[employee.employee_id]
-    const count = Number(value)
-    if (!value?.trim() || !Number.isInteger(count) || count < 0 || count > 9999) {
-      onError('Enter a whole number of rooms between 0 and 9,999.')
-      return
-    }
-    setRooms(previous => ({ ...previous, [employee.employee_id]: count }))
-    closeDetails()
-  }
-
   function handleGenerate() {
     if (!ready) return
-    const counts: Record<string, number> = {}
-    for (const { emp, roomCount } of rows) {
-      if (emp.pay_method === 'PER_ROOM') counts[emp.employee_id] = roomCount
-    }
     return onGenerate({
       ...request,
       entry_hour_overrides: hours,
       review_hours: reviewHours,
+      salary_overrides: salaries,
       vacation_by_employee: vacations,
-      room_count_overrides: Object.keys(counts).length ? counts : undefined,
+      room_count_overrides: roomCounts,
+      reviewed_room_rates: roomRates,
     })
   }
 
@@ -379,17 +365,17 @@ export default function PayrollGenerateReviewModal({
               {!rows.length && <p className="py-8 text-center text-sm text-foreground-muted">No eligible employees for this period.</p>}
               <div aria-hidden="true" className={grid + ' sticky top-0 z-10 hidden border-b border-border bg-surface py-3 text-right text-xs font-medium text-foreground-muted md:grid'}>
                 <span className="text-left">Employee</span>
-                <span>Regular</span><span>OT</span><span>Vacation</span><span>Total hrs</span><span>Amount</span>
+                <span>Regular</span><span>OT</span><span>Vacation</span><span>Total hrs</span><span>Gross pay</span>
               </div>
               <ul className="divide-y divide-border tabular-nums">
-                {rows.map(({ emp, minutes, cents, leaveMinutes, roomCount, manual, error, needsRate }) => {
+                {rows.map(({ emp, minutes, cents, leaveMinutes, roomCount, invalidRooms, manual, error, needsRate }) => {
                   const id = emp.employee_id
                   const expanded = selectedId === id
                   const perRoom = emp.pay_method === 'PER_ROOM'
                   const salary = emp.pay_method === 'SALARIED'
                   const locked = busy || (dirty && !expanded)
                   const open = emp.open_entry_count > 0
-                  const toggle = perRoom ? 'Check rooms' : salary ? 'Check pay' : 'Check hours'
+                  const toggle = perRoom || salary ? 'Details' : 'Check hours'
                   const action = expanded ? (dirty ? 'Discard edits' : 'Hide details') : toggle
                   const hourField = (field: HourKey, label: string, source: number) => (
                     <HourField label={label} name={emp.employee_name} minutes={source}
@@ -400,10 +386,41 @@ export default function PayrollGenerateReviewModal({
                   return (
                     <li key={id}>
                       <div className={grid + ' grid grid-cols-4 items-center gap-y-2 py-3 text-sm md:text-right'}>
-                        <div className="col-span-3 min-w-0 text-left md:col-span-1">
+                        <div className={`min-w-0 text-left md:col-span-1 ${salary ? 'col-span-2' : 'col-span-3'}`}>
                           <p className="break-words font-semibold">{emp.employee_name}</p>
-                          {salary && <p className="text-xs text-foreground-muted">Salary</p>}
-                          {perRoom && <p className="text-xs text-foreground-muted">{roomCount} rooms</p>}
+                          {salary && (salaries[id] || (inputs[id]?.salary !== undefined && error) ? (
+                            <button type="button" disabled={locked} onClick={() => updateInputs(id, { salary: undefined })}
+                              className="text-xs font-medium text-accent hover:underline">
+                              Reset to {formatCurrency(emp.estimated_pay_cents)}
+                            </button>
+                          ) : <p className="text-xs text-foreground-muted">Fixed salary</p>)}
+                          {perRoom && (
+                            <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
+                              <label className="flex items-center gap-2">
+                                Rooms
+                                <input type="text" inputMode="numeric" disabled={locked}
+                                  aria-label={`Rooms cleaned by ${emp.employee_name}`} aria-invalid={invalidRooms}
+                                  value={inputs[id]?.rooms ?? String(roomCount)}
+                                  onFocus={e => e.currentTarget.select()}
+                                  onChange={e => updateInputs(id, { rooms: e.target.value })}
+                                  onBlur={() => {
+                                    if (!inputs[id]?.rooms || (!invalidRooms && roomCount === (emp.rooms_cleaned ?? 0))) {
+                                      updateInputs(id, { rooms: undefined })
+                                    }
+                                  }}
+                                  onKeyDown={e => {
+                                    if (e.key === 'Enter') e.currentTarget.blur()
+                                    if (e.key === 'Escape') updateInputs(id, { rooms: undefined })
+                                  }}
+                                  className="w-16 rounded-md border border-border bg-page px-1.5 py-2 text-right text-base focus-visible:ring-2 focus-visible:ring-accent aria-invalid:border-danger sm:text-sm" />
+                              </label>
+                              <span className="text-foreground-muted">{formatCurrency(emp.pay_rate_cents)}/room</span>
+                              {inputs[id]?.rooms !== undefined && (
+                                <button type="button" disabled={locked} onClick={() => updateInputs(id, { rooms: undefined })}
+                                  aria-label={`Reset rooms for ${emp.employee_name}`} className="text-accent hover:underline">Reset rooms</button>
+                              )}
+                            </div>
+                          )}
                           {!emp.pay_rate_cents && <p className="text-xs font-medium text-danger">Pay rate required</p>}
                           {open && <p className="text-xs font-medium text-danger">Open punch</p>}
                           {manual && (
@@ -412,25 +429,26 @@ export default function PayrollGenerateReviewModal({
                               className="text-xs font-medium text-accent hover:underline">Reset hours</button>
                           )}
                         </div>
-                        {salary || perRoom ? (
-                          <>
-                            <div><span className={mobileLabel}>Regular</span>—</div>
-                            <div><span className={mobileLabel}>OT</span>—</div>
-                          </>
-                        ) : (
-                          <>
-                            {hourField('regular', 'Regular', emp.regular_minutes)}
-                            {hourField('overtime', 'OT', emp.overtime_minutes)}
-                          </>
-                        )}
+                        {hourField('regular', 'Regular', emp.regular_minutes)}
+                        {hourField('overtime', 'OT', emp.overtime_minutes)}
                         {hourField('vacation', 'Vacation', 0)}
                         <div className="text-right">
                           <span className={mobileLabel + ' mb-1'}>Total hrs</span>
                           <span className="block py-2">{error ? '—' : formatHours(minutes)}</span>
                         </div>
-                        <div className="col-start-4 row-start-1 justify-self-end whitespace-nowrap font-semibold md:col-auto md:row-auto">
-                          <span className="sr-only">Amount </span>{error ? '—' : formatCurrency(cents)}
-                        </div>
+                        {salary ? (
+                          <div className="col-span-2 col-start-3 row-start-1 ml-auto w-full max-w-36 md:col-auto md:row-auto">
+                            <span className={mobileLabel + ' mb-1 text-right'}>Gross pay</span>
+                            <SalaryField name={emp.employee_name} disabled={locked}
+                              value={inputs[id]?.salary ?? (emp.estimated_pay_cents / 100).toFixed(2)}
+                              onEdit={salary => updateInputs(id, { salary })}
+                              onReset={() => updateInputs(id, { salary: undefined })} />
+                          </div>
+                        ) : (
+                          <div className="col-start-4 row-start-1 justify-self-end whitespace-nowrap font-semibold md:col-auto md:row-auto">
+                            <span className="sr-only">Gross pay </span>{error ? '—' : formatCurrency(cents)}
+                          </div>
+                        )}
                         <button type="button" disabled={locked} aria-expanded={expanded}
                           aria-label={`${action} for ${emp.employee_name}`}
                           onClick={() => expanded ? closeDetails() : setSelectedId(id)}
@@ -461,14 +479,13 @@ export default function PayrollGenerateReviewModal({
                               {leaveMinutes ? 'Edit vacation hours' : 'Add vacation hours'}
                             </button>
                           </div>
-                          {perRoom ? (
-                            <label className="flex items-center gap-3 text-sm">
-                              Rooms cleaned
-                              <input type="number" min={0} max={9999} step={1} disabled={busy}
-                                value={edits[id] ?? roomCount} onChange={e => setEdits({ [id]: e.target.value })}
-                                className={inputClass} />
-                            </label>
-                          ) : salary ? null : !emp.entries.length ? (
+                          {perRoom || salary ? (
+                            <p className="text-xs text-foreground-muted">
+                              Regular and OT hours are recorded only. {perRoom
+                                ? `Pay is based on ${roomCount} rooms × ${formatCurrency(emp.pay_rate_cents)}.`
+                                : 'Edit gross pay for this period only.'}
+                            </p>
+                          ) : !emp.entries.length ? (
                             <p className="text-sm text-foreground-muted">No time entries in this period.</p>
                           ) : (
                             <>
@@ -500,8 +517,8 @@ export default function PayrollGenerateReviewModal({
                           {(dirty || open) && (
                             <div className="flex justify-end gap-2">
                               <button type="button" className={secondary} disabled={busy} onClick={closeDetails}>Cancel</button>
-                              <button type="button" className={primary} disabled={busy || !dirty} onClick={() => applyDetails(emp)}>
-                                {loadingPreview ? 'Updating…' : open ? 'Close punches and apply' : perRoom ? 'Apply rooms' : 'Apply hours'}
+                              <button type="button" className={primary} disabled={busy || !dirty} onClick={() => loadPreview(emp)}>
+                                {loadingPreview ? 'Updating…' : open ? 'Close punches and apply' : 'Apply hours'}
                               </button>
                             </div>
                           )}
@@ -514,7 +531,7 @@ export default function PayrollGenerateReviewModal({
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-surface px-4 py-4 sm:px-6">
               <button type="button" disabled={busy} className={secondary} onClick={() => {
-                const changed = dirty || invalid || Object.keys(reviewHours).length || Object.keys(vacations).length || Object.keys(rooms).length || Object.keys(hours).length
+                const changed = dirty || invalid || Object.keys(salaries).length || Object.keys(reviewHours).length || Object.keys(vacations).length || Object.values(inputs).some(input => input.rooms !== undefined) || Object.keys(hours).length
                 if (!changed || window.confirm('Going back clears edits for this payroll. Continue?')) setStep('setup')
               }}>Back</button>
               <div className="flex items-center gap-2">

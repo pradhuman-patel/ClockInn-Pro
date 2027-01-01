@@ -33,6 +33,7 @@ def run(lines):
 
 def sample_run():
     return run([
+        item("No punches", 1500, 0, 0, time_entry_ids=[]),
         item("Fixed", 180000, 0, 180000, pay_method="SALARIED", vacation_minutes=120),
         item("Cash only", 1100, 5310, 97350, "Cash"),
         item("Leave", 1750, 2400, 140000, vacation_minutes=2400),
@@ -81,7 +82,7 @@ def test_cpa_extends_template_and_handles_rates_and_literal_names():
     hourly.overtime_multiplier = Decimal("2.00")
     rooms = item("Rooms", 525, 0, 3600, pay_method="PER_ROOM", rooms_cleaned=4,
                  vacation_minutes=60, vacation_rate_cents=1500)
-    payroll = run([hourly, rooms] + [item(str(i), 0, 0, 0) for i in range(11)])
+    payroll = run([hourly, rooms] + [item(str(i), 0, 60, 0) for i in range(11)])
     payroll.payroll_type = PayrollType.WEEKLY
     payroll.period_start_date = date(2026, 12, 21)
     data = generate_cpa_workbook(payroll)
@@ -98,7 +99,7 @@ def test_cpa_extends_template_and_handles_rates_and_literal_names():
 
 @pytest.mark.asyncio
 async def test_no_check_payments_does_not_issue_a_blank_report():
-    payroll = run([item("Cash", 1500, 60, 1500, "Cash")])
+    payroll = run([item("Cash", 1500, 60, 1500, "Cash"), item("No punches", 1500, 0, 0)])
     db = Mock(execute=AsyncMock(return_value=Mock(
         scalar_one_or_none=lambda: payroll)))
     user = SimpleNamespace(id=uuid4(), company_id=uuid4())

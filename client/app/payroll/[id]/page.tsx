@@ -13,6 +13,7 @@ import logger from '@/lib/logger'
 import { useToast } from '@/components/Toast'
 import { ButtonSpinner } from '@/components/LoadingSpinner'
 import DraftHoursDialog from '@/components/payroll/DraftHoursDialog'
+import DraftSalaryDialog from '@/components/payroll/DraftSalaryDialog'
 import ConfirmationDialog from '@/components/ConfirmationDialog'
 import { deliverExportBlob, openPreviewTab } from '@/lib/deliverExportBlob'
 
@@ -27,6 +28,7 @@ interface PayrollLineItem {
   id: string
   employee_id: string
   employee_name: string
+  included_in_export?: boolean
   regular_minutes: number
   overtime_minutes: number
   total_minutes: number
@@ -205,6 +207,7 @@ export default function PayrollDetailsPage() {
   const [showVoidModal, setShowVoidModal] = useState(false)
   const [vacationItem, setVacationItem] = useState<PayrollLineItem | null>(null)
   const [editingHours, setEditingHours] = useState<PayrollLineItem | null>(null)
+  const [editingSalary, setEditingSalary] = useState<PayrollLineItem | null>(null)
   const [savingMethod, setSavingMethod] = useState<string | null>(null)
   async function saveMethod(itemId: string, value: string, applyOvertime?: boolean) {
     setSavingMethod(itemId)
@@ -458,7 +461,9 @@ export default function PayrollDetailsPage() {
     .filter(Boolean).join(' · ')
   const exceptions = lineItems.reduce((sum, item) => sum + item.exceptions_count, 0)
   const busy = savingMethod !== null || finalizing || voiding || deleting || exporting !== null
-  const hasChecks = lineItems.some(item => item.details_json?.payment_method === 'Check')
+  const hasChecks = lineItems.some(item =>
+    item.included_in_export !== false && item.details_json?.payment_method === 'Check'
+  )
 
   return (
     <Layout>
@@ -688,6 +693,9 @@ export default function PayrollDetailsPage() {
                               <p className="truncate text-sm font-medium text-slate-900">
                                 {item.employee_name}
                               </p>
+                              {item.included_in_export === false && (
+                                <p className="mt-1 text-xs text-foreground-muted">Excluded from exports</p>
+                              )}
                               {payrollRun.status === 'DRAFT' ? (
                                 <select
                                   aria-label={`Payment method for ${item.employee_name}`}
@@ -722,6 +730,13 @@ export default function PayrollDetailsPage() {
                                 <p className="mt-1 whitespace-normal text-xs font-medium text-amber-800 dark:text-amber-300">
                                   {minutesToHours(item.details_json.cash_straight_minutes)}h over threshold at regular rate
                                 </p>
+                              )}
+                              {payrollRun.status === 'DRAFT' && item.details_json?.pay_method === 'SALARIED' && (
+                                <button type="button" disabled={busy} onClick={() => setEditingSalary(item)}
+                                  aria-label={`Edit gross pay for ${item.employee_name}`}
+                                  className="mt-1 block py-1 text-sm font-medium text-accent hover:underline">
+                                  Edit gross pay
+                                </button>
                               )}
                               {payrollRun.status === 'DRAFT' && (item.details_json?.pay_method ?? 'HOURLY') === 'HOURLY' && (
                                 <button type="button" disabled={busy} onClick={() => setEditingHours(item)}
@@ -825,6 +840,15 @@ export default function PayrollDetailsPage() {
           </div>
         </div>
 
+        {editingSalary && payrollRun.status === 'DRAFT' && (
+          <DraftSalaryDialog runId={payrollRunId} item={editingSalary}
+            onClose={() => setEditingSalary(null)}
+            onSaved={() => {
+              setEditingSalary(null)
+              toast.success('Gross pay saved')
+              void fetchPayrollRun()
+            }} />
+        )}
         {vacationItem && payrollRun.status === 'DRAFT' && (
           <DraftHoursDialog runId={payrollRunId} itemId={vacationItem.id} name={vacationItem.employee_name}
             start={payrollRun.period_start_date} end={payrollRun.period_end_date}

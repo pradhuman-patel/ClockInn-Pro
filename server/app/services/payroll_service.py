@@ -13,7 +13,7 @@ from app.models.time_entry import TimeEntry, TimeEntryStatus
 from app.models.user import User, UserRole, UserStatus, PayRateType, PayMethod
 from app.models.company import Company
 from app.models.audit_log import AuditLog
-from app.schemas.payroll import ReviewHours, VacationInput
+from app.schemas.payroll import ReviewHours, SalaryOverride, VacationInput
 from app.models.room import HousekeepingSheet, HousekeepingSheetItem, HousekeepingSheetKind
 from app.core.query_builder import get_paginated_results, build_company_filtered_query, filter_by_status
 import uuid
@@ -616,6 +616,7 @@ async def generate_payroll_run(
     room_count_overrides: Optional[Dict[str, int]] = None,
     vacation_by_employee: Optional[Dict[UUID, VacationInput]] = None,
     review_hours: Optional[Dict[UUID, ReviewHours]] = None,
+    salary_overrides: Optional[Dict[UUID, SalaryOverride]] = None,
 ) -> PayrollRun:
     """Generate a payroll run for a company."""
     # Get company
@@ -761,14 +762,22 @@ async def generate_payroll_run(
     
     requested = vacation_by_employee or {}
     manual = review_hours or {}
-    if (requested.keys() | manual.keys()) - {employee.id for employee in employees}:
+    salaries = salary_overrides or {}
+    if (requested.keys() | manual.keys() | salaries.keys()) - {employee.id for employee in employees}:
         raise HTTPException(409, "The payroll roster changed. Review employees again.")
     vacations = {}
     for employee in employees:
+        method = employee.pay_method or PayMethod.HOURLY
+        salary = salaries.get(employee.id)
+        if salary:
+            if method != PayMethod.SALARIED:
+                raise HTTPException(422, "Gross pay can only be edited for salaried employees.")
+            if salary.previous_cents != resolve_pay_rate_cents(employee):
+                raise HTTPException(409, "Salary changed. Reopen payroll review before generating.")
         change = manual.get(employee.id)
         if change:
-            if (employee.pay_method or PayMethod.HOURLY) != PayMethod.HOURLY:
-                raise HTTPException(422, "Only hourly employees can have regular and OT overrides.")
+            if method != change.pay_method:
+                raise HTTPException(409, "Pay type changed. Reopen payroll review before generating.")
             if change.regular_minutes + change.overtime_minutes > ((period_end - period_start).days + 1) * 1440:
                 raise HTTPException(422, "Worked hours exceed the length of this pay period.")
         if employee.id in requested:
@@ -811,7 +820,8 @@ async def generate_payroll_run(
         pay_method = employee.pay_method or PayMethod.HOURLY
         if pay_method in (PayMethod.PER_ROOM, PayMethod.SALARIED):
             if pay_method == PayMethod.SALARIED:
-                total_pay_cents = pay_rate_cents
+                salary = salaries.get(employee.id)
+                total_pay_cents = salary.gross_cents if salary else pay_rate_cents
                 details_json = {"pay_method": PayMethod.SALARIED.value}
             else:
                 rooms_cleaned, room_numbers, rooms_by_date = await rooms_cleaned_in_period(
@@ -845,14 +855,22 @@ async def generate_payroll_run(
                     details_json["rooms_overridden"] = True
                 else:
                     details_json["room_numbers"] = room_numbers
+            # Non-hourly time is tracked independently of salary or room earnings.
+            tracking = manual.get(employee.id)
+            regular = tracking.regular_minutes if tracking else 0
+            overtime = tracking.overtime_minutes if tracking else 0
+            if tracking:
+                details_json["review_hours"] = tracking.model_dump()
+            total_regular_hours += Decimal(regular) / 60
+            total_overtime_hours += Decimal(overtime) / 60
             line_item = PayrollLineItem(
                 id=uuid.uuid4(),
                 payroll_run_id=payroll_run.id,
                 company_id=company_id,
                 employee_id=employee.id,
-                regular_minutes=0,
-                overtime_minutes=0,
-                total_minutes=0,
+                regular_minutes=regular,
+                overtime_minutes=overtime,
+                total_minutes=regular + overtime,
                 pay_rate_cents=pay_rate_cents,
                 overtime_multiplier=overtime_multiplier,
                 regular_pay_cents=total_pay_cents,
@@ -959,6 +977,7 @@ async def generate_payroll_run(
             "period_start": period_start.isoformat(),
             "period_end": period_end.isoformat(),
             "employee_count": len(employees),
+            "salary_overrides": {str(key): value.model_dump() for key, value in salaries.items()},
         },
     )
     db.add(audit_log)
