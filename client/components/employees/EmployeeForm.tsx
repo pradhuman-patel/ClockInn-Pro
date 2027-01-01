@@ -58,18 +58,29 @@ const optionalPayRate = z
 
 export const createEmployeeSchema = z
   .object({
-    name: z.string().min(1, 'Name is required'),
+    name: z.string().trim().min(1, 'Name is required'),
     preferred_name: z.string().max(100).optional().or(z.literal('')),
-    email: z.string().email('Invalid email address'),
+    payroll_only: z.boolean().default(false),
+    email: z.string().optional(),
     phone: z.string().max(30).optional().or(z.literal('')),
     role: roleEnum.default('FRONTDESK'),
-    pin: optionalPin,
+    pin: z.string().optional(),
     job_role: z.string().max(255).optional().or(z.literal('')),
     payment_method: z.enum(['', 'Cash', 'Check', 'Direct Deposit']).optional(),
     pay_method: payMethodEnum.default('HOURLY'),
     pay_rate: optionalPayRate,
   })
   .superRefine((data, ctx) => {
+    if (!data.payroll_only) {
+      if (!z.string().trim().email().safeParse(data.email).success) {
+        ctx.addIssue({ code: 'custom', path: ['email'], message: 'Enter a valid email address' })
+      }
+      if (!optionalPin.safeParse(data.pin).success) {
+        ctx.addIssue({ code: 'custom', path: ['pin'], message: 'PIN must be 4 digits' })
+      }
+    } else if (data.role === 'ADMIN') {
+      ctx.addIssue({ code: 'custom', path: ['role'], message: 'Choose an employee role' })
+    }
     if (data.pay_method === 'SALARIED' && !(Number(data.pay_rate) > 0)) {
       ctx.addIssue({ code: 'custom', path: ['pay_rate'], message: 'Enter the fixed salary per pay period' })
     }
@@ -120,6 +131,7 @@ export type EditEmployeeFormValues = z.infer<typeof editEmployeeSchema>
 type FormValues = CreateEmployeeFormValues | EditEmployeeFormValues
 
 interface EmployeeFormProps {
+  payrollOnly?: boolean
   mode: 'create' | 'edit'
   register: UseFormRegister<any>
   errors: FieldErrors<FormValues>
@@ -169,6 +181,7 @@ function Section({
 }
 
 export default function EmployeeForm({
+  payrollOnly = false,
   mode,
   register,
   errors,
@@ -226,24 +239,26 @@ export default function EmployeeForm({
           />
         </FormField>
 
-        <FormField
-          label="Email"
-          required={isCreate}
-          hint={isCreate ? 'Must be unique' : 'Email cannot be changed'}
-          error={isCreate ? createErrors.email?.message : undefined}
-          className="sm:col-span-2"
-        >
-          {isCreate ? (
-            <Input {...register('email')} type="email" error={!!createErrors.email} />
-          ) : (
-            <Input
-              type="email"
-              value={emailReadOnly || ''}
-              disabled
-              className="bg-slate-50 text-slate-500 cursor-not-allowed"
-            />
-          )}
-        </FormField>
+        {!payrollOnly && (
+          <FormField
+            label="Email"
+            required={isCreate}
+            hint={isCreate ? 'Must be unique' : 'Email cannot be changed'}
+            error={isCreate ? createErrors.email?.message : undefined}
+            className="sm:col-span-2"
+          >
+            {isCreate ? (
+              <Input {...register('email')} type="email" error={!!createErrors.email} />
+            ) : (
+              <Input
+                type="email"
+                value={emailReadOnly || ''}
+                disabled
+                className="bg-slate-50 text-slate-500 cursor-not-allowed"
+              />
+            )}
+          </FormField>
+        )}
 
         <FormField
           label="Phone"
@@ -260,8 +275,8 @@ export default function EmployeeForm({
 
       <Section
         step={isCreate ? '02' : undefined}
-        title="Role & access"
-        description="What they can do in ClockInn and at the kiosk."
+        title={payrollOnly ? 'Role' : 'Role & access'}
+        description={payrollOnly ? undefined : 'What they can do in ClockInn and at the kiosk.'}
       >
         <FormField
           label="Role"
@@ -269,7 +284,7 @@ export default function EmployeeForm({
           error={isCreate ? createErrors.role?.message : editErrors.role?.message}
         >
           <Select {...register('role')} error={!!(isCreate ? createErrors.role : editErrors.role)}>
-            {EMPLOYEE_ROLE_OPTIONS.map((opt) => (
+            {EMPLOYEE_ROLE_OPTIONS.filter(opt => !payrollOnly || opt.value !== 'ADMIN').map((opt) => (
               <option key={opt.value} value={opt.value}>
                 {opt.label}
               </option>
@@ -286,26 +301,28 @@ export default function EmployeeForm({
           </FormField>
         )}
 
-        <FormField
-          label="PIN"
-          hint={
-            isCreate
-              ? '4-digit PIN for kiosk access (optional)'
-              : hasPin
-                ? 'Leave empty to keep current PIN, or enter a new 4-digit PIN'
-                : 'Enter a 4-digit PIN or leave empty'
-          }
-          error={isCreate ? createErrors.pin?.message : editErrors.pin?.message}
-        >
-          <Input
-            {...register('pin')}
-            type="text"
-            inputMode="numeric"
-            maxLength={4}
-            error={!!(isCreate ? createErrors.pin : editErrors.pin)}
-            placeholder={isCreate ? 'Optional' : '••••'}
-          />
-        </FormField>
+        {!payrollOnly && (
+          <FormField
+            label="PIN"
+            hint={
+              isCreate
+                ? '4-digit PIN for kiosk access (optional)'
+                : hasPin
+                  ? 'Leave empty to keep current PIN, or enter a new 4-digit PIN'
+                  : 'Enter a 4-digit PIN or leave empty'
+            }
+            error={isCreate ? createErrors.pin?.message : editErrors.pin?.message}
+          >
+            <Input
+              {...register('pin')}
+              type="text"
+              inputMode="numeric"
+              maxLength={4}
+              error={!!(isCreate ? createErrors.pin : editErrors.pin)}
+              placeholder={isCreate ? 'Optional' : '••••'}
+            />
+          </FormField>
+        )}
       </Section>
 
       <Section
@@ -369,7 +386,7 @@ export default function EmployeeForm({
         </FormField>
       </Section>
 
-      {isCreate && (
+      {isCreate && !payrollOnly && (
         <section className="flex gap-3 border-t border-border py-6 text-sm">
           <span className="grid size-8 shrink-0 place-items-center rounded-md bg-border-subtle text-xs font-semibold">04</span>
           <div>
@@ -418,9 +435,9 @@ export function toCreatePayload(data: CreateEmployeeFormValues) {
     role !== 'HOUSEKEEPING' && data.pay_method === 'PER_ROOM' ? 'HOURLY' : data.pay_method || 'HOURLY'
   const payload: Record<string, unknown> = {
     name: data.name.trim(),
-    email: data.email.trim(),
+    payroll_only: data.payroll_only,
+    ...(!data.payroll_only && { email: data.email?.trim(), pin: data.pin || undefined }),
     role,
-    pin: data.pin || undefined,
     preferred_name: data.preferred_name?.trim() || undefined,
     phone: data.phone?.trim() || undefined,
     job_role: data.job_role?.trim() || undefined,

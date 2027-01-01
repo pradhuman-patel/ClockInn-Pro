@@ -159,7 +159,7 @@ export default function DashboardPage() {
   const fetchStats = async () => {
     setLoadingStats(true)
     try {
-      const employeesResponse = await api.get('/users/admin/employees?limit=1000')
+      const employeesResponse = await api.get('/users/admin/employees?limit=1000&include_payroll_only=false')
       const employeesList = (employeesResponse.data || []) as Employee[]
       setTotalEmployees(employeesList.length)
       setActiveToday(employeesList.filter((emp) => emp.is_clocked_in === true).length)

@@ -304,7 +304,7 @@ async def get_password_setup_info(
         )
     
     result = await db.execute(
-        select(User).where(User.id == user_uuid).with_for_update()
+        select(User).where(User.id == user_uuid, User.payroll_only.is_(False)).with_for_update()
     )
     user = result.scalar_one_or_none()
     
@@ -405,7 +405,7 @@ async def set_password_endpoint(
         )
     
     result = await db.execute(
-        select(User).where(User.id == user_uuid).with_for_update()
+        select(User).where(User.id == user_uuid, User.payroll_only.is_(False)).with_for_update()
     )
     user = result.scalar_one_or_none()
     

@@ -55,13 +55,14 @@ class User(Base):
     company_id = Column(UUID(as_uuid=True), ForeignKey("companies.id"), nullable=True, index=True)
     role = Column(Enum(UserRole, values_callable=lambda x: [e.value for e in x]), nullable=False, default=UserRole.FRONTDESK)
     name = Column(String(255), nullable=False)
-    email = Column(String(255), nullable=False, index=True)
+    payroll_only = Column(Boolean, nullable=False, default=False, server_default=text("false"))
+    email = Column(String(255), nullable=True, index=True)
     mfa_state = Column(Text, nullable=True)
     pending_email = Column(String(255))
     pending_email_hash = Column(String(255))
     pending_email_expires = Column(DateTime(timezone=True))
     pending_email_attempts = Column(Integer)
-    password_hash = Column(String(255), nullable=False)
+    password_hash = Column(String(255), nullable=True)
     pin_hash = Column(String(255), nullable=True)
     status = Column(Enum(UserStatus, values_callable=lambda x: [e.value for e in x]), nullable=False, default=UserStatus.ACTIVE)
     job_role = Column(String(255), nullable=True)
@@ -115,6 +116,13 @@ class User(Base):
     leave_requests = relationship("LeaveRequest", back_populates="employee", foreign_keys="LeaveRequest.employee_id")
 
     __table_args__ = (
+        CheckConstraint(
+            "(NOT payroll_only AND email IS NOT NULL AND password_hash IS NOT NULL) OR "
+            "(payroll_only AND role NOT IN ('ADMIN', 'DEVELOPER') AND email IS NULL "
+            "AND password_hash IS NULL AND pin_hash IS NULL AND password_setup_token_hash IS NULL "
+            "AND password_reset_otp_hash IS NULL AND pending_email IS NULL AND mfa_state IS NULL)",
+            name="ck_users_payroll_only",
+        ),
         CheckConstraint(
             "(role = 'DEVELOPER' AND company_id IS NULL) OR (role <> 'DEVELOPER' AND company_id IS NOT NULL)",
             name="ck_user_company_by_role",

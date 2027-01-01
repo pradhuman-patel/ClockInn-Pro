@@ -328,7 +328,7 @@ async def refresh_access_token(
 
     # Get user
     result = await db.execute(
-        select(User).where(User.id == uuid.UUID(user_id))
+        select(User).where(User.id == uuid.UUID(user_id), User.payroll_only.is_(False))
     )
     user = result.scalar_one_or_none()
     

@@ -72,7 +72,7 @@ async def security_summary(
         func.count().filter(Session.revoked_at.is_not(None)),
     ).where(Session.expires_at > func.now()))).one()
     privileged = await db.scalar(select(func.count(User.id)).where(
-        User.role.in_(PRIVILEGED), User.status == UserStatus.ACTIVE))
+        User.payroll_only.is_(False), User.role.in_(PRIVILEGED), User.status == UserStatus.ACTIVE))
     return {"Active sessions": active, "MFA sessions": verified,
             "Revoked before expiry": revoked, "Active privileged users": privileged}
 
@@ -91,11 +91,11 @@ async def get_developer_stats(
     
     try:
         # User statistics
-        total_users_result = await db.execute(select(func.count(User.id)))
+        total_users_result = await db.execute(select(func.count(User.id)).where(User.payroll_only.is_(False)))
         stats["total_users"] = total_users_result.scalar_one() or 0
         
         active_users_result = await db.execute(
-            select(func.count(User.id)).where(User.status == UserStatus.ACTIVE)
+            select(func.count(User.id)).where(User.payroll_only.is_(False), User.status == UserStatus.ACTIVE)
         )
         stats["active_users"] = active_users_result.scalar_one() or 0
         
@@ -106,7 +106,7 @@ async def get_developer_stats(
         
         employee_users_result = await db.execute(
             select(func.count(User.id)).where(
-                User.role.in_([UserRole.MAINTENANCE, UserRole.FRONTDESK, UserRole.HOUSEKEEPING])
+                User.payroll_only.is_(False), User.role.in_([UserRole.MAINTENANCE, UserRole.FRONTDESK, UserRole.HOUSEKEEPING])
             )
         )
         stats["employee_users"] = employee_users_result.scalar_one() or 0
@@ -332,7 +332,7 @@ async def get_recent_activity(
         week_ago = datetime.now(timezone.utc) - timedelta(days=7)
         recent_users_result = await db.execute(
             select(User).where(
-                User.created_at >= week_ago
+                User.payroll_only.is_(False), User.created_at >= week_ago
             ).order_by(User.created_at.desc()).limit(limit)
         )
         recent_users = recent_users_result.scalars().all()
@@ -597,7 +597,7 @@ async def list_companies_developer(
     if company_ids:
         count_result = await db.execute(
             select(User.company_id, func.count(User.id)).where(
-                User.company_id.in_(company_ids)
+                User.payroll_only.is_(False), User.company_id.in_(company_ids)
             ).group_by(User.company_id)
         )
         for cid, cnt in count_result.all():
@@ -823,7 +823,7 @@ async def list_company_users_developer(
     cid = parse_uuid(company_id, "Company ID")
     company = await get_company_info(db, cid)
     result = await db.execute(
-        select(User).where(User.company_id == cid).order_by(User.name.asc()).offset(skip).limit(limit)
+        select(User).where(User.company_id == cid, User.payroll_only.is_(False)).order_by(User.name.asc()).offset(skip).limit(limit)
     )
     users = result.scalars().all()
     company_name = company.name
@@ -866,7 +866,7 @@ async def list_all_users_developer(
     """List users across the platform (developer only). Use role / exclude_developers to split lists."""
     from sqlalchemy.orm import selectinload
 
-    query = select(User).options(selectinload(User.company)).order_by(User.name.asc())
+    query = select(User).where(User.payroll_only.is_(False)).options(selectinload(User.company)).order_by(User.name.asc())
     if exclude_developers:
         query = query.where(User.role != UserRole.DEVELOPER)
     if role:

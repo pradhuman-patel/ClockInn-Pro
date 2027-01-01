@@ -61,7 +61,7 @@ async def get_current_user(
         raise HTTPException(401, "Please refresh your session.")
     result = await db.execute(
         select(User, Session.mfa_verified_at).join(Session, Session.user_id == User.id).where(
-            User.id == user_uuid, Session.id == sid, Session.revoked_at.is_(None),
+            User.id == user_uuid, User.payroll_only.is_(False), Session.id == sid, Session.revoked_at.is_(None),
             Session.expires_at > func.now(), Session.company_id.is_not_distinct_from(User.company_id),
         )
     )

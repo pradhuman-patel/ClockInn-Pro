@@ -76,6 +76,7 @@ async def generate_pdf_report(
     result = await db.execute(
         select(User).where(
             and_(
+                User.payroll_only.is_(False),
                 User.id.in_(employee_ids),
                 User.company_id == company_id,
             )
@@ -227,6 +228,7 @@ async def generate_excel_report(
     result = await db.execute(
         select(User).where(
             and_(
+                User.payroll_only.is_(False),
                 User.id.in_(employee_ids),
                 User.company_id == company_id,
             )

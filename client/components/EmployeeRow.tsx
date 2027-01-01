@@ -6,7 +6,8 @@ import { useRouter } from 'next/navigation'
 interface Employee {
   id: string
   name: string
-  email: string
+  email: string | null
+  payroll_only: boolean
   role: string
   status: 'active' | 'inactive'
   has_pin: boolean
@@ -75,7 +76,7 @@ export const EmployeeRow = React.memo<EmployeeRowProps>(
               </p>
               <p className="text-xs text-slate-500 truncate mt-0.5">
                 {employee.preferred_name ? `${employee.preferred_name} · ` : ''}
-                {employee.email}
+                {employee.payroll_only ? 'Payroll only' : employee.email}
               </p>
             </div>
           </div>
@@ -102,7 +103,7 @@ export const EmployeeRow = React.memo<EmployeeRowProps>(
           </span>
         </td>
         <td className="px-4 py-3.5 align-middle text-center">
-          {employee.is_clocked_in ? (
+          {employee.payroll_only ? '—' : employee.is_clocked_in ? (
             <span className="inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-200/80">
               <span className="h-1.5 w-1.5 rounded-full bg-amber-400 animate-pulse" />
               On shift
@@ -166,6 +167,7 @@ export const EmployeeRow = React.memo<EmployeeRowProps>(
     return (
       prevProps.employee.id === nextProps.employee.id &&
       prevProps.employee.name === nextProps.employee.name &&
+      prevProps.employee.payroll_only === nextProps.employee.payroll_only &&
       prevProps.employee.email === nextProps.employee.email &&
       prevProps.employee.preferred_name === nextProps.employee.preferred_name &&
       prevProps.employee.role === nextProps.employee.role &&

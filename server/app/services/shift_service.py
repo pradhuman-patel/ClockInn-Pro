@@ -181,6 +181,7 @@ async def create_shift(
         select(User).where(
             and_(
                 User.id == data.employee_id,
+                User.payroll_only.is_(False),
                 User.company_id == company_id,
                 User.role.in_(allowed_roles),
             )
@@ -417,6 +418,7 @@ async def create_shift_template(
             select(User).where(
                 and_(
                     User.id == data.employee_id,
+                    User.payroll_only.is_(False),
                     User.company_id == company_id,
                 )
             )
@@ -495,6 +497,12 @@ async def generate_shifts_from_template(
             detail="No employees specified for shift generation",
         )
     
+    eligible = await db.scalars(select(User.id).where(
+        User.id.in_(employee_ids), User.company_id == company_id, User.payroll_only.is_(False)
+    ))
+    if set(eligible) != set(employee_ids):
+        raise HTTPException(422, "Select employees available for scheduling.")
+
     # Generate dates based on template type
     dates_to_create = []
     current_date = max(data.start_date, template.start_date)

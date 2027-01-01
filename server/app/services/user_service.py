@@ -49,7 +49,7 @@ async def get_user_by_id_any(
     result = await db.execute(
         select(User)
         .options(selectinload(User.company))
-        .where(User.id == user_id)
+        .where(User.id == user_id, User.payroll_only.is_(False))
     )
     return result.scalar_one_or_none()
 
@@ -75,6 +75,7 @@ async def list_employees(
     company_id: UUID,
     skip: int = 0,
     limit: int = 100,
+    *, include_payroll_only: bool = True,
 ) -> tuple[List[User], int]:
     """List employees for a company (all non-developer users)."""
     # List all users except DEVELOPER role
@@ -85,6 +86,8 @@ async def list_employees(
         )
     )
     
+    if not include_payroll_only:
+        query = query.where(User.payroll_only.is_(False))
     return await get_paginated_results(db, query, skip=skip, limit=limit)
 
 
@@ -93,11 +96,12 @@ async def list_employee_user_responses(
     company_id: UUID,
     skip: int = 0,
     limit: int = 1000,
+    *, include_payroll_only: bool = False,
 ) -> List[UserResponse]:
     """List employees as ``UserResponse`` with last punch and clocked-in status (same as GET /users/admin/employees)."""
     from app.models.time_entry import TimeEntry
 
-    employees, _total = await list_employees(db, company_id, skip, limit)
+    employees, _total = await list_employees(db, company_id, skip, limit, include_payroll_only=include_payroll_only)
 
     employee_ids = [emp.id for emp in employees]
     last_punches: dict = {}
@@ -137,6 +141,7 @@ async def list_employee_user_responses(
             company_id=emp.company_id,
             name=emp.name,
             email=emp.email,
+            payroll_only=emp.payroll_only,
             role=emp.role,
             status=emp.status,
             has_pin=emp.pin_hash is not None,
@@ -180,7 +185,9 @@ async def create_employee(
     from app.core.config import settings
     
     # If password is provided, validate it (for backward compatibility)
-    if data.password:
+    if data.payroll_only:
+        password_hash = None
+    elif data.password:
         is_valid, error_msg = validate_password_strength(data.password)
         if not is_valid:
             raise HTTPException(
@@ -194,14 +201,8 @@ async def create_employee(
         temp_password = secrets.token_urlsafe(32)
         password_hash = get_password_hash(temp_password)
     
-    normalized_email = normalize_email(data.email)
-    
-    # Emails are globally unique across the platform
-    result = await db.execute(
-        select(User).where(User.email == normalized_email)
-    )
-    existing = result.scalar_one_or_none()
-    if existing:
+    normalized_email = None if data.payroll_only else normalize_email(data.email)
+    if normalized_email and await db.scalar(select(User.id).where(User.email == normalized_email)):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="Email already in use on the platform.",
@@ -242,6 +243,8 @@ async def create_employee(
         company_id=company_id,
         role=user_role,
         name=data.name,
+        payroll_only=data.payroll_only,
+        verification_required=not data.payroll_only,
         email=normalized_email,
         password_hash=password_hash,
         pin_hash=pin_hash,
@@ -261,7 +264,7 @@ async def create_employee(
         await db.refresh(user)
         
         # If password was not provided, send password setup email
-        if not data.password:
+        if not data.payroll_only and not data.password:
             try:
                 from app.core.security import hash_password_setup_jti
                 setup_token, jti, expires_at = create_password_setup_token(
@@ -514,6 +517,8 @@ async def update_employee(
     old_role = user.role
 
     effective_role = data.role if data.role is not None else user.role
+    if user.payroll_only and (data.pin or data.email or effective_role == UserRole.ADMIN):
+        raise HTTPException(422, "Payroll-only employees cannot have credentials or admin access.")
     _validate_salary(data, user)
     effective_pay_method = data.pay_method if data.pay_method is not None else user.pay_method
     if effective_pay_method == PayMethod.PER_ROOM and effective_role != UserRole.HOUSEKEEPING:
@@ -868,6 +873,8 @@ async def resend_password_setup_as_admin(
     if not user:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Employee not found")
 
+    if user.payroll_only:
+        raise HTTPException(409, "Payroll-only employees do not have a login.")
     if user.status != UserStatus.ACTIVE:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -947,6 +954,8 @@ async def reset_password(
             detail=f"Employee with ID {employee_id} not found in your company",
         )
     
+    if user.payroll_only:
+        raise HTTPException(409, "Payroll-only employees do not have a login.")
     from app.services.session_security import invalidate_credentials
     await invalidate_credentials(db, user)
     user.password_hash = get_password_hash(new_password)
@@ -1012,6 +1021,11 @@ async def delete_employee(
     from app.models.session import Session
     from app.models.payroll import PayrollLineItem, PayrollAdjustment
     
+    if user.payroll_only and await db.scalar(select(PayrollLineItem.id).where(
+        PayrollLineItem.employee_id == employee_id, PayrollLineItem.company_id == company_id
+    ).limit(1)):
+        raise HTTPException(409, "This employee has payroll history. Set their status to inactive instead.")
+
     # Delete payroll adjustments
     await db.execute(
         sql_delete(PayrollAdjustment).where(PayrollAdjustment.employee_id == employee_id)

@@ -162,6 +162,7 @@ async def print_housekeeper_pdf(
                 User.id == hk_id,
                 User.company_id == company_id,
                 User.role == UserRole.HOUSEKEEPING,
+                User.payroll_only.is_(False),
                 User.status == UserStatus.ACTIVE,
             )
         )

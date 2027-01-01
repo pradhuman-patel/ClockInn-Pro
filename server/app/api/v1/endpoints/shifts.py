@@ -317,7 +317,7 @@ async def send_schedule_endpoint(
     week_end = data.week_start_date + timedelta(days=6)
     result = await db.execute(
         select(User).where(
-            and_(User.id == data.employee_id, User.company_id == current_user.company_id)
+            and_(User.id == data.employee_id, User.company_id == current_user.company_id, User.payroll_only.is_(False))
         )
     )
     employee = result.scalar_one_or_none()

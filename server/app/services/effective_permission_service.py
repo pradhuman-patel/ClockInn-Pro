@@ -45,6 +45,8 @@ async def get_effective_feature_permissions(
     Admin/Developer: full role catalog.
     Others: role defaults + grants − denies.
     """
+    if user.payroll_only:
+        return set()
     if user.role in (UserRole.ADMIN, UserRole.DEVELOPER):
         return role_feature_permissions(user.role)
 

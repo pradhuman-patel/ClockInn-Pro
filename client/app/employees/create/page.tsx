@@ -40,6 +40,7 @@ export default function CreateEmployeePage() {
   } = useForm<CreateEmployeeFormValues>({
     resolver: zodResolver(createEmployeeSchema),
     defaultValues: {
+      payroll_only: false,
       role: 'FRONTDESK',
       preferred_name: '',
       phone: '',
@@ -51,6 +52,7 @@ export default function CreateEmployeePage() {
   })
 
   const preview = watch()
+  const payrollOnly = preview.payroll_only
   const displayName = preview.name?.trim() || 'New team member'
   const preferred = preview.preferred_name?.trim()
   const initial = (preferred || displayName).charAt(0).toUpperCase()
@@ -63,10 +65,11 @@ export default function CreateEmployeePage() {
   const hasPin = Boolean(preview.pin && String(preview.pin).length === 4)
 
   useEffect(() => {
+    if (payrollOnly && role === 'ADMIN') setValue('role', 'FRONTDESK')
     if (role !== 'HOUSEKEEPING' && preview.pay_method === 'PER_ROOM') {
       setValue('pay_method', 'HOURLY')
     }
-  }, [role, preview.pay_method, setValue])
+  }, [role, preview.pay_method, payrollOnly, setValue])
 
   useEffect(() => {
     const checkAccess = async () => {
@@ -88,7 +91,7 @@ export default function CreateEmployeePage() {
     setSubmitting(true)
     try {
       const response = await api.post('/users/admin/employees', toCreatePayload(data))
-      toast.success('Employee created. A password setup email was sent.')
+      toast.success(data.payroll_only ? 'Payroll-only employee added' : 'Employee created')
       router.push(`/employees/${response.data.id}`)
     } catch (error: any) {
       logger.error('Failed to create employee', error)
@@ -127,32 +130,25 @@ export default function CreateEmployeePage() {
                     New employee
                   </h1>
                   <p className="mt-2 text-sm text-foreground-muted leading-relaxed">
-                    Enter the employee’s contact details, role and pay.
+                    Enter the employee’s details, role and pay.
                   </p>
                 </div>
-                <ol className="flex flex-wrap gap-2 text-xs">
-                  {[
-                    { n: '01', label: 'Identity' },
-                    { n: '02', label: 'Access' },
-                    { n: '03', label: 'Job & pay' },
-                    { n: '04', label: 'Invite' },
-                  ].map((step) => (
-                    <li
-                      key={step.n}
-                      className="inline-flex items-center gap-2 rounded-md bg-surface px-3 py-1.5 ring-1 ring-inset ring-border"
-                    >
-                      <span className="font-semibold tabular-nums text-foreground-muted">{step.n}</span>
-                      <span className="text-foreground-muted">{step.label}</span>
-                    </li>
-                  ))}
-                </ol>
               </div>
             </div>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_280px] gap-6 items-start">
             <form onSubmit={handleSubmit(onSubmit)} className="min-w-0">
+              <label className="mb-5 flex cursor-pointer items-start gap-3 rounded-lg border border-border bg-surface p-4 text-sm">
+                <input type="checkbox" {...register('payroll_only')} disabled={submitting}
+                  className="mt-0.5 size-4 shrink-0 accent-accent focus-visible:ring-2 focus-visible:ring-accent" />
+                <span>
+                  <span className="block font-semibold">Payroll only</span>
+                  <span className="mt-1 block text-foreground-muted">Add to payroll without a login, email invitation or kiosk PIN.</span>
+                </span>
+              </label>
               <EmployeeForm
+                payrollOnly={payrollOnly}
                 mode="create"
                 register={register}
                 errors={errors}
@@ -186,9 +182,9 @@ export default function CreateEmployeePage() {
                 </div>
                 <dl className="px-5 py-4 space-y-3 text-sm">
                   <div className="flex justify-between gap-3">
-                    <dt className="text-foreground-muted">Email</dt>
+                    <dt className="text-foreground-muted">{payrollOnly ? 'Access' : 'Email'}</dt>
                     <dd className="font-medium text-slate-800 truncate text-right">
-                      {email || '—'}
+                      {payrollOnly ? 'Payroll only' : email || '—'}
                     </dd>
                   </div>
                   <div className="flex justify-between gap-3">
@@ -217,30 +213,15 @@ export default function CreateEmployeePage() {
                         : '—'}
                     </dd>
                   </div>
-                  <div className="flex justify-between gap-3">
-                    <dt className="text-foreground-muted">PIN</dt>
-                    <dd className="font-medium text-slate-800">{hasPin ? 'Set' : 'Not set'}</dd>
-                  </div>
+                  {!payrollOnly && (
+                    <div className="flex justify-between gap-3">
+                      <dt className="text-foreground-muted">PIN</dt>
+                      <dd className="font-medium text-slate-800">{hasPin ? 'Set' : 'Not set'}</dd>
+                    </div>
+                  )}
                 </dl>
               </div>
 
-              <div className="rounded-lg border border-border bg-slate-50 px-5 py-4 text-sm text-slate-600">
-                <p className="font-semibold text-slate-900">After you create</p>
-                <ul className="mt-2 space-y-1.5 text-xs leading-relaxed">
-                  <li className="flex gap-2">
-                    <span className="text-foreground font-semibold">1.</span>
-                    Invite email with password setup link
-                  </li>
-                  <li className="flex gap-2">
-                    <span className="text-foreground font-semibold">2.</span>
-                    They appear in your employee directory
-                  </li>
-                  <li className="flex gap-2">
-                    <span className="text-foreground font-semibold">3.</span>
-                    You can edit details anytime from their profile
-                  </li>
-                </ul>
-              </div>
             </aside>
           </div>
         </div>

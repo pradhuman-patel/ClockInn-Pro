@@ -156,6 +156,7 @@ async def update_room(
                         User.id == hk_id,
                         User.company_id == company_id,
                         User.role == UserRole.HOUSEKEEPING,
+                        User.payroll_only.is_(False),
                         User.status == UserStatus.ACTIVE,
                     )
                 )
@@ -180,6 +181,7 @@ async def assign_rooms(
                 User.id == data.housekeeper_id,
                 User.company_id == company_id,
                 User.role == UserRole.HOUSEKEEPING,
+                User.payroll_only.is_(False),
                 User.status == UserStatus.ACTIVE,
             )
         )
@@ -303,6 +305,7 @@ async def list_housekeepers(db: AsyncSession, company_id: UUID) -> List[User]:
             and_(
                 User.company_id == company_id,
                 User.role == UserRole.HOUSEKEEPING,
+                User.payroll_only.is_(False),
                 User.status == UserStatus.ACTIVE,
             )
         )
@@ -323,6 +326,7 @@ async def create_sheet(
                 User.id == data.housekeeper_id,
                 User.company_id == company_id,
                 User.role == UserRole.HOUSEKEEPING,
+                User.payroll_only.is_(False),
                 User.status == UserStatus.ACTIVE,
             )
         )
@@ -387,6 +391,7 @@ async def finalize_cleaning(
                 User.id == data.housekeeper_id,
                 User.company_id == company_id,
                 User.role == UserRole.HOUSEKEEPING,
+                User.payroll_only.is_(False),
                 User.status == UserStatus.ACTIVE,
             )
         )

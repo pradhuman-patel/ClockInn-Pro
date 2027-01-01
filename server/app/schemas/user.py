@@ -18,7 +18,8 @@ class UserBase(BaseModel):
 
 class UserCreate(BaseModel):
     name: str = Field(..., min_length=1, max_length=255)
-    email: EmailStr
+    payroll_only: bool = Field(default=False, strict=True)
+    email: Optional[EmailStr] = None
     password: Optional[str] = Field(None, min_length=8, max_length=255)
     role: UserRole = UserRole.FRONTDESK
     pin: Optional[str] = Field(None, min_length=4, max_length=4, pattern="^[0-9]{4}$")
@@ -33,11 +34,16 @@ class UserCreate(BaseModel):
 
     @field_validator("email")
     @classmethod
-    def normalize_email(cls, v: EmailStr) -> str:
-        return _normalize_email_value(str(v))
+    def normalize_email(cls, v: Optional[EmailStr]) -> Optional[str]:
+        return _normalize_email_value(str(v)) if v else None
 
     @model_validator(mode="after")
     def validate_role_company(self):
+        if self.payroll_only:
+            if self.email or self.password or self.pin or self.role == UserRole.ADMIN:
+                raise ValueError("Payroll-only employees cannot have login credentials or admin access")
+        elif not self.email:
+            raise ValueError("An email is required for an employee account")
         # Admin employee APIs must never create platform developers
         if self.role == UserRole.DEVELOPER:
             raise ValueError("Cannot create DEVELOPER users through tenant employee APIs")
@@ -143,7 +149,8 @@ class UserResponse(BaseModel):
     id: UUID
     company_id: Optional[UUID] = None
     name: str
-    email: str
+    email: Optional[str]
+    payroll_only: bool = False
     role: UserRole
     status: UserStatus
     has_pin: bool

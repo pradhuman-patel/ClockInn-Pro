@@ -16,7 +16,8 @@ import ConfirmationDialog from '@/components/ConfirmationDialog'
 interface Employee {
   id: string
   name: string
-  email: string
+  email: string | null
+  payroll_only: boolean
   role: string
   status: 'active' | 'inactive'
   has_pin: boolean
@@ -87,7 +88,7 @@ export default function AdminEmployeesPage() {
   const fetchEmployees = async () => {
     setLoading(true)
     try {
-      const response = await api.get('/users/admin/employees')
+      const response = await api.get('/users/admin/employees?limit=1000')
       logger.debug('Employees data fetched', { count: response.data?.length })
       setEmployees(response.data || [])
     } catch (error: any) {
@@ -146,7 +147,7 @@ export default function AdminEmployeesPage() {
         const query = debouncedSearchQuery.toLowerCase()
         return (
           emp.name.toLowerCase().includes(query) ||
-          emp.email.toLowerCase().includes(query) ||
+          (emp.payroll_only ? 'payroll only' : emp.email || '').toLowerCase().includes(query) ||
           (emp.preferred_name || '').toLowerCase().includes(query) ||
           (emp.job_role || '').toLowerCase().includes(query)
         )
@@ -172,7 +173,7 @@ export default function AdminEmployeesPage() {
                     Employees
                   </h1>
                   <p className="mt-2 max-w-lg text-sm leading-relaxed text-foreground-muted">
-                    Manage roles and account access.
+                    Manage employee profiles, access and pay.
                   </p>
                 </div>
                 <div className="flex shrink-0 flex-col items-stretch gap-3 sm:items-end">

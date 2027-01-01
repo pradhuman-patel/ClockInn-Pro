@@ -136,7 +136,7 @@ async def create_employee_endpoint(
         action="employee_created",
         entity_type="user",
         entity_id=employee.id,
-        metadata_json={"email": employee.email, "name": employee.name},
+        metadata_json={"email": employee.email, "name": employee.name, "payroll_only": employee.payroll_only},
     )
     db.add(audit_log)
     await db.commit()
@@ -146,6 +146,7 @@ async def create_employee_endpoint(
         company_id=employee.company_id,
         name=employee.name,
         email=employee.email,
+        payroll_only=employee.payroll_only,
         role=employee.role,
         status=employee.status,
         has_pin=employee.pin_hash is not None,
@@ -168,9 +169,10 @@ async def list_employees_endpoint(
     current_user: User = Depends(require_permission("user_management")),
     company_id: UUIDType = Depends(get_current_tenant_company_id),
     db: AsyncSession = Depends(get_db),
+    include_payroll_only: bool = True,
 ):
     """List all employees (admin only)."""
-    return await list_employee_user_responses(db, company_id, skip, limit)
+    return await list_employee_user_responses(db, company_id, skip, limit, include_payroll_only=include_payroll_only)
 
 
 @router.get("/admin/employees/{employee_id}", response_model=UserResponse)
@@ -243,6 +245,7 @@ async def get_employee_endpoint(
         company_id=employee.company_id,
         name=employee.name,
         email=employee.email,
+        payroll_only=employee.payroll_only,
         role=employee.role,
         status=employee.status,
         has_pin=employee.pin_hash is not None,
@@ -271,7 +274,7 @@ async def get_employee_permissions_endpoint(
     """Get role defaults + overrides for an employee (Admin/Manager only)."""
     emp_id = parse_uuid(employee_id, "Employee ID")
     employee = await get_user_by_id(db, emp_id, company_id)
-    if not employee or employee.role == UserRole.DEVELOPER:
+    if not employee or employee.payroll_only or employee.role == UserRole.DEVELOPER:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Employee not found")
     return await get_employee_permission_view(db, actor=current_user, employee=employee)
 
@@ -288,7 +291,7 @@ async def update_employee_permissions_endpoint(
     """Replace grant/deny overrides for an employee (Admin/Manager only)."""
     emp_id = parse_uuid(employee_id, "Employee ID")
     employee = await get_user_by_id(db, emp_id, company_id)
-    if not employee or employee.role == UserRole.DEVELOPER:
+    if not employee or employee.payroll_only or employee.role == UserRole.DEVELOPER:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Employee not found")
 
     result = await replace_employee_permission_overrides(
@@ -354,6 +357,7 @@ async def update_employee_endpoint(
         company_id=employee.company_id,
         name=employee.name,
         email=employee.email,
+        payroll_only=employee.payroll_only,
         role=employee.role,
         status=employee.status,
         has_pin=employee.pin_hash is not None,
@@ -462,6 +466,8 @@ async def update_employee_role_endpoint(
             detail="User not found",
         )
 
+    if employee.payroll_only:
+        raise HTTPException(409, "Payroll-only employees do not have account permissions.")
     if body.role == UserRole.ADMIN and current_user.role != UserRole.ADMIN:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,

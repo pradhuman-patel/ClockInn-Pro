@@ -63,6 +63,7 @@ async def punch(
                             UserRole.MANAGER,
                         ]
                     ),
+                    User.payroll_only.is_(False),
                     User.status == UserStatus.ACTIVE,
                 )
             )
@@ -84,6 +85,7 @@ async def punch(
                             UserRole.MANAGER,
                         ]
                     ),
+                    User.payroll_only.is_(False),
                     User.status == UserStatus.ACTIVE,
                 )
             )

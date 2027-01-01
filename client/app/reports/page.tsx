@@ -90,7 +90,7 @@ export default function AdminReportsPage() {
   const fetchEmployees = useCallback(async () => {
     setLoading(true)
     try {
-      const response = await api.get('/users/admin/employees')
+      const response = await api.get('/users/admin/employees?include_payroll_only=false')
       setEmployees(response.data || [])
     } catch (error) {
       logger.error('Failed to fetch employees', error as Error, { endpoint: '/users/admin/employees' })

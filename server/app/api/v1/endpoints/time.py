@@ -130,6 +130,7 @@ async def punch_endpoint(
         select(User).where(
             and_(
                 User.email == normalized_email,
+                User.payroll_only.is_(False),
                 User.role.in_(
                     [
                         UserRole.MAINTENANCE,
@@ -583,6 +584,7 @@ async def create_manual_time_entry_endpoint(
             and_(
                 User.id == data.employee_id,
                 User.company_id == current_user.company_id,
+                User.payroll_only.is_(False),
                 User.role.in_(
                     [
                         UserRole.MAINTENANCE,

@@ -198,6 +198,7 @@ async def check_kiosk_pin(
                         UserRole.MANAGER,
                     ]
                 ),
+                User.payroll_only.is_(False),
                 User.status == UserStatus.ACTIVE,
                 User.pin_hash.isnot(None),
             )
@@ -385,6 +386,7 @@ async def kiosk_clock(
                         UserRole.MANAGER,
                     ]
                 ),
+                User.payroll_only.is_(False),
                 User.status == UserStatus.ACTIVE,
                 User.pin_hash.isnot(None),
             )

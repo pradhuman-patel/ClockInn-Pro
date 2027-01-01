@@ -148,6 +148,7 @@ async def preview_bulk_week_shifts(
         select(User).where(
             and_(
                 User.id == data.employee_id,
+                User.payroll_only.is_(False),
                 User.company_id == company_id,
                 User.role.in_([UserRole.MAINTENANCE, UserRole.FRONTDESK, UserRole.HOUSEKEEPING]),
             )

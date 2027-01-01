@@ -28,6 +28,7 @@ async def export_report(
         result = await db.execute(
             select(User).where(
                 User.company_id == current_user.company_id,
+                User.payroll_only.is_(False),
                 User.role.in_(
                     [
                         UserRole.MAINTENANCE,

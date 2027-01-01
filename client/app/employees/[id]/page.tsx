@@ -31,7 +31,8 @@ import { Tabs } from '@/components/ui/Tabs'
 interface Employee {
   id: string
   name: string
-  email: string
+  email: string | null
+  payroll_only: boolean
   role: string
   status: string
   pay_rate: number | null
@@ -213,7 +214,6 @@ export default function EmployeeDetailPage() {
           return
         }
         fetchEmployee()
-        fetchEntries()
       } catch {
         showSessionRetry()
       }
@@ -227,11 +227,15 @@ export default function EmployeeDetailPage() {
       setShowEditEmployee(true)
       setActiveTab('profile')
     }
+    if (employee?.payroll_only) {
+      setActiveTab('profile')
+      return
+    }
     const tab = searchParams.get('tab')
     if (tab === 'permissions' || tab === 'time' || tab === 'profile') {
       setActiveTab(tab)
     }
-  }, [searchParams])
+  }, [searchParams, employee?.payroll_only])
 
   const switchTab = (id: string) => {
     const next = id as 'profile' | 'permissions' | 'time'
@@ -248,11 +252,11 @@ export default function EmployeeDetailPage() {
   }
 
   useEffect(() => {
-    if (isValidEmployeeId) {
+    if (isValidEmployeeId && employee && !employee.payroll_only && activeTab === 'time') {
       fetchEntries()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentPage, employeeId, isValidEmployeeId])
+  }, [currentPage, employeeId, isValidEmployeeId, employee?.payroll_only, activeTab])
 
   const fetchEmployee = async () => {
     try {
@@ -547,7 +551,7 @@ export default function EmployeeDetailPage() {
                           Goes by {employee.preferred_name}
                         </p>
                       )}
-                      <p className="mt-1 text-sm text-foreground-muted truncate">{employee.email}</p>
+                      <p className="mt-1 text-sm text-foreground-muted truncate">{employee.payroll_only ? 'Payroll only' : employee.email}</p>
                       <div className="mt-3 flex flex-wrap items-center gap-2">
                         <span
                           className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium ring-1 ring-inset ${
@@ -589,15 +593,17 @@ export default function EmployeeDetailPage() {
                       >
                         Edit profile
                       </button>
-                      <button
-                        type="button"
-                        onClick={handleResetPassword}
-                        disabled={resettingPassword}
-                        className="px-4 py-2 rounded-lg bg-surface text-foreground text-sm font-medium ring-1 ring-inset ring-border hover:bg-border-subtle transition-colors disabled:opacity-50"
-                      >
-                        {resettingPassword ? 'Resetting…' : 'Reset password'}
-                      </button>
-                      {employee.password_setup_pending && (
+                      {!employee.payroll_only && (
+                        <button
+                          type="button"
+                          onClick={handleResetPassword}
+                          disabled={resettingPassword}
+                          className="px-4 py-2 rounded-lg bg-surface text-foreground text-sm font-medium ring-1 ring-inset ring-border hover:bg-border-subtle transition-colors disabled:opacity-50"
+                        >
+                          {resettingPassword ? 'Resetting…' : 'Reset password'}
+                        </button>
+                      )}
+                      {!employee.payroll_only && employee.password_setup_pending && (
                         <button
                           type="button"
                           onClick={handleResendPasswordSetup}
@@ -613,7 +619,7 @@ export default function EmployeeDetailPage() {
               </div>
 
               {!showEditEmployee && (
-                <div className="grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 divide-slate-100 bg-surface border-t border-slate-800/5">
+                <div className={`grid grid-cols-2 ${employee.payroll_only ? '' : 'lg:grid-cols-4'} divide-y sm:divide-y-0 divide-slate-100 bg-surface border-t border-slate-800/5`}>
                   <Metric
                     label="Pay rate"
                     value={formatPayRateDisplay(employee.pay_rate, employee.pay_method)}
@@ -627,34 +633,40 @@ export default function EmployeeDetailPage() {
                     label="Job title"
                     value={employee.job_role || '—'}
                   />
-                  <Metric
-                    label="Kiosk PIN"
-                    value={employee.has_pin ? 'Set' : 'Not set'}
-                  />
-                  <Metric
-                    label="Last punch"
-                    value={
-                      employee.last_punch_at
-                        ? format(new Date(employee.last_punch_at), 'MMM d · HH:mm')
-                        : 'Never'
-                    }
-                  />
+                  {!employee.payroll_only && (
+                    <Metric
+                      label="Kiosk PIN"
+                      value={employee.has_pin ? 'Set' : 'Not set'}
+                    />
+                  )}
+                  {!employee.payroll_only && (
+                    <Metric
+                      label="Last punch"
+                      value={
+                        employee.last_punch_at
+                          ? format(new Date(employee.last_punch_at), 'MMM d · HH:mm')
+                          : 'Never'
+                      }
+                    />
+                  )}
                 </div>
               )}
             </div>
 
-            <div className="rounded-lg border border-border bg-surface px-4 py-3 shadow-none sm:px-5">
-              <Tabs
-                variant="pills"
-                value={activeTab}
-                onChange={switchTab}
-                tabs={[
-                  { id: 'profile', label: 'Profile' },
-                  { id: 'permissions', label: 'Permissions' },
-                  { id: 'time', label: 'Time entries' },
-                ]}
-              />
-            </div>
+            {!employee.payroll_only && (
+              <div className="rounded-lg border border-border bg-surface px-4 py-3 shadow-none sm:px-5">
+                <Tabs
+                  variant="pills"
+                  value={activeTab}
+                  onChange={switchTab}
+                  tabs={[
+                    { id: 'profile', label: 'Profile' },
+                    { id: 'permissions', label: 'Permissions' },
+                    { id: 'time', label: 'Time entries' },
+                  ]}
+                />
+              </div>
+            )}
 
             {activeTab === 'profile' && (
               <>
@@ -673,7 +685,8 @@ export default function EmployeeDetailPage() {
                         mode="edit"
                         register={editEmployeeForm.register}
                         errors={editEmployeeForm.formState.errors}
-                        emailReadOnly={employee.email}
+                        emailReadOnly={employee.email ?? undefined}
+                        payrollOnly={employee.payroll_only}
                         hasPin={employee.has_pin}
                         submitting={updating}
                         onCancel={closeEditEmployeeForm}
@@ -689,14 +702,14 @@ export default function EmployeeDetailPage() {
                       <div>
                         <h2 className="text-sm font-semibold text-slate-900">Profile details</h2>
                         <p className="text-xs text-slate-500 mt-0.5">
-                          Contact, access, and employment info
+                          Employee details
                         </p>
                       </div>
                     </div>
                     <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-6 p-5 sm:p-6">
                       <DetailItem label="Full name" value={employee.name} />
                       <DetailItem label="Preferred name" value={employee.preferred_name || '—'} />
-                      <DetailItem label="Email" value={employee.email} />
+                      {!employee.payroll_only && <DetailItem label="Email" value={employee.email || '—'} />}
                       <DetailItem label="Phone" value={employee.phone || '—'} />
                       <DetailItem label="Role" value={roleLabel(employee.role)} />
                       <DetailItem
@@ -716,15 +729,19 @@ export default function EmployeeDetailPage() {
                         label="Pay rate"
                         value={formatPayRateDisplay(employee.pay_rate, employee.pay_method)}
                       />
-                      <DetailItem label="PIN" value={employee.has_pin ? 'Set' : 'Not set'} />
-                      <DetailItem
-                        label="Last login"
-                        value={
-                          employee.last_login_at
-                            ? format(new Date(employee.last_login_at), 'MMM dd, yyyy · HH:mm')
-                            : 'Never'
-                        }
-                      />
+                      {!employee.payroll_only && (
+                        <DetailItem label="PIN" value={employee.has_pin ? 'Set' : 'Not set'} />
+                      )}
+                      {!employee.payroll_only && (
+                        <DetailItem
+                          label="Last login"
+                          value={
+                            employee.last_login_at
+                              ? format(new Date(employee.last_login_at), 'MMM dd, yyyy · HH:mm')
+                              : 'Never'
+                          }
+                        />
+                      )}
                       <DetailItem
                         label="Created"
                         value={
@@ -739,7 +756,7 @@ export default function EmployeeDetailPage() {
               </>
             )}
 
-            {activeTab === 'permissions' && !showEditEmployee && (
+            {!employee.payroll_only && activeTab === 'permissions' && !showEditEmployee && (
               <EmployeePermissionsPanel
                 key={`${employeeId}-${employee.role}`}
                 employeeId={employeeId}
@@ -1002,7 +1019,7 @@ export default function EmployeeDetailPage() {
         )}
 
         {/* Time Entries Section */}
-        {employee && activeTab === 'time' && (
+        {employee && !employee.payroll_only && activeTab === 'time' && (
         <div className="rounded-lg border border-border bg-surface shadow-none overflow-hidden">
           <div className="px-5 sm:px-6 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
             <div>
