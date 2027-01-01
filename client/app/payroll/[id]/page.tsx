@@ -12,6 +12,7 @@ import { format, parseISO } from 'date-fns'
 import logger from '@/lib/logger'
 import { useToast } from '@/components/Toast'
 import { ButtonSpinner } from '@/components/LoadingSpinner'
+import PayrollLineItems, { type PayrollLineItem, type PayrollExceptionDetail } from '@/components/payroll/PayrollLineItems'
 import DraftHoursDialog from '@/components/payroll/DraftHoursDialog'
 import DraftSalaryDialog from '@/components/payroll/DraftSalaryDialog'
 import ConfirmationDialog from '@/components/ConfirmationDialog'
@@ -23,58 +24,6 @@ const exportLabels = {
   cpa: 'Download for CPA',
 } as const
 type ExportFormat = keyof typeof exportLabels
-
-interface PayrollLineItem {
-  id: string
-  employee_id: string
-  employee_name: string
-  included_in_export?: boolean
-  regular_minutes: number
-  overtime_minutes: number
-  total_minutes: number
-  pay_rate_cents: number
-  overtime_multiplier: number
-  regular_pay_cents: number
-  overtime_pay_cents: number
-  total_pay_cents: number
-  exceptions_count: number
-  details_json?: {
-    review_hours?: { regular_minutes: number; overtime_minutes: number }
-    vacation_days?: Record<string, number>
-    vacation_minutes?: number
-    vacation_pay_cents?: number
-    vacation_rate_cents?: number | null
-    payment_method?: 'Cash' | 'Check' | 'Direct Deposit' | null
-    cash_overtime_enabled?: boolean
-    cash_straight_minutes?: number
-    cash_payment?: { paid_at: string; recorded_by: string; amount_cents: number }
-    pay_method?: string
-    rooms_cleaned?: number
-    rate_cents_per_room?: number
-    exceptions?: PayrollExceptionDetail[]
-    week_blocks?: Array<{
-      regular_limit?: number | null
-      entries?: Array<{
-        entry_id?: string
-        date?: string
-        minutes?: number
-        hours_overridden?: boolean
-      }>
-    }>
-    days?: Record<string, number>
-    hour_overrides_applied?: Record<string, number>
-  } | null
-}
-
-interface PayrollExceptionDetail {
-  type: string
-  entry_id?: string
-  date?: string
-  clock_in_local?: string | null
-  clock_out_local?: string | null
-  hours_overridden?: boolean
-  message?: string
-}
 
 interface PayrollRun {
   id: string
@@ -95,12 +44,6 @@ interface PayrollRun {
   created_at: string
   updated_at: string
   line_items: PayrollLineItem[]
-}
-
-function toHours(value: number | string | null | undefined): number {
-  if (value == null) return 0
-  const n = typeof value === 'string' ? parseFloat(value) : value
-  return Number.isFinite(n) ? n : 0
 }
 
 function formatPayDate(value?: string | null) {
@@ -186,13 +129,6 @@ function formatPeriodMonthYear(start: string) {
   } catch {
     return ''
   }
-}
-
-function initials(name: string) {
-  const parts = name.trim().split(/\s+/).filter(Boolean)
-  if (parts.length === 0) return '?'
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
 }
 
 export default function PayrollDetailsPage() {
@@ -453,13 +389,6 @@ export default function PayrollDetailsPage() {
     )
   }
 
-  const regularHours = toHours(payrollRun.total_regular_hours)
-  const rooms = payrollRun.total_rooms_cleaned ?? lineItems.reduce(
-    (sum, item) => sum + (item.details_json?.rooms_cleaned ?? 0), 0
-  )
-  const workTotal = [regularHours || !rooms ? regularHours.toFixed(2) + (rooms ? 'h' : '') : '', rooms ? `${rooms}rm` : '']
-    .filter(Boolean).join(' · ')
-  const exceptions = lineItems.reduce((sum, item) => sum + item.exceptions_count, 0)
   const busy = savingMethod !== null || finalizing || voiding || deleting || exporting !== null
   const hasChecks = lineItems.some(item =>
     item.included_in_export !== false && item.details_json?.payment_method === 'Check'
@@ -612,7 +541,7 @@ export default function PayrollDetailsPage() {
                 <p className="text-sm font-semibold text-slate-900">Employee line items</p>
                 {payrollRun.status === 'DRAFT' && (
                   <p role="status" className="text-sm text-foreground-muted">
-                    {savingMethod ? 'Saving payment method…' : 'Payment method changes save automatically for this draft only.'}
+                    {savingMethod ? 'Saving payment method…' : 'Payment changes save to this draft only.'}
                   </p>
                 )}
                 <p className="text-xs text-slate-500 mt-0.5">
@@ -625,6 +554,7 @@ export default function PayrollDetailsPage() {
                 type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
+                aria-label="Search employees"
                 placeholder="Search employee…"
                 className="w-full sm:w-56 rounded-lg border border-border bg-surface px-3.5 py-2 text-sm text-slate-900 shadow-none focus:outline-none focus:ring-2 focus:ring-accent focus:border-slate-300"
               />
@@ -638,204 +568,18 @@ export default function PayrollDetailsPage() {
                 </p>
               </div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full table-fixed min-w-[900px]">
-                  <colgroup>
-                    <col className="w-[22%]" />
-                    <col className="w-[10%]" />
-                    <col className="w-[10%]" />
-                    <col className="w-[11%]" />
-                    <col className="w-[11%]" />
-                    <col className="w-[11%]" />
-                    <col className="w-[13%]" />
-                    <col className="w-[8%]" />
-                  </colgroup>
-                  <thead>
-                    <tr className="border-b border-slate-100">
-                      <th className="px-4 py-3 text-left text-xs font-medium text-foreground-muted">
-                        Employee
-                      </th>
-                      <th className="px-4 py-3 text-center text-xs font-medium text-foreground-muted">
-                        Hrs / Rms
-                      </th>
-                      <th className="px-4 py-3 text-center text-xs font-medium text-foreground-muted">
-                        OT Hrs
-                      </th>
-                      <th className="px-4 py-3 text-center text-xs font-medium text-foreground-muted">
-                        Rate
-                      </th>
-                      <th className="px-4 py-3 text-center text-xs font-medium text-foreground-muted">
-                        Reg Pay
-                      </th>
-                      <th className="px-4 py-3 text-center text-xs font-medium text-foreground-muted">
-                        OT Pay
-                      </th>
-                      <th className="px-4 py-3 text-center text-xs font-medium text-foreground-muted">
-                        Total
-                      </th>
-                      <th className="px-4 py-3 text-center text-xs font-medium text-foreground-muted">
-                        Exc
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {filteredItems.map((item) => (
-                      <tr
-                        key={item.id}
-                        className="border-l-4 border-l-transparent transition-colors hover:bg-slate-50/90"
-                      >
-                        <td className="px-4 py-3.5 align-middle">
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-900 text-[10px] font-semibold text-white">
-                              {initials(item.employee_name)}
-                            </div>
-                            <div className="min-w-0">
-                              <p className="truncate text-sm font-medium text-slate-900">
-                                {item.employee_name}
-                              </p>
-                              {item.included_in_export === false && (
-                                <p className="mt-1 text-xs text-foreground-muted">Excluded from exports</p>
-                              )}
-                              {payrollRun.status === 'DRAFT' ? (
-                                <select
-                                  aria-label={`Payment method for ${item.employee_name}`}
-                                  className="mt-1 w-full rounded-md border border-border bg-surface px-1 py-1.5 text-xs text-foreground"
-                                  value={item.details_json?.payment_method || ''}
-                                  disabled={busy}
-                                  onChange={event => saveMethod(item.id, event.target.value)}
-                                >
-                                  <option value="">Not set</option>
-                                  <option>Cash</option>
-                                  <option>Check</option>
-                                  <option>Direct Deposit</option>
-                                </select>
-                              ) : (
-                                <p className="text-xs text-foreground-muted">{item.details_json?.payment_method || 'Not set'}</p>
-                              )}
-                              {item.details_json?.review_hours && (
-                                <p className="mt-1 text-xs text-foreground-muted">Manual hours</p>
-                              )}
-                              {payrollRun.status === 'DRAFT' && !item.details_json?.review_hours && item.details_json?.payment_method === 'Cash' &&
-                                item.details_json.pay_method === 'HOURLY' &&
-                                item.details_json.week_blocks?.some(block => block.regular_limit !== null) && (
-                                <label className="mt-2 flex items-center gap-2 text-sm text-foreground">
-                                  <input type="checkbox" disabled={busy} className="accent-accent"
-                                    aria-label={`Apply overtime for ${item.employee_name}`}
-                                    checked={item.details_json.cash_overtime_enabled ?? true}
-                                    onChange={event => saveMethod(item.id, 'Cash', event.target.checked)} />
-                                  Apply overtime
-                                </label>
-                              )}
-                              {!!item.details_json?.cash_straight_minutes && (
-                                <p className="mt-1 whitespace-normal text-xs font-medium text-amber-800 dark:text-amber-300">
-                                  {minutesToHours(item.details_json.cash_straight_minutes)}h over threshold at regular rate
-                                </p>
-                              )}
-                              {payrollRun.status === 'DRAFT' && item.details_json?.pay_method === 'SALARIED' && (
-                                <button type="button" disabled={busy} onClick={() => setEditingSalary(item)}
-                                  aria-label={`Edit gross pay for ${item.employee_name}`}
-                                  className="mt-1 block py-1 text-sm font-medium text-accent hover:underline">
-                                  Edit gross pay
-                                </button>
-                              )}
-                              {payrollRun.status === 'DRAFT' && (item.details_json?.pay_method ?? 'HOURLY') === 'HOURLY' && (
-                                <button type="button" disabled={busy} onClick={() => setEditingHours(item)}
-                                  aria-label={`Edit hours for ${item.employee_name}`}
-                                  className="mt-1 block py-1 text-sm font-medium text-accent hover:underline">
-                                  Edit hours
-                                </button>
-                              )}
-                              {payrollRun.status === 'DRAFT' && (
-                                <button type="button" disabled={busy} onClick={() => setVacationItem(item)}
-                                  aria-label={`Vacation hours for ${item.employee_name}`}
-                                  className="block py-1 text-sm font-medium text-accent hover:underline">
-                                  Vacation hours
-                                </button>
-                              )}
-                              {!!item.details_json?.vacation_minutes && (
-                                <p className="text-xs text-foreground-muted">
-                                  Vacation · {minutesToHours(item.details_json.vacation_minutes)}h · {item.details_json.pay_method === 'SALARIED' ? 'Included in salary' : formatCurrency(item.details_json.vacation_pay_cents ?? 0)}
-                                </p>
-                              )}
-                              {!item.pay_rate_cents && (
-                                <p className="text-xs font-semibold text-danger">Pay rate required</p>
-                              )}
-                              {item.details_json?.pay_method === 'PER_ROOM' && (
-                                <p className="truncate text-xs text-slate-500">
-                                  Per room · {item.details_json.rooms_cleaned ?? 0} room
-                                  {(item.details_json.rooms_cleaned ?? 0) === 1 ? '' : 's'}
-                                </p>
-                              )}
-                            </div>
-                          </div>
-                        </td>
-                        <td className="px-4 py-3.5 align-middle text-center text-sm tabular-nums text-slate-900">
-                          {item.details_json?.pay_method === 'SALARIED' ? 'Salary' : item.details_json?.pay_method === 'PER_ROOM'
-                            ? `${item.details_json.rooms_cleaned ?? 0} rm${(item.details_json.rooms_cleaned ?? 0) === 1 ? '' : 's'}`
-                            : minutesToHours(item.regular_minutes)}
-                        </td>
-                        <td className="px-4 py-3.5 align-middle text-center text-sm tabular-nums text-slate-900">
-                          {['PER_ROOM', 'SALARIED'].includes(item.details_json?.pay_method ?? '')
-                            ? '—'
-                            : minutesToHours(item.overtime_minutes)}
-                        </td>
-                        <td className="px-4 py-3.5 align-middle text-center text-sm tabular-nums text-slate-700">
-                          {formatCurrency(item.pay_rate_cents)}
-                          {item.details_json?.pay_method === 'SALARIED' && <span className="text-xs text-foreground-muted">/period</span>}
-                          {item.details_json?.pay_method === 'PER_ROOM' ? (
-                            <span className="text-xs text-foreground-muted">/rm</span>
-                          ) : null}
-                        </td>
-                        <td className="px-4 py-3.5 align-middle text-center text-sm tabular-nums text-slate-900">
-                          {formatCurrency(item.regular_pay_cents)}
-                        </td>
-                        <td className="px-4 py-3.5 align-middle text-center text-sm tabular-nums text-slate-900">
-                          {formatCurrency(item.overtime_pay_cents)}
-                        </td>
-                        <td className="px-4 py-3.5 align-middle text-center text-sm font-semibold tabular-nums text-slate-900">
-                          {formatCurrency(item.total_pay_cents)}
-                        </td>
-                        <td className="px-4 py-3.5 align-middle text-center text-sm tabular-nums">
-                          {item.exceptions_count > 0 ? (
-                            <button
-                              type="button"
-                              onClick={() => setExceptionItem(item)}
-                              className="font-semibold text-danger underline decoration-red-300 underline-offset-2 hover:text-red-700"
-                              title="View exception details"
-                            >
-                              {item.exceptions_count}
-                            </button>
-                          ) : (
-                            <span className="text-foreground-muted">—</span>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                  <tfoot>
-                    <tr className="border-t border-border bg-slate-50/80">
-                      <td className="px-4 py-3.5 text-sm font-semibold text-slate-900">
-                        Totals
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3.5 text-center text-sm font-semibold tabular-nums text-slate-900">
-                        {workTotal}
-                      </td>
-                      <td className="px-4 py-3.5 text-center text-sm font-semibold tabular-nums text-slate-900">
-                        {toHours(payrollRun.total_overtime_hours).toFixed(2)}
-                      </td>
-                      <td className="px-4 py-3.5" />
-                      <td className="px-4 py-3.5" />
-                      <td className="px-4 py-3.5" />
-                      <td className="px-4 py-3.5 text-center text-sm font-semibold tabular-nums text-slate-900">
-                        {formatCurrency(payrollRun.total_gross_pay_cents)}
-                      </td>
-                      <td className="px-4 py-3.5 text-center text-sm font-semibold tabular-nums text-slate-900">
-                        {exceptions || '—'}
-                      </td>
-                    </tr>
-                  </tfoot>
-                </table>
-              </div>
+              <PayrollLineItems
+                items={filteredItems}
+                draft={payrollRun.status === 'DRAFT'}
+                busy={busy}
+                filtered={filteredItems.length !== lineItems.length}
+                grossCents={payrollRun.total_gross_pay_cents}
+                onMethod={saveMethod}
+                onHours={setEditingHours}
+                onSalary={setEditingSalary}
+                onVacation={setVacationItem}
+                onExceptions={setExceptionItem}
+              />
             )}
           </div>
         </div>
