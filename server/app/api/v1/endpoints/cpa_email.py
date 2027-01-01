@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.dependencies import get_current_admin, get_db, require_permission
-from app.excel_templates.cpa_payroll import generate_cpa_workbook
+from app.excel_templates.cpa_payroll import generate_cpa_workbook, sample_cpa_workbook
 from app.models.audit_log import AuditLog
 from app.models.cpa_email import CpaEmailSettings
 from app.models.payroll import PayrollRun, PayrollStatus, PayrollLineItem
@@ -20,6 +20,7 @@ from app.services import cpa_gmail
 router = APIRouter(dependencies=[Depends(require_permission("payroll"))])
 DEFAULT_TEMPLATE = "Hi {name},\n\nPlease find attached the payroll report for {period}.\n\nThank you."
 ATTEMPTS = ("CPA_EMAIL_SENDING", "CPA_EMAIL_SENT", "CPA_EMAIL_UNKNOWN")
+SAMPLE_FILENAME = "TEST_sample_payroll_cpa.xlsx"
 
 
 class Connection(BaseModel):
@@ -105,6 +106,51 @@ async def disconnect(user: User = Depends(get_current_admin), db: AsyncSession =
     await db.commit()
     revoked = not token or await cpa_gmail.revoke(user, token)
     return {**_public(prefs), "revoked": revoked}
+
+
+class SampleRequest(Address):
+    sender: str = Field(max_length=320)
+
+
+@router.post("/cpa-email/test")
+async def send_sample(data: SampleRequest, user: User = Depends(get_current_admin), db: AsyncSession = Depends(get_db)):
+    # No run ID, uploaded file, message or saved template enters the sample path.
+    prefs = await db.get(CpaEmailSettings, (user.company_id, user.id), with_for_update=True)
+    if not prefs or not prefs.sender or not prefs.encrypted_token:
+        raise HTTPException(409, "Connect Gmail in CPA email settings.")
+    if prefs.sender != data.sender or not prefs.recipient or prefs.recipient != data.recipient:
+        raise HTTPException(409, "Email settings changed. Reopen the test preview.")
+    now = datetime.now(timezone.utc)
+    recent = await db.scalar(select(AuditLog.id).where(
+        AuditLog.company_id == user.company_id, AuditLog.actor_user_id == user.id,
+        AuditLog.entity_type == "cpa_email_test", AuditLog.created_at >= now - timedelta(minutes=1),
+    ).limit(1))
+    if recent:
+        raise HTTPException(429, "A test was just requested. Check your inbox before trying again.")
+    sample = sample_cpa_workbook().getvalue()
+    log = AuditLog(
+        company_id=user.company_id, actor_user_id=user.id, action="CPA_TEST_SENDING",
+        entity_type="cpa_email_test", created_at=now,
+        metadata_json={"sender": prefs.sender, "recipient": data.recipient, "filename": SAMPLE_FILENAME},
+    )
+    db.add(log)
+    await db.commit()
+    try:
+        message_id = await cpa_gmail.send(
+            user, prefs.encrypted_token, prefs.sender, data.recipient,
+            "[TEST] ClockInn CPA payroll sample",
+            "This is a Gmail delivery test from ClockInn. The attached Excel file contains only "
+            "fictional payroll data. Please do not process it.",
+            SAMPLE_FILENAME, sample,
+        )
+    except HTTPException as exc:
+        log.action = "CPA_TEST_UNKNOWN" if exc.status_code == 504 else "CPA_TEST_FAILED"
+        await db.commit()
+        raise
+    log.action = "CPA_TEST_SENT"
+    log.metadata_json = {**log.metadata_json, "gmail_message_id": message_id}
+    await db.commit()
+    return {"sent": True}
 
 
 async def _run(db, user, run_id, *, sending=False):

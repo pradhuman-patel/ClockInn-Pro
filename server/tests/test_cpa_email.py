@@ -236,3 +236,46 @@ async def test_payroll_permission_alone_does_not_allow_cpa_email():
 def test_single_recipient_no_header_injection_or_custom_attachments(fields):
     with pytest.raises(ValidationError):
         message(**fields)
+
+
+async def test_draft_cpa_sample_only_sends_fictional_workbook_to_saved_address(payroll, gmail):
+    db, run, admin, _ = payroll
+    run.status = PayrollStatus.DRAFT
+    await db.commit()
+    await link(admin, db)
+    await cpa_email.save(cpa_email.Preferences(recipient="cpa@example.org", recipient_name="Real CPA",
+                                              template="Private payroll text"), admin, db)
+    request = cpa_email.SampleRequest(sender="owner@example.org", recipient="cpa@example.org")
+    assert await cpa_email.send_sample(request, admin, db) == {"sent": True}
+    email, = gmail.messages
+    assert email["From"] == "owner@example.org" and email["To"] == "cpa@example.org"
+    assert not email["Cc"] and not email["Bcc"]
+    assert "[TEST]" in email["Subject"]
+    body = email.get_body().get_content()
+    assert "fictional" in body and "Private payroll text" not in body
+    file, = email.iter_attachments()
+    assert file.get_filename() == "TEST_sample_payroll_cpa.xlsx"
+    sheet = load_workbook(BytesIO(file.get_payload(decode=True)), data_only=True).active
+    assert sheet["B1"].value == "TEST - DO NOT PROCESS"
+    assert sheet["B2"].value == "Sample Inn (fictional)"
+    assert [sheet[f"B{i}"].value for i in range(10, 14)] == [f"Sample Employee {x}" for x in "ABCD"]
+    assert sheet["B14"].value is None and sheet["I22"].value == 3130
+    await db.refresh(run)
+    assert run.status == PayrollStatus.DRAFT and await cpa_email._previous(db, run) is None
+    with pytest.raises(HTTPException) as retry:
+        await cpa_email.send_sample(request, admin, db)
+    assert retry.value.status_code == 429 and len(gmail.messages) == 1
+
+
+async def test_sample_rejects_unconnected_stale_and_arbitrary_recipients(payroll, gmail):
+    db, _, admin, _ = payroll
+    request = cpa_email.SampleRequest(sender="owner@example.org", recipient="wrong@example.org")
+    with pytest.raises(HTTPException, match="Connect Gmail"):
+        await cpa_email.send_sample(request, admin, db)
+    await link(admin, db)
+    await cpa_email.save(cpa_email.Preferences(recipient="saved@example.org", template="Message"), admin, db)
+    with pytest.raises(HTTPException, match="settings changed"):
+        await cpa_email.send_sample(request, admin, db)
+    with pytest.raises(ValidationError):
+        cpa_email.SampleRequest(sender="owner@example.org", recipient="saved@example.org", run_id=uuid4())
+    assert gmail.messages == []

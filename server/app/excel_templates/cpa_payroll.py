@@ -1,5 +1,7 @@
 """Check payroll in the CPA's single-sheet A:I layout, without sample personnel."""
+from datetime import date
 from io import BytesIO
+from types import SimpleNamespace
 
 import xlsxwriter
 
@@ -9,6 +11,31 @@ from app.services.payroll_schedule_service import pay_date_for_run
 CURRENCY = '"$"#,##0.00_);[Red]\\("$"#,##0.00\\)'
 FIRST_ROW = 10
 TEMPLATE_ROWS = 12
+
+
+def sample_cpa_workbook() -> BytesIO:
+    """Exercise the normal template without accepting any payroll or company data."""
+    def sample(name, basis, rate, gross, hours=0, overtime=0, vacation=0):
+        return SimpleNamespace(
+            employee=SimpleNamespace(name=name), pay_rate_cents=rate, total_pay_cents=gross,
+            regular_minutes=hours * 60, overtime_minutes=overtime * 60, overtime_multiplier=1.5,
+            details_json={"payment_method": "Check", "pay_method": basis, "vacation_minutes": vacation * 60},
+        )
+
+    workbook = generate_cpa_workbook(SimpleNamespace(
+        company=SimpleNamespace(name="Sample Inn (fictional)", settings_json={"cpa_firm_name": "TEST - DO NOT PROCESS"}),
+        payroll_type=SimpleNamespace(value="WEEKLY"),
+        period_start_date=date(2024, 1, 1), period_end_date=date(2024, 1, 7),
+        line_items=[
+            sample("Sample Employee A", "HOURLY", 2000, 86000, hours=40, overtime=2),
+            sample("Sample Employee B", "HOURLY", 1800, 72000, hours=32, vacation=8),
+            sample("Sample Employee C", "SALARIED", 120000, 120000),
+            sample("Sample Employee D", "PER_ROOM", 700, 35000),
+        ],
+    ))
+    if workbook is None:
+        raise RuntimeError("The CPA sample workbook is empty")
+    return workbook
 
 
 def generate_cpa_workbook(run) -> BytesIO | None:

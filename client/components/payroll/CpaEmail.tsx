@@ -115,6 +115,92 @@ export function CpaEmailSettings() {
   )
 }
 
+// Drafts can only send a server-generated sample. Never pass a payroll ID here.
+export function DraftCpa({ disabled }: { disabled: boolean }) {
+  const [prefs, setPrefs] = useState<Preferences>()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [confirmed, setConfirmed] = useState(false)
+  const toast = useToast()
+  const ready = prefs?.configured && prefs.sender && prefs.recipient
+
+  async function open() {
+    setBusy(true)
+    setError('')
+    setConfirmed(false)
+    try {
+      setPrefs((await api.get<Preferences>(endpoint)).data)
+    } catch (e) {
+      toast.error(errorMessage(e, 'Could not load CPA email settings.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function sendSample() {
+    if (busy || !prefs || !ready || !confirmed) return
+    setBusy(true)
+    setError('')
+    try {
+      await api.post(endpoint + '/test', { sender: prefs.sender, recipient: prefs.recipient })
+      toast.success('Gmail accepted the sample email to ' + prefs.recipient + '.')
+      setPrefs(undefined)
+    } catch (e) {
+      setConfirmed(false)
+      setError(errorMessage(e, 'Send unconfirmed. Check Gmail Sent before trying again.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function close() {
+    if (!busy) setPrefs(undefined)
+  }
+
+  return (
+    <>
+      <Button variant="secondary" disabled={disabled || busy} loading={busy && !prefs} onClick={open}>Send to CPA</Button>
+      {prefs && (
+        <Modal open title="Send to CPA" onClose={close} hideClose={busy}
+          description="Finalize payroll to send the real workbook. You can send a sample while this run is a draft."
+          footer={<>
+            <Button variant="secondary" disabled={busy} onClick={close}>Cancel</Button>
+            {ready && <Button disabled={!confirmed} loading={busy} onClick={sendSample}>Send test email</Button>}
+          </>}>
+          <div className="max-h-[45dvh] space-y-4 overflow-y-auto text-sm text-foreground">
+            {ready ? (
+              <>
+                <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2">
+                  <dt className="text-foreground-muted">From</dt><dd className="break-all">{prefs.sender}</dd>
+                  <dt className="text-foreground-muted">To</dt><dd className="break-all">{prefs.recipient}</dd>
+                  <dt className="text-foreground-muted">Subject</dt><dd>[TEST] ClockInn CPA payroll sample</dd>
+                </dl>
+                <div className="flex items-start gap-2 rounded-md border border-border p-3">
+                  <Paperclip size={16} aria-hidden className="mt-0.5 shrink-0" />
+                  <div className="break-all">TEST_sample_payroll_cpa.xlsx
+                    <p className="break-normal text-foreground-muted">Fictional employees and amounts only</p>
+                  </div>
+                </div>
+                <label className="flex items-start gap-2 font-medium">
+                  <input type="checkbox" className="mt-1" checked={confirmed} disabled={busy}
+                    onChange={event => setConfirmed(event.target.checked)} />
+                  Send this test to the saved CPA address
+                </label>
+              </>
+            ) : (
+              <>
+                <p>{prefs.configured ? 'Connect Gmail and save a CPA email address to send a sample.' : 'Gmail sending needs to be configured on the server.'}</p>
+                <Link className="block text-accent underline" href="/settings?tab=cpa">CPA email settings</Link>
+              </>
+            )}
+            {error && <p role="alert" className="text-danger">{error}</p>}
+          </div>
+        </Modal>
+      )}
+    </>
+  )
+}
+
 export function SendToCpa({ runId, disabled }: { runId: string; disabled: boolean }) {
   const [preview, setPreview] = useState<Preview>()
   const [busy, setBusy] = useState(false)
