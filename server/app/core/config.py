@@ -15,6 +15,10 @@ class Settings(BaseSettings):
 
     # Database
     DATABASE_URL: str
+    # Display-only allowances for ClockInn's Supabase Pro deployment.
+    SUPABASE_INCLUDED_DISK_GB: int = Field(default=8, ge=0)
+    SUPABASE_INCLUDED_FILES_GB: int = Field(default=100, ge=0)
+    DATABASE_DISK_CAPACITY_GB: Optional[int] = Field(default=None, gt=0)
     
     TRUSTED_PROXY_HOPS: int = Field(default=0, ge=0, le=10)
     REQUIRE_PRIVILEGED_MFA: bool = False

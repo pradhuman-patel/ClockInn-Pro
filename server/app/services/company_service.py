@@ -597,7 +597,7 @@ async def create_company_with_admin(
         await db.commit()
         await db.refresh(admin)
 
-        setup_link = f"{settings.FRONTEND_URL}/set-password?token={token}"
+        setup_link = f"{settings.FRONTEND_URL}/set-password#token={token}"
         setup_email_sent = await email_service.send_password_setup_email(
             admin_email,
             admin.name,

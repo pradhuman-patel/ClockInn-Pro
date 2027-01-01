@@ -274,7 +274,7 @@ async def create_employee(
                 user.password_setup_expires_at = expires_at
                 await db.commit()
                 await db.refresh(user)
-                setup_link = f"{settings.FRONTEND_URL}/set-password?token={setup_token}"
+                setup_link = f"{settings.FRONTEND_URL}/set-password#token={setup_token}"
                 email_sent = await email_service.send_password_setup_email(
                     normalized_email,
                     data.name,
@@ -438,7 +438,7 @@ async def create_tenant_user_as_developer(
                 user.password_setup_expires_at = expires_at
                 await db.commit()
                 await db.refresh(user)
-                setup_link = f"{settings.FRONTEND_URL}/set-password?token={setup_token}"
+                setup_link = f"{settings.FRONTEND_URL}/set-password#token={setup_token}"
                 setup_email_sent = await email_service.send_password_setup_email(
                     normalized_email,
                     user.name,
@@ -824,7 +824,7 @@ async def send_password_reset_link_as_developer(
     await db.commit()
     await db.refresh(user)
 
-    reset_link = f"{settings.FRONTEND_URL}/set-password?token={setup_token}"
+    reset_link = f"{settings.FRONTEND_URL}/set-password#token={setup_token}"
     email_sent = await email_service.send_password_reset_email(
         user.email,
         user.name,
@@ -908,7 +908,7 @@ async def resend_password_setup_as_admin(
     await db.commit()
     await db.refresh(user)
 
-    setup_link = f"{settings.FRONTEND_URL}/set-password?token={setup_token}"
+    setup_link = f"{settings.FRONTEND_URL}/set-password#token={setup_token}"
     email_sent = await email_service.send_password_setup_email(
         user.email,
         user.name,

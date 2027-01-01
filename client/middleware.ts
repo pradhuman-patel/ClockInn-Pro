@@ -1,56 +1,38 @@
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 
-/**
- * Next.js edge middleware — **SPA-only route gating (not session enforcement)**.
- *
- * **What this does**
- * - Allows listed **public** paths without any server-side auth check.
- * - All other matched paths **pass through** (`NextResponse.next()`). The browser still loads the
- *   app shell; **authentication is enforced in the client** (e.g. `Layout`, `lib/auth.ts`) and by
- *   the **API** (401 when the access token is missing/invalid).
- *
- * **What this does *not* do**
- * - It does **not** validate JWTs at the edge (would require `NEXT_PUBLIC_` or edge-safe secrets,
- *   extra latency, and cookie/http-only refresh design).
- * - It does **not** replace API authorization — never rely on middleware alone for security.
- *
- * **Production hardening options** (if you need real edge protection later)
- * - Session cookie readable by middleware + backend session store, or
- * - BFF pattern / Next.js Route Handlers that proxy to the API with server-side tokens.
- *
- * Public prefixes below must stay in sync with routes that should load without a client redirect
- * to login (e.g. kiosk, punch, auth flows).
- */
+const api = new URL(process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000').origin
+
+// The API enforces authorization. This policy protects the browser document.
+// Next.js reads the request CSP to nonce its own scripts during dynamic rendering.
 export function middleware(request: NextRequest) {
-  const publicRoutes = [
-    '/login',
-    '/register',
-    '/verify-email',
-    '/set-password',
-    '/forgot-password',
-    '/punch',
-    '/kiosk',
-  ]
-  const isPublicRoute = publicRoutes.some((route) => request.nextUrl.pathname.startsWith(route))
+  if (process.env.NODE_ENV !== 'production') return NextResponse.next()
 
-  if (isPublicRoute) {
-    return NextResponse.next()
-  }
+  const nonce = btoa(crypto.randomUUID())
+  const policy = [
+    "default-src 'self'",
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'`,
+    "script-src-attr 'none'",
+    "style-src 'self' 'unsafe-inline'",
+    `connect-src 'self' ${api}`,
+    "img-src 'self' data: blob: https:",
+    "worker-src 'self' blob:",
+    "frame-src 'self' blob:", // PDF preview
+    "frame-ancestors 'none'",
+    "base-uri 'none'",
+    "object-src 'none'",
+    "form-action 'self'",
+  ].join('; ')
 
-  return NextResponse.next()
+  const headers = new Headers(request.headers)
+  headers.set('x-nonce', nonce)
+  headers.set('Content-Security-Policy', policy)
+  const response = NextResponse.next({ request: { headers } })
+  response.headers.set('Content-Security-Policy', policy)
+  response.headers.set('Cache-Control', 'private, no-store')
+  return response
 }
 
 export const config = {
-  matcher: [
-    /*
-     * Match all request paths except for the ones starting with:
-     * - api (API routes)
-     * - _next/static (static files)
-     * - _next/image (image optimization files)
-     * - favicon.ico (favicon file)
-     * - files with extensions (images, etc.)
-     */
-    '/((?!api|_next/static|_next/image|favicon.ico|.*\\.(?:ico|png|jpg|jpeg|svg|gif|webp)).*)',
-  ],
+  matcher: ['/((?!api/|session-api/|_next/static/|_next/image|favicon\\.ico|favicon\\.svg|icon$).*)'],
 }

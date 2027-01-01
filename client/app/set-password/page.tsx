@@ -2,8 +2,8 @@
 
 import { Skeleton } from '@/components/ui/Skeleton'
 
-import { useState, useEffect, Suspense } from 'react'
-import { useRouter, useSearchParams } from 'next/navigation'
+import { useState, useEffect, useRef, Suspense } from 'react'
+import { useRouter } from 'next/navigation'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -21,9 +21,9 @@ const setPasswordSchema = z.object({
   if (!/[A-Z]/.test(data.password)) return false
   if (!/[a-z]/.test(data.password)) return false
   if (!/[0-9]/.test(data.password)) return false
-  return true
+  return /[^A-Za-z0-9]/.test(data.password)
 }, {
-  message: "Password must contain at least one uppercase letter, one lowercase letter, and a number",
+  message: "Use uppercase and lowercase letters, a number, and a special character.",
   path: ["password"],
 })
 
@@ -31,7 +31,7 @@ type SetPasswordForm = z.infer<typeof setPasswordSchema>
 
 function SetPasswordContent() {
   const router = useRouter()
-  const searchParams = useSearchParams()
+  const loaded = useRef(false)
   const [token, setToken] = useState<string>('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -49,8 +49,13 @@ function SetPasswordContent() {
   })
 
   useEffect(() => {
-    const tokenParam = searchParams?.get('token')
+    if (loaded.current) return
+    loaded.current = true
+    // New invitations use the fragment. Keep already emailed query links working.
+    const url = new URL(window.location.href)
+    const tokenParam = new URLSearchParams(url.hash.slice(1)).get('token') || url.searchParams.get('token')
     if (tokenParam) {
+      window.history.replaceState(window.history.state, '', url.pathname)
       setToken(tokenParam)
       fetchUserInfo(tokenParam)
     } else {
@@ -58,13 +63,11 @@ function SetPasswordContent() {
       setLinkInvalid(true)
       setLoadingUserInfo(false)
     }
-  }, [searchParams])
+  }, [])
 
   const fetchUserInfo = async (tokenParam: string) => {
     try {
-      const response = await api.get('/auth/set-password/info', {
-        params: { token: tokenParam },
-      })
+      const response = await api.post('/auth/set-password/info', { token: tokenParam })
       setUserName(response.data.name || '')
       setLinkInvalid(false)
       setLoadingUserInfo(false)
@@ -96,6 +99,7 @@ function SetPasswordContent() {
         password: data.password,
       })
 
+      setToken('')
       setSuccess(true)
       logger.info('Password set successfully')
 

@@ -68,7 +68,8 @@ def decode_token(token: str) -> Optional[dict]:
         return None
     
     try:
-        payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
+        payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM],
+                             options={"require_exp": True, "require_sub": True})
         return payload
     except JWTError as e:
         # Log specific JWT errors for debugging

@@ -169,6 +169,7 @@ app = FastAPI(
     description="Multi-tenant clock-in/clock-out system API",
     version="1.0.0",
     lifespan=lifespan,
+    openapi_url=None if is_production_environment() else "/openapi.json",
 )
 
 # Request logging middleware
@@ -220,32 +221,35 @@ async def log_requests(request: Request, call_next):
         raise
 
 
-# Security headers (add before CORS so they apply to all responses)
+# Wrap rate limits and rejected browser requests in the same security policy.
+app.add_middleware(RateLimitMiddleware)
+
+
 @app.middleware("http")
 async def add_security_headers(request: Request, call_next):
     origin = request.headers.get("origin")
-    if request.cookies and request.method not in ("OPTIONS", "GET", "HEAD") and origin and origin not in settings.CORS_ORIGINS:
-        return JSONResponse({"detail": "Untrusted origin"}, status_code=403)
-    from fastapi.responses import RedirectResponse
-
+    session_write = request.method not in ("OPTIONS", "GET", "HEAD") and (
+        bool(request.cookies) or request.url.path.startswith(("/api/v1/auth/", "/api/v1/me/"))
+    )
     is_production = is_production_environment()
     forwarded_proto = request.headers.get("x-forwarded-proto", "").strip().lower()
 
-    # HTTPS redirect in production when request came over HTTP (proxy should do this; app fallback)
+    # TLS terminates at the ingress. Never redirect credential-bearing API requests.
     if is_production and forwarded_proto == "http":
-        host = request.headers.get("x-forwarded-host") or request.headers.get("host", "localhost")
-        path = request.url.path or "/"
-        if request.url.query:
-            path = f"{path}?{request.url.query}"
-        return RedirectResponse(url=f"https://{host}{path}", status_code=301)
-
-    response = await call_next(request)
+        response = JSONResponse({"detail": "HTTPS required"}, status_code=400)
+    elif session_write and (
+        (origin is not None and origin not in settings.CORS_ORIGINS)
+        or (origin is None and request.headers.get("sec-fetch-site") == "cross-site")
+    ):
+        response = JSONResponse({"detail": "Untrusted origin"}, status_code=403)
+    else:
+        response = await call_next(request)
     if request.url.path.startswith("/api/"):
         response.headers["Cache-Control"] = "private, no-store"
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
-    response.headers["X-XSS-Protection"] = "1; mode=block"
-    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["X-XSS-Protection"] = "0"
+    response.headers["Referrer-Policy"] = "no-referrer"
     response.headers["Permissions-Policy"] = PERMISSIONS_POLICY
     response.headers["Content-Security-Policy"] = content_security_policy_for_path(request.url.path)
 
@@ -254,11 +258,6 @@ async def add_security_headers(request: Request, call_next):
         response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains; preload"
 
     return response
-
-# Global rate limit by IP (must be *inside* CORS). If rate limit returns 429 without calling next,
-# an outer CORS layer would still add Access-Control-Allow-Origin; inner CORS would not run.
-# Stricter limits apply to /api/v1/auth/* and /api/v1/kiosk/* (see settings).
-app.add_middleware(RateLimitMiddleware)
 
 # CORS: explicit origins only (* rejected in config). Added last so it wraps rate limiting and
 # applies CORS headers to every response (including 429 from rate limit).

@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status, Query
+from fastapi import APIRouter, Body, Depends, HTTPException, status, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, and_
 from typing import List
@@ -376,7 +376,7 @@ async def update_employee_endpoint(
 @handle_endpoint_errors(operation_name="reset_password")
 async def reset_password_endpoint(
     employee_id: str,
-    new_password: str,
+    new_password: str = Body(..., embed=True, min_length=8, max_length=255),
     current_user: User = Depends(require_permission("user_management")),
     company_id: UUIDType = Depends(get_current_tenant_company_id),
     db: AsyncSession = Depends(get_db),

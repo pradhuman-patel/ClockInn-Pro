@@ -57,6 +57,11 @@ class Logger {
   }
 
   private log(level: LogLevel, message: string, error?: Error, context?: Record<string, any>): void {
+    // Request objects can contain form data, session headers, and private responses.
+    if (this.isProduction) {
+      if (level === 'error') console.error('[ERROR]', message, error?.name)
+      return
+    }
     if (typeof window === 'undefined') {
       // Server-side rendering - use console
       const logEntry = this.formatMessage(level, message, error, context)
@@ -106,14 +111,6 @@ class Logger {
       }
     }
 
-    // In production, send to logging service (e.g., Sentry, LogRocket, etc.)
-    if (this.isProduction && level === 'error') {
-      // TODO: Integrate with production logging service
-      // Example: Sentry.captureException(error, { extra: context })
-      
-      // For now, still log to console in production for critical errors
-      console.error('[ERROR]', message, error, context)
-    }
   }
 
   debug(message: string, context?: Record<string, any>): void {

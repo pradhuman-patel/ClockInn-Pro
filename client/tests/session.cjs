@@ -45,3 +45,20 @@ test('forbidden page does not end the session', async () => {
   await assert.rejects(auth.default.get('/users/me'))
   assert.equal(auth.getAccessToken(), access)
 })
+
+test('the authenticated client only attaches a token to ClockInn API paths', async () => {
+  const access = token('local')
+  auth.setTokens(access)
+  const requests = []
+  const adapter = async config => {
+    requests.push(config)
+    return { status: 200, data: {}, config }
+  }
+  for (const url of ['https://other.invalid/path', '//other.invalid/path', '/\\other.invalid/path']) {
+    await assert.rejects(auth.default.get(url, { adapter }), /ClockInn API path/)
+  }
+  await auth.default.get('/users/me', { baseURL: 'https://other.invalid', adapter })
+  assert.equal(requests.length, 1)
+  assert.equal(requests[0].baseURL, auth.default.defaults.baseURL)
+  assert.equal(requests[0].headers.Authorization, 'Bearer ' + access)
+})

@@ -164,6 +164,7 @@ async def test_http_session_and_authorization():
                 client.headers["Authorization"] = "Bearer " + refreshed.json()["access_token"]
                 assert (await client.get("users/me")).status_code == 200
                 assert (await client.get("developer/security-summary")).status_code == 403
+                assert (await client.get("developer/storage")).status_code == 403
                 async with AsyncSessionLocal.begin() as db:
                     company = await db.get(Company, cid)
                     company.settings_json = {**company.settings_json, "geofence_enabled": True,
@@ -231,3 +232,46 @@ async def test_company_mfa_switch_preserves_developer_protection():
         async with AsyncSessionLocal.begin() as db:
             await db.execute(delete(Company).where(Company.id == cid))
         await engine.dispose()
+
+
+@pytest.mark.parametrize("key", [
+    "new_password", "current_password", "access_token", "refresh_token", "client_secret",
+    "token", "code", "state", "mfa_code", "recovery_codes", "new_pin", "otp",
+])
+def test_private_fields_stay_out_of_logs(key):
+    for text in (f"{key}=private-value", f'{{"{key}": "private-value"}}'):
+        assert "private-value" not in redact(text)
+
+
+async def test_auth_browser_policy():
+    from httpx import ASGITransport, AsyncClient
+    from main import app
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="https://example.org") as client:
+        for headers in ({"origin": "https://other.invalid"}, {"sec-fetch-site": "cross-site"}):
+            response = await client.post("/api/v1/auth/login", headers=headers)
+            assert response.status_code == 403
+            assert "no-store" in response.headers["cache-control"]
+            assert response.headers["referrer-policy"] == "no-referrer"
+        with patch.object(settings, "ENVIRONMENT", "production"):
+            response = await client.get("/api/v1/auth/public-config", headers={"x-forwarded-proto": "http"})
+            assert response.status_code == 400 and "location" not in response.headers
+        with patch("app.middleware.rate_limit.check_rate_limit_async", return_value=(False, "strict")):
+            response = await client.post("/api/v1/auth/login", headers={"origin": settings.FRONTEND_URL})
+            assert response.status_code == 429
+            assert response.headers["access-control-allow-origin"] == settings.FRONTEND_URL
+            assert "no-store" in response.headers["cache-control"]
+
+
+def test_password_operations_use_request_bodies():
+    from main import app
+
+    paths = app.openapi()["paths"]
+    for path, name in (
+        ("/auth/set-password/info", "token"),
+        ("/users/admin/employees/{employee_id}/reset-password", "new_password"),
+    ):
+        route = paths["/api/v1" + path]
+        assert "get" not in route
+        assert "application/json" in route["post"]["requestBody"]["content"]
+        assert all(p["name"] != name for p in route["post"].get("parameters", []))

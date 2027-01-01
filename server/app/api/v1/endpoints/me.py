@@ -339,6 +339,7 @@ async def change_me_password(
         raise HTTPException(status_code=400, detail="New password must be different")
 
     user.password_hash = get_password_hash(body.new_password)
+    user.password_setup_token_hash = user.password_setup_expires_at = None
     user.password_reset_otp_hash = user.password_reset_otp_expires_at = None
     user.pending_email = user.pending_email_hash = user.pending_email_expires = None
     db.add(user)

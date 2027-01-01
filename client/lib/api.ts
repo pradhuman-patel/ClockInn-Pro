@@ -1,7 +1,8 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios'
 import { isTokenExpiringSoon, isTokenExpired, getTokenExpirationTime } from './tokenManager'
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'
+const API_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000').replace(/\/$/, '')
+const apiBase = `${API_URL}/api/v1`
 
 // Token refresh interval (check every 5 minutes)
 let tokenRefreshInterval: NodeJS.Timeout | null = null
@@ -9,7 +10,8 @@ let refreshWarningShown = false
 
 // Create axios instance (withCredentials so refresh token cookie is sent)
 const api = axios.create({
-  baseURL: `${API_URL}/api/v1`,
+  baseURL: apiBase,
+  allowAbsoluteUrls: false,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -17,7 +19,7 @@ const api = axios.create({
 })
 
 // Keep bearer credentials in memory. Use a first-party HttpOnly cookie for refresh.
-const sessionBase = process.env.NODE_ENV === 'production' ? '/session-api' : `${API_URL}/api/v1`
+const sessionBase = process.env.NODE_ENV === 'production' ? '/session-api' : apiBase
 let accessToken: string | null = null
 let sessionVersion = 0
 
@@ -182,7 +184,14 @@ export const initializeAuth = async (): Promise<boolean> => {
 // Request interceptor to add access token
 api.interceptors.request.use(
   (config: InternalAxiosRequestConfig) => {
-    if (/^\/(auth|me)(\/|$)/.test(config.url || '')) config.baseURL = sessionBase
+    // This client carries session credentials. Only accept app API paths,
+    // including on retries, and never take an origin from a caller.
+    const path = config.url || ''
+    if (!path.startsWith('/') || path.startsWith('//') || /[\\\r\n\t]/.test(path)) {
+      throw new Error('Expected a ClockInn API path')
+    }
+    config.baseURL = /^\/(auth|me)([/?]|$)/.test(path) ? sessionBase : apiBase
+    config.allowAbsoluteUrls = false
 
     // FormData must set multipart boundary automatically (do not force application/json)
     if (config.data instanceof FormData && config.headers) {

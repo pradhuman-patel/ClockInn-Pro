@@ -1,4 +1,13 @@
-# ClockInn Pro security release 058
+# ClockInn Pro security
+
+## Account and browser protections
+
+- Release the API and web app together. Password setup previews now use POST with a JSON token. Admin resets take a JSON password. Refresh open pages after rollout. Older emailed query links still open in the updated client if the invitation is current. New links use a URL fragment and the page removes the token from the address bar.
+- Keep the frontend and API on HTTPS. Include the frontend origin in the API allowlist. Keep TLS termination at the ingress. Interactive API documentation is available only outside production.
+- Serve pages through Next.js middleware with dynamic rendering. Do not cache rendered HTML at a shared proxy. Each document needs its own script nonce. Keep the public API origin in the frontend build environment.
+- Confirm the configured MFA policy separately for each company. Developer MFA remains mandatory. Review access to historical logs under the existing retention policy. New log filtering does not alter historical records.
+
+## Release 058 notes
 
 ## Before deploying
 
@@ -16,7 +25,7 @@
 - Check Developer → Logs for session counts. Tenant audit events cover enrollment, recovery, MFA lockouts and credential revocations. Platform events go to application logs. Application logs mask common sensitive fields. Keep infrastructure logs restricted.
 - Test kiosk PIN rejection and office allowlists. PIN checks allow five failed attempts by default per five-minute window per employee or kiosk company and client address. In multi-company databases, legacy `/time/punch-by-pin` clients must send `company_slug`. Kiosk forms clear after 90 seconds of inactivity.
 - Test both punch directions and their individual maps. Under Settings → Punch Location, turn off storage or map emails as needed. Both default on for compatibility. Disabling storage discards new coordinates after location checks. It does not erase earlier records or emails. Geofenced punches require timestamps no more than two minutes old or 30 seconds ahead. Browser coordinates are self-reported.
-- The enforcing frontend policy blocks framing, object embeds and cross-origin form submissions. Stricter script restrictions remain report-only pending browser compatibility testing.
+- Check the enforcing script policy on sign-in, invitations, kiosk, payroll exports and the Gmail callback.
 
 ## Earlier assessment
 

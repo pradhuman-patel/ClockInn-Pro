@@ -101,6 +101,26 @@ async def test_payroll_only_records_and_account_invites(monkeypatch):
                     name="Account", email=f"{uuid4()}@example.org"), admin, cid, db)
                 assert not account.payroll_only
                 invite.assert_awaited_once()
+                from app.api.v1.endpoints.auth import get_password_setup_info, set_password_endpoint
+                from app.schemas.auth import SetPasswordRequest
+                from app.core.security import verify_password
+                from urllib.parse import parse_qs, urlsplit
+
+                link = urlsplit(invite.await_args.args[2])
+                assert not link.query
+                token = parse_qs(link.fragment)["token"][0]
+                assert (await get_password_setup_info(token, db))["email"] == account.email
+                setup = SetPasswordRequest(token=token, password="Temporary!2468")
+                await set_password_endpoint(setup, db)
+                row = await db.get(User, account.id)
+                assert verify_password(setup.password, row.password_hash)
+                assert row.password_setup_token_hash is row.password_setup_expires_at is None
+                with pytest.raises(HTTPException) as used:
+                    await get_password_setup_info(token, db)
+                assert used.value.status_code == 400
+                with pytest.raises(HTTPException) as duplicate:
+                    await set_password_endpoint(setup, db)
+                assert duplicate.value.status_code == 400
             await tx.rollback()
     finally:
         await engine.dispose()

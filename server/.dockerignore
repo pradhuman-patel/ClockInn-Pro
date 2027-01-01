@@ -8,6 +8,11 @@ gmail*.json
 **/*.key
 **/__pycache__
 logs
+backups
+**/client_secret*.json
+**/service-account*.json
+**/*.p12
+**/*.pfx
 .venv
 venv
 .pytest_cache

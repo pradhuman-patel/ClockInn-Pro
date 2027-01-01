@@ -15,6 +15,8 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useToast } from '@/components/Toast'
 import ConfirmationDialog from '@/components/ConfirmationDialog'
+import { Modal } from '@/components/ui/Modal'
+import { Button } from '@/components/ui/Button'
 import BackButton from '@/components/BackButton'
 import EmployeeForm, {
   editEmployeeSchema,
@@ -143,6 +145,7 @@ export default function EmployeeDetailPage() {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const [updating, setUpdating] = useState(false)
   const [resettingPassword, setResettingPassword] = useState(false)
+  const [resetOpen, setResetOpen] = useState(false)
   const [resendingSetup, setResendingSetup] = useState(false)
   const [activeTab, setActiveTab] = useState<'profile' | 'permissions' | 'time'>('profile')
   const pageSize = 20
@@ -433,20 +436,12 @@ export default function EmployeeDetailPage() {
     }
   }
 
-  const handleResetPassword = async () => {
-    const newPassword = window.prompt(
-      'Enter a new temporary password (min 8 characters). The employee can change it after logging in.'
-    )
-    if (!newPassword) return
-    if (newPassword.length < 8) {
-      toast.error('Password must be at least 8 characters')
-      return
-    }
+  const handleResetPassword = async (newPassword: string) => {
+    if (resettingPassword) return
     setResettingPassword(true)
     try {
-      await api.post(
-        `/users/admin/employees/${employeeId}/reset-password?new_password=${encodeURIComponent(newPassword)}`
-      )
+      await api.post(`/users/admin/employees/${employeeId}/reset-password`, { new_password: newPassword })
+      setResetOpen(false)
       toast.success('Password reset successfully')
     } catch (err: any) {
       logger.error('Failed to reset password', err as Error)
@@ -596,7 +591,7 @@ export default function EmployeeDetailPage() {
                       {!employee.payroll_only && (
                         <button
                           type="button"
-                          onClick={handleResetPassword}
+                          onClick={() => setResetOpen(true)}
                           disabled={resettingPassword}
                           className="px-4 py-2 rounded-lg bg-surface text-foreground text-sm font-medium ring-1 ring-inset ring-border hover:bg-border-subtle transition-colors disabled:opacity-50"
                         >
@@ -1174,6 +1169,25 @@ export default function EmployeeDetailPage() {
         </div>
       </div>
 
+      <Modal open={resetOpen} onClose={() => !resettingPassword && setResetOpen(false)}
+        title="Reset employee password" description="This signs the employee out of all sessions.">
+        <form className="space-y-4" onSubmit={event => {
+          event.preventDefault()
+          void handleResetPassword(String(new FormData(event.currentTarget).get('password') || ''))
+        }}>
+          <label className="block text-sm font-medium">
+            Temporary password
+            <input type="password" name="password" autoComplete="new-password" required
+              minLength={8} maxLength={255} disabled={resettingPassword}
+              className="mt-2 block w-full rounded-md border border-border bg-surface px-3 py-2 text-foreground" />
+          </label>
+          <p className="text-sm text-foreground-muted">Use at least 8 characters with uppercase and lowercase letters, a number, and a special character.</p>
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="secondary" disabled={resettingPassword} onClick={() => setResetOpen(false)}>Cancel</Button>
+            <Button type="submit" loading={resettingPassword}>Reset password</Button>
+          </div>
+        </form>
+      </Modal>
       <ConfirmationDialog
         isOpen={showDeleteConfirm}
         title="Delete Time Entry"

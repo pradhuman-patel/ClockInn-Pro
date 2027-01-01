@@ -77,6 +77,48 @@ async def security_summary(
             "Revoked before expiry": revoked, "Active privileged users": privileged}
 
 
+@router.get("/storage")
+@handle_endpoint_errors(operation_name="get_developer_storage")
+async def get_developer_storage(
+    current_user: User = Depends(get_current_developer),
+    db: AsyncSession = Depends(get_db),
+):
+    """Aggregate measurements only. Disk allowances and file quotas have different scopes."""
+    from sqlalchemy.engine import make_url
+    from sqlalchemy.exc import SQLAlchemyError
+
+    host = (make_url(settings.DATABASE_URL).host or "").lower().rstrip(".")
+    hosted = host.endswith((".supabase.co", ".supabase.com"))
+    database_bytes = await db.scalar(text("SELECT pg_database_size(current_database())"))
+    file_bytes = None
+    if hosted:
+        # Only report an aggregate when the role can see the complete object list.
+        # Missing Storage or restricted metadata must not appear as zero usage.
+        try:
+            async with db.begin_nested():
+                readable = await db.scalar(text("""
+                    SELECT has_table_privilege('storage.objects', 'SELECT')
+                       AND NOT row_security_active('storage.objects')
+                """))
+                if readable:
+                    file_bytes = await db.scalar(text("""
+                        SELECT CASE WHEN count(*) = count(metadata->>'size')
+                               THEN coalesce(sum((metadata->>'size')::bigint), 0)::bigint END
+                        FROM storage.objects
+                    """))
+        except SQLAlchemyError:
+            logger.info("File storage totals unavailable")
+
+    return {
+        "database_bytes": database_bytes,
+        "disk_capacity_gb": settings.DATABASE_DISK_CAPACITY_GB,
+        "disk_included_gb": settings.SUPABASE_INCLUDED_DISK_GB or None if hosted else None,
+        "files_included_gb": settings.SUPABASE_INCLUDED_FILES_GB or None if hosted else None,
+        "file_bytes": file_bytes,
+        "has_file_storage": hosted,
+    }
+
+
 @router.get("/stats")
 @handle_endpoint_errors(operation_name="get_developer_stats")
 async def get_developer_stats(

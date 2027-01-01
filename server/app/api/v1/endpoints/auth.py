@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Body, Depends, HTTPException, Request, Response, status, Query
+from fastapi import APIRouter, Body, Depends, HTTPException, Request, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 import logging
 import uuid
@@ -258,91 +258,51 @@ async def reset_password_after_otp_endpoint(
     return {"message": "Password has been reset. You can now log in with your new password."}
 
 
-@router.get("/set-password/info")
+async def _password_setup_user(db: AsyncSession, token: str, *, consume: bool) -> User:
+    """Only the latest unexpired invitation on an active account may be used."""
+    from datetime import datetime, timezone
+    from hmac import compare_digest
+    from sqlalchemy import select
+    from app.core.security import decode_token, hash_password_setup_jti
+    from app.models.user import UserStatus
+
+    invalid = HTTPException(400, "Invalid or expired setup link. Ask an administrator for a new invite.")
+    payload = decode_token(token)
+    if not payload or payload.get("type") != "password_setup":
+        raise invalid
+    try:
+        uid = uuid.UUID(str(payload["sub"]))
+    except (KeyError, ValueError):
+        raise invalid
+    jti, email = payload.get("jti"), payload.get("email")
+    if not isinstance(jti, str) or not jti or not isinstance(email, str) or not email:
+        raise invalid
+
+    query = select(User).where(User.id == uid, User.payroll_only.is_(False), User.status == UserStatus.ACTIVE)
+    if consume:
+        # Serialize submissions until the transaction clears the invitation.
+        query = query.with_for_update().execution_options(populate_existing=True)
+    user = await db.scalar(query)
+    if (not user or not user.email or normalize_email(user.email) != normalize_email(email)
+            or not user.password_setup_token_hash or not user.password_setup_expires_at
+            or not compare_digest(hash_password_setup_jti(jti), user.password_setup_token_hash)):
+        raise invalid
+    expires = user.password_setup_expires_at
+    if expires.tzinfo is None:
+        expires = expires.replace(tzinfo=timezone.utc)
+    if datetime.now(timezone.utc) >= expires:
+        raise invalid
+    return user
+
+
+@router.post("/set-password/info")
 @handle_endpoint_errors(operation_name="get_password_setup_info")
 async def get_password_setup_info(
-    token: str = Query(..., description="Password setup token"),
+    token: str = Body(..., embed=True, min_length=1, max_length=4096),
     db: AsyncSession = Depends(get_db),
 ):
-    """Get user information from password setup token."""
-    from sqlalchemy import select
-    from datetime import datetime, timezone
-    from app.core.security import decode_token, normalize_email, hash_password_setup_jti
-    
-    # Decode and verify token
-    payload = decode_token(token)
-    if not payload:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid or expired token."
-        )
-    
-    # Check token type
-    if payload.get("type") != "password_setup":
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid token type."
-        )
-    
-    user_id = payload.get("sub")
-    token_email = payload.get("email")
-    jti = payload.get("jti")
-    
-    if not user_id or not token_email:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid token payload."
-        )
-    
-    # Find user
-    try:
-        user_uuid = uuid.UUID(user_id)
-    except ValueError:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid user ID in token."
-        )
-    
-    result = await db.execute(
-        select(User).where(User.id == user_uuid, User.payroll_only.is_(False)).with_for_update()
-    )
-    user = result.scalar_one_or_none()
-    
-    if not user:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="User not found."
-        )
-    
-    # Verify email matches
-    normalized_email = normalize_email(token_email)
-    if normalize_email(user.email) != normalized_email:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Token email does not match user email."
-        )
-
-    # One-time invite: require matching server-side jti hash when present
-    if user.password_setup_token_hash:
-        if not jti or hash_password_setup_jti(jti) != user.password_setup_token_hash:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Invalid or already used setup link.",
-            )
-        if user.password_setup_expires_at:
-            expires = user.password_setup_expires_at
-            if expires.tzinfo is None:
-                expires = expires.replace(tzinfo=timezone.utc)
-            if datetime.now(timezone.utc) > expires:
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail="This setup link has expired. Ask an administrator to resend it.",
-                )
-    
-    return {
-        "name": user.name,
-        "email": user.email,
-    }
+    user = await _password_setup_user(db, token, consume=False)
+    return {"name": user.name, "email": user.email}
 
 
 @router.post("/set-password")
@@ -351,95 +311,13 @@ async def set_password_endpoint(
     request: SetPasswordRequest,
     db: AsyncSession = Depends(get_db),
 ):
-    """Set password for new employee using setup token."""
-    from sqlalchemy import select
-    from datetime import datetime, timezone
-    from app.core.security import (
-        decode_token,
-        validate_password_strength,
-        get_password_hash,
-        normalize_email,
-        hash_password_setup_jti,
-    )
-    
-    # Decode and verify token
-    payload = decode_token(request.token)
-    if not payload:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid or expired token."
-        )
-    
-    # Check token type
-    if payload.get("type") != "password_setup":
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid token type."
-        )
-    
-    user_id = payload.get("sub")
-    token_email = payload.get("email")
-    jti = payload.get("jti")
-    
-    if not user_id or not token_email:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid token payload."
-        )
-    
-    # Validate password strength
+    from app.core.security import validate_password_strength, get_password_hash
+
     is_valid, error_msg = validate_password_strength(request.password)
     if not is_valid:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=error_msg,
-        )
-    
-    # Find user
-    try:
-        user_uuid = uuid.UUID(user_id)
-    except ValueError:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid user ID in token."
-        )
-    
-    result = await db.execute(
-        select(User).where(User.id == user_uuid, User.payroll_only.is_(False)).with_for_update()
-    )
-    user = result.scalar_one_or_none()
-    
-    if not user:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="User not found."
-        )
-    
-    # Verify email matches
-    normalized_email = normalize_email(token_email)
-    if normalize_email(user.email) != normalized_email:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Token email does not match user email."
-        )
+        raise HTTPException(status_code=400, detail=error_msg)
+    user = await _password_setup_user(db, request.token, consume=True)
 
-    # Enforce one-time use when a setup token was issued
-    if user.password_setup_token_hash:
-        if not jti or hash_password_setup_jti(jti) != user.password_setup_token_hash:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Invalid or already used setup link.",
-            )
-        if user.password_setup_expires_at:
-            expires = user.password_setup_expires_at
-            if expires.tzinfo is None:
-                expires = expires.replace(tzinfo=timezone.utc)
-            if datetime.now(timezone.utc) > expires:
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail="This setup link has expired. Ask an administrator to resend it.",
-                )
-    
     # Set password and invalidate invite token
     from app.services.session_security import invalidate_credentials
     await invalidate_credentials(db, user)

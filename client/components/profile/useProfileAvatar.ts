@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import api, { getAccessToken } from '@/lib/api'
+import api from '@/lib/api'
 import { isRawAvatarUrl } from './profileUtils'
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'
@@ -19,16 +19,9 @@ export function useProfileAvatarBlob(avatarUrl: string | null | undefined): stri
     let cancelled = false
 
     const load = async () => {
-      const token = getAccessToken()
-      if (!token) return
-      const path = avatarUrl.startsWith('http') ? avatarUrl : `${API_URL}${avatarUrl.startsWith('/') ? '' : '/'}${avatarUrl}`
       try {
-        const res = await fetch(path, {
-          headers: { Authorization: `Bearer ${token}` },
-          credentials: 'include',
-        })
-        if (!res.ok) throw new Error('avatar fetch failed')
-        const blob = await res.blob()
+        // The profile value indicates storage type only. Always use our own endpoint.
+        const { data: blob } = await api.get<Blob>('/me/avatar/raw', { responseType: 'blob' })
         if (cancelled) return
         const url = URL.createObjectURL(blob)
         revoked = url

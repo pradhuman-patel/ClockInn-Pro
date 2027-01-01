@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import api from '@/lib/api'
 import logger from '@/lib/logger'
 import { DeveloperAuthLoading, useDeveloperAuth } from '@/components/developer/useDeveloperAuth'
+import StorageUsage, { type StorageTotals } from '@/components/developer/StorageUsage'
 import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
 import { Card, CardBody, CardHeader, CardTitle } from '@/components/ui/Card'
@@ -55,16 +56,19 @@ export default function DeveloperOverviewPage() {
   const [stats, setStats] = useState<SystemStats | null>(null)
   const [systemInfo, setSystemInfo] = useState<SystemInfo | null>(null)
   const [health, setHealth] = useState<HealthStatus | null>(null)
-  const [refreshing, setRefreshing] = useState(false)
+  const [refreshing, setRefreshing] = useState(true)
+  const [storage, setStorage] = useState<StorageTotals | null>(null)
 
   const load = async () => {
     setRefreshing(true)
     try {
-      const [statsRes, systemRes, healthRes] = await Promise.all([
+      const [statsRes, systemRes, healthRes, storageRes] = await Promise.all([
         api.get('/developer/stats').catch(() => null),
         api.get('/developer/system-info').catch(() => null),
         api.get('/health').catch(() => null),
+        api.get<StorageTotals>('/developer/storage', { timeout: 6000 }).catch(() => null),
       ])
+      setStorage(storageRes?.data ?? null)
       if (statsRes) setStats(statsRes.data)
       if (systemRes) setSystemInfo(systemRes.data)
       if (healthRes) setHealth(healthRes.data)
@@ -94,6 +98,7 @@ export default function DeveloperOverviewPage() {
         </Button>
       </div>
 
+      <StorageUsage totals={storage} loading={refreshing} />
       <CompanyChecks />
       {health && (
         <div className="grid gap-6 sm:grid-cols-2">
