@@ -46,10 +46,12 @@ type Props = {
   onError: (message: string) => void
 }
 
-// Keep the hours, gross and action columns aligned across all pay types.
-const reviewGrid = (rooms: boolean) => rooms
-  ? 'md:grid-cols-[minmax(0,1fr)_4rem_repeat(3,9%)_10%_16%_6.5rem]'
-  : 'md:grid-cols-[minmax(0,1fr)_repeat(3,9%)_10%_16%_6.5rem]'
+// Align gross pay and actions while showing only the inputs for each pay basis.
+const reviewGrid = {
+  HOURLY: 'md:grid-cols-[minmax(0,1fr)_repeat(3,9%)_10%_16%_6.5rem]',
+  SALARIED: 'md:grid-cols-[minmax(0,1fr)_16%_6.5rem]',
+  PER_ROOM: 'md:grid-cols-[minmax(0,1fr)_10%_16%_6.5rem]',
+}
 const mobileLabel = 'block text-xs text-foreground-muted md:sr-only'
 const secondary = 'rounded-md border border-border bg-surface px-3 py-2 text-xs font-medium text-foreground hover:bg-page focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-50'
 const primary = 'inline-flex items-center justify-center gap-2 rounded-md bg-accent px-4 py-2.5 text-sm font-semibold text-white hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-50'
@@ -369,8 +371,10 @@ export default function PayrollGenerateReviewModal({
               )}
               {!rows.length && <p className="py-8 text-center text-sm text-foreground-muted">No eligible employees for this period.</p>}
               {groups.map(group => {
-                const hasRooms = group.method === 'PER_ROOM'
-                const columns = reviewGrid(hasRooms)
+                const hourly = group.method === 'HOURLY'
+                const perRoom = group.method === 'PER_ROOM'
+                const salary = group.method === 'SALARIED'
+                const columns = reviewGrid[group.method]
                 return (
                   <section key={group.method} aria-labelledby={`group-${group.method}`}>
                     <div className={columns + ' sticky top-0 z-10 -mx-4 grid items-center gap-x-2 border-y border-border bg-page px-4 py-2 text-right text-xs font-medium text-foreground-muted sm:-mx-6 sm:px-6'}>
@@ -380,22 +384,24 @@ export default function PayrollGenerateReviewModal({
                           ({group.rows.length})
                         </span>
                       </h3>
-                      {hasRooms && <span className="hidden pr-2 md:block">Rooms</span>}
-                      <span className="hidden pr-2 md:block">Regular</span>
-                      <span className="hidden pr-2 md:block">OT</span>
-                      <span className="hidden pr-2 md:block">Vacation</span>
-                      <span className="hidden md:block">Total hrs</span>
+                      {perRoom && <span className="hidden pr-2 md:block">Rooms</span>}
+                      {hourly && (
+                        <>
+                          <span className="hidden pr-2 md:block">Regular</span>
+                          <span className="hidden pr-2 md:block">OT</span>
+                          <span className="hidden pr-2 md:block">Vacation</span>
+                          <span className="hidden md:block">Total hrs</span>
+                        </>
+                      )}
                       <span className="hidden md:block">Gross pay</span>
                     </div>
                     <ul className="divide-y divide-border tabular-nums">
                       {group.rows.map(({ emp, minutes, cents, leaveMinutes, roomCount, invalidRooms, manual, error, needsRate }) => {
                         const id = emp.employee_id
                         const expanded = selectedId === id
-                        const perRoom = emp.pay_method === 'PER_ROOM'
-                        const salary = emp.pay_method === 'SALARIED'
                         const locked = busy || (dirty && !expanded)
                         const open = emp.open_entry_count > 0
-                        const toggle = perRoom || salary ? 'Details' : 'Check hours'
+                        const toggle = hourly ? 'Check hours' : 'Details'
                         const action = expanded ? (dirty ? 'Discard edits' : 'Hide details') : toggle
                         const hourField = (field: HourKey, label: string, source: number) => (
                           <HourField label={label} name={emp.employee_name} minutes={source}
@@ -425,7 +431,7 @@ export default function PayrollGenerateReviewModal({
                                 </div>
                                 {!emp.pay_rate_cents && <p className="text-xs font-medium text-danger">Pay rate required</p>}
                                 {open && <p className="text-xs font-medium text-danger">Open punch</p>}
-                                {manual && (
+                                {hourly && manual && (
                                   <button type="button" disabled={locked} aria-label={`Reset worked hours for ${emp.employee_name}`}
                                     onClick={() => updateInputs(id, { regular: undefined, overtime: undefined })}
                                     className="text-xs font-medium text-accent hover:underline">Reset hours</button>
@@ -451,13 +457,17 @@ export default function PayrollGenerateReviewModal({
                                     className="w-16 min-w-0 rounded-md border border-border bg-page px-1.5 py-2 text-right text-base focus-visible:ring-2 focus-visible:ring-accent aria-invalid:border-danger sm:text-sm md:w-full" />
                                 </label>
                               )}
-                              {hourField('regular', 'Regular', emp.regular_minutes)}
-                              {hourField('overtime', 'OT', emp.overtime_minutes)}
-                              {hourField('vacation', 'Vacation', 0)}
-                              <div className="text-right">
-                                <span className={mobileLabel + ' mb-1'}>Total hrs</span>
-                                <span className="block py-2">{error ? '—' : formatHours(minutes)}</span>
-                              </div>
+                              {hourly && (
+                                <>
+                                  {hourField('regular', 'Regular', emp.regular_minutes)}
+                                  {hourField('overtime', 'OT', emp.overtime_minutes)}
+                                  {hourField('vacation', 'Vacation', 0)}
+                                  <div className="text-right">
+                                    <span className={mobileLabel + ' mb-1'}>Total hrs</span>
+                                    <span className="block py-2">{error ? '—' : formatHours(minutes)}</span>
+                                  </div>
+                                </>
+                              )}
                               <div className={`col-span-2 col-start-3 row-start-1 flex flex-col items-end justify-between text-right md:contents ${perRoom ? 'row-span-2 self-stretch' : ''}`}>
                                 {salary ? (
                                   <div className="ml-auto w-full max-w-36">
@@ -504,9 +514,9 @@ export default function PayrollGenerateReviewModal({
                                     {leaveMinutes ? 'Edit vacation hours' : 'Add vacation hours'}
                                   </button>
                                 </div>
-                                {perRoom || salary ? (
+                                {!hourly ? (
                                   <p className="text-xs text-foreground-muted">
-                                    Regular and OT hours are recorded only. {perRoom
+                                    {perRoom
                                       ? `Pay is based on ${roomCount} rooms × ${formatCurrency(emp.pay_rate_cents)}.`
                                       : 'Edit gross pay for this period only.'}
                                   </p>
