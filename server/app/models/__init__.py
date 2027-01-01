@@ -1,4 +1,5 @@
 from app.models.company import Company
+from app.models.cpa_email import CpaEmailSettings
 from app.models.user import User
 from app.models.session import Session, UserAvatar
 from app.models.time_entry import TimeEntry
@@ -14,6 +15,7 @@ from app.models.support_ticket import SupportTicket, SupportTicketType, SupportT
 
 __all__ = [
     "Company",
+    "CpaEmailSettings",
     "User",
     "Session",
     "UserAvatar",

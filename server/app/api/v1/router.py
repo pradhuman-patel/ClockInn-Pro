@@ -1,4 +1,5 @@
 from fastapi import APIRouter
+from app.api.v1.endpoints import cpa_email
 from app.api.v1.endpoints import auth, users, time, leave, reports, payroll, company, health, shifts, kiosk, gmail, admin, developer, cash_drawer, permissions, app_stubs, me, housekeeping
 
 api_router = APIRouter()
@@ -13,6 +14,7 @@ api_router.include_router(reports.router, prefix="/reports", tags=["reports"])
 api_router.include_router(gmail.router, prefix="/admin/gmail", tags=["gmail-admin"])
 api_router.include_router(admin.router, prefix="/admin", tags=["admin"])
 api_router.include_router(shifts.router, prefix="", tags=["shifts"])
+api_router.include_router(cpa_email.router, prefix="/admin/payroll", tags=["payroll"])
 api_router.include_router(payroll.router, prefix="", tags=["payroll"])
 api_router.include_router(company.router, prefix="", tags=["company"])
 api_router.include_router(kiosk.router, prefix="/kiosk", tags=["kiosk"])

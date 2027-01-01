@@ -1,5 +1,6 @@
 'use client'
 
+import { CpaEmailSettings } from '@/components/payroll/CpaEmail'
 import { showSessionRetry } from '@/components/SessionBoundary'
 import { useVisibleSelection } from '@/hooks/useVisibleSelection'
 import { useEffect, useState, type ReactNode, Suspense } from 'react'
@@ -236,7 +237,7 @@ interface CompanyInfo {
   admin: AdminInfo | null
 }
 
-type SettingsTab = 'info' | 'payroll' | 'cash' | 'marketplace' | 'location' | 'kiosk' | 'roles' | 'email'
+type SettingsTab = 'cpa' | 'info' | 'payroll' | 'cash' | 'marketplace' | 'location' | 'kiosk' | 'roles' | 'email'
 
 function AdminSettingsPageInner() {
   const router = useRouter()
@@ -359,6 +360,7 @@ function AdminSettingsPageInner() {
   useEffect(() => {
     const tab = searchParams.get('tab')
     if (
+      tab === 'cpa' ||
       tab === 'roles' ||
       tab === 'payroll' ||
       tab === 'cash' ||
@@ -819,6 +821,7 @@ function AdminSettingsPageInner() {
   const adminTabs: { id: SettingsTab; label: string }[] = [
     { id: 'info', label: 'Company' },
     { id: 'payroll', label: 'General' },
+    { id: 'cpa', label: 'CPA email' },
     { id: 'cash', label: 'Cash Drawer' },
     { id: 'marketplace', label: 'Marketplace' },
     { id: 'location', label: 'Location' },
@@ -954,6 +957,7 @@ function AdminSettingsPageInner() {
           )}
 
         {/* Company Information Tab - Admin Only */}
+        {activeTab === 'cpa' && user?.role === 'ADMIN' && <CpaEmailSettings />}
         {activeTab === 'info' && user?.role === 'ADMIN' && (
           <div className="space-y-6">
             {/* Kiosk URL Section */}

@@ -13,6 +13,7 @@ import logger from '@/lib/logger'
 import { useToast } from '@/components/Toast'
 import { ButtonSpinner } from '@/components/LoadingSpinner'
 import PayrollLineItems, { type PayrollLineItem, type PayrollExceptionDetail } from '@/components/payroll/PayrollLineItems'
+import { SendToCpa } from '@/components/payroll/CpaEmail'
 import DraftHoursDialog from '@/components/payroll/DraftHoursDialog'
 import DraftSalaryDialog from '@/components/payroll/DraftSalaryDialog'
 import ConfirmationDialog from '@/components/ConfirmationDialog'
@@ -470,6 +471,9 @@ export default function PayrollDetailsPage() {
                       {exportLabels[kind]}
                     </button>
                   ))}
+                  {payrollRun.status === 'FINALIZED' && hasChecks && (
+                    <SendToCpa key={payrollRun.id} runId={payrollRun.id} disabled={busy} />
+                  )}
                   {payrollRun.status === 'DRAFT' && (
                     <>
                       <button

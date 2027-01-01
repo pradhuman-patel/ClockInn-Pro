@@ -181,7 +181,17 @@ I deployed the backend on Render and frontend on Vercel. You'll need to:
 - Run migrations on the database (I used Supabase)
 - Make sure CORS is configured correctly
 
-The `render-start.sh` script runs migrations automatically when the backend starts on Render.
+The `render-start.sh` script runs migrations at startup when `RUN_MIGRATIONS=true`.
+
+### Send to CPA with Gmail
+
+1. Apply the backend migrations through `062_cpa_email` with `alembic upgrade head` from `server`.
+2. Use a dedicated Google Cloud project for CPA mail. Enable the Gmail API, set up the consent screen and create a [web application OAuth client](https://developers.google.com/identity/protocols/oauth2/web-server). Allow `openid`, `email` and [Gmail send access](https://developers.google.com/workspace/gmail/api/auth/scopes). Add test accounts during testing and complete any Google verification required for your intended audience.
+3. Register the exact redirect URI `https://clock-inn-pro.vercel.app/settings/cpa/callback` for production or `http://localhost:3000/settings/cpa/callback` for development. The origin must match the backend's `FRONTEND_URL` and the site the admin opens.
+4. Set `CPA_GMAIL_CLIENT_ID`, `CPA_GMAIL_CLIENT_SECRET` and `CPA_GMAIL_ENCRYPTION_KEY` on the backend. Generate the last value once with `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`. Keep the key private and stable across deployments. Changing it requires admins to reconnect. Leave the existing app mail credentials unchanged.
+5. In **Settings → CPA email**, connect Gmail, enter the CPA details and save the default message. Each admin has separate preferences and credentials for each company. Use **Send to CPA** on a finalized payroll with check payments. Review the recipient and attached workbook name before sending.
+
+The attachment uses the same check-only workbook as **Download for CPA**. Gmail acceptance is logged with the sender, recipient, run and time. If delivery is uncertain, check Gmail Sent before confirming a resend. Disconnect Gmail in the same settings tab to remove the saved connection and request revocation at Google.
 
 ## Notes
 

@@ -193,6 +193,9 @@ class Settings(BaseSettings):
         return v
     
     # Gmail API (for email verification)
+    CPA_GMAIL_CLIENT_ID: Optional[str] = None
+    CPA_GMAIL_CLIENT_SECRET: Optional[str] = None
+    CPA_GMAIL_ENCRYPTION_KEY: Optional[str] = None
     GMAIL_CREDENTIALS_JSON: Optional[str] = None  # JSON string of OAuth credentials
     GMAIL_TOKEN_JSON: Optional[str] = None  # JSON string of OAuth token
     GMAIL_SENDER_EMAIL: str = "no-reply.clockinpro@gmail.com"
