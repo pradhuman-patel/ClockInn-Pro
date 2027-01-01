@@ -17,7 +17,7 @@ import { SendToCpa } from '@/components/payroll/CpaEmail'
 import DraftHoursDialog from '@/components/payroll/DraftHoursDialog'
 import DraftSalaryDialog from '@/components/payroll/DraftSalaryDialog'
 import ConfirmationDialog from '@/components/ConfirmationDialog'
-import { deliverExportBlob, openPreviewTab } from '@/lib/deliverExportBlob'
+import { deliverExportBlob, exportFilename, openPreviewTab } from '@/lib/deliverExportBlob'
 
 const exportLabels = {
   pdf: 'View PDF',
@@ -286,7 +286,7 @@ export default function PayrollDetailsPage() {
         { responseType: 'blob' }
       )
       const filename = fileFormat === 'cpa'
-        ? `payroll_cpa_${payrollRun.period_start_date}_${payrollRun.period_end_date}.xlsx`
+        ? exportFilename(response.headers['content-disposition']) || `payroll_cpa_${payrollRun.period_start_date}_${payrollRun.period_end_date}.xlsx`
         : `payroll_${payrollRunId}.${fileFormat}`
       const result = deliverExportBlob(response.data, filename, {
         previewInBrowser: fileFormat === 'pdf',

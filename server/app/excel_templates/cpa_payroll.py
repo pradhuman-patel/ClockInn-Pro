@@ -1,4 +1,5 @@
 """Check payroll in the CPA's single-sheet A:I layout, without sample personnel."""
+import re
 from io import BytesIO
 
 import xlsxwriter
@@ -9,6 +10,27 @@ from app.services.payroll_schedule_service import pay_date_for_run
 CURRENCY = '"$"#,##0.00_);[Red]\\("$"#,##0.00\\)'
 FIRST_ROW = 10
 TEMPLATE_ROWS = 12
+
+
+def _period(run):
+    return f"{run.period_start_date:%m/%d/%Y} - {run.period_end_date:%m/%d/%Y}"
+
+
+def _company_name(run):
+    return " ".join(re.sub(r"[\x00-\x1f\x7f]", " ", run.company.name).split()) or "Company"
+
+
+def cpa_subject(run):
+    return f"{_period(run)} - {_company_name(run)}"
+
+
+def cpa_filename(run):
+    # The email keeps the legal name. The attachment uses the short uppercase name.
+    company = re.sub(r"(?:,\s*|\s+)L\.?L\.?C\.?$", "", _company_name(run), flags=re.I)
+    company = re.sub(r'[<>:"/\\|?*]+', "-", company.upper())
+    # Leave space for the date range and extension on filesystems with a 255-byte limit.
+    company = company.encode("utf-8")[:220].decode("utf-8", errors="ignore").strip(" .") or "COMPANY"
+    return f"{_period(run).replace('/', '_')} {company}.xlsx"
 
 
 def generate_cpa_workbook(run) -> BytesIO | None:
@@ -22,7 +44,7 @@ def generate_cpa_workbook(run) -> BytesIO | None:
         return None
     result = BytesIO()
     settings = run.company.settings_json or {}
-    start, end = run.period_start_date, run.period_end_date
+    end = run.period_end_date
     schedule = "BI-WEEKLY (Bi-Weekly)" if run.payroll_type.value == "BIWEEKLY" else "WEEKLY (Weekly)"
     with xlsxwriter.Workbook(result, {"in_memory": True}) as book:
         sheet = book.add_worksheet("Sheet1")
@@ -42,7 +64,7 @@ def generate_cpa_workbook(run) -> BytesIO | None:
         for row, (key, value) in enumerate([
             ("Firm:", settings.get("cpa_firm_name") or ""),
             ("Employer:", run.company.name),
-            ("Pay Period:", f"{start:%m/%d/%Y} - {end:%m/%d/%Y}"),
+            ("Pay Period:", _period(run)),
             ("Pay Date:", pay_date_for_run(end, settings)),
             ("Pay Schedule:", schedule),
         ], 1):

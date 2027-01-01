@@ -182,7 +182,7 @@ export function SendToCpa({ runId, disabled }: { runId: string; disabled: boolea
                 <input type="email" required maxLength={320} className={field} value={preview.recipient} onChange={e => setPreview({ ...preview, recipient: e.target.value })} />
               </label>
               <label className="block font-medium">Subject
-                <input required maxLength={180} className={field} value={preview.subject} onChange={e => setPreview({ ...preview, subject: e.target.value })} />
+                <input required maxLength={300} className={field} value={preview.subject} onChange={e => setPreview({ ...preview, subject: e.target.value })} />
               </label>
               <label className="block font-medium">Message
                 <textarea required maxLength={5000} rows={5} className={field} value={preview.body} onChange={e => setPreview({ ...preview, body: e.target.value })} />

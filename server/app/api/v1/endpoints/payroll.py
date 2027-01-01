@@ -1,5 +1,6 @@
 from typing import List, Optional
 from uuid import UUID
+from urllib.parse import quote
 from datetime import date
 from fastapi import APIRouter, Depends, HTTPException, status, Query
 from fastapi.responses import StreamingResponse
@@ -647,17 +648,18 @@ async def export_payroll_endpoint(
         disposition = f'inline; filename="payroll_{period}.pdf"'
     else:
         if format == "cpa":
-            from app.excel_templates.cpa_payroll import generate_cpa_workbook
+            from app.excel_templates.cpa_payroll import cpa_filename, generate_cpa_workbook
 
             buffer = generate_cpa_workbook(payroll_run)
             if buffer is None:
                 raise HTTPException(status_code=422, detail="No check payments on this run.")
-            prefix = "payroll_cpa"
+            filename = cpa_filename(payroll_run)
         else:
             buffer = await generate_payroll_excel(db, payroll_run)
-            prefix = "payroll"
+            filename = f"payroll_{period}.xlsx"
         media_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-        disposition = f'attachment; filename="{prefix}_{period}.xlsx"'
+        disposition = (f'attachment; filename="{filename}"' if filename.isascii()
+                       else f"attachment; filename*=UTF-8''{quote(filename, safe='')}")
 
     # Create audit log
     from app.models.audit_log import AuditLog

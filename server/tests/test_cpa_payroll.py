@@ -10,7 +10,7 @@ from fastapi import HTTPException
 from openpyxl import load_workbook
 
 from app.api.v1.endpoints.payroll import export_payroll_endpoint
-from app.excel_templates.cpa_payroll import generate_cpa_workbook
+from app.excel_templates.cpa_payroll import cpa_filename, cpa_subject, generate_cpa_workbook
 from app.models.payroll import PayrollType
 
 
@@ -51,7 +51,7 @@ async def test_cpa_download_filters_run_methods_and_keeps_template_layout():
         scalar_one_or_none=lambda: payroll)))
     user = SimpleNamespace(id=uuid4(), company_id=uuid4())
     response = await export_payroll_endpoint(str(uuid4()), "cpa", user, db)
-    assert "payroll_cpa_2026-12-14_2026-12-27.xlsx" in response.headers["content-disposition"]
+    assert response.headers["content-disposition"] == 'attachment; filename="12_14_2026 - 12_27_2026 SAMPLE INN.xlsx"'
     assert db.add.call_args.args[0].metadata_json == {"format": "cpa"}
     data = b"".join([chunk async for chunk in response.body_iterator])
     book = load_workbook(BytesIO(data), data_only=True)
@@ -74,6 +74,18 @@ async def test_cpa_download_filters_run_methods_and_keeps_template_layout():
     assert formulas["I22"].value == "=SUM(I10:I21)"
     assert "H10" not in formulas["I10"].value
     assert "C11*H11" in formulas["I11"].value
+
+
+def test_cpa_names_follow_employer_and_actual_period():
+    payroll = sample_run()
+    payroll.company.name = "Lake View Inn LLC"
+    assert cpa_subject(payroll) == "12/14/2026 - 12/27/2026 - Lake View Inn LLC"
+    assert cpa_filename(payroll) == "12_14_2026 - 12_27_2026 LAKE VIEW INN.xlsx"
+    payroll.company.name = "Café / North, L.L.C."
+    payroll.period_start_date = date(2026, 12, 28)
+    payroll.period_end_date = date(2027, 1, 10)
+    assert cpa_subject(payroll) == "12/28/2026 - 01/10/2027 - Café / North, L.L.C."
+    assert cpa_filename(payroll) == "12_28_2026 - 01_10_2027 CAFÉ - NORTH.xlsx"
 
 
 def test_cpa_extends_template_and_handles_rates_and_literal_names():

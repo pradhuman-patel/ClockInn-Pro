@@ -1,3 +1,17 @@
+/** Use the same name as the server's email attachment, including non-ASCII company names. */
+export function exportFilename(disposition?: string): string | undefined {
+  if (!disposition) return
+  const encoded = disposition.match(/(?:^|;)\s*filename\*=UTF-8''([^;]+)/i)
+  if (encoded) {
+    try {
+      return decodeURIComponent(encoded[1])
+    } catch {
+      // Fall through to a plain filename if present.
+    }
+  }
+  return disposition.match(/(?:^|;)\s*filename="([^"]+)"/i)?.[1]
+}
+
 function escapeHtml(value: string) {
   return value
     .replace(/&/g, '&amp;')

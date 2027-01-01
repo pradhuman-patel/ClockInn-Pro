@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.dependencies import get_current_admin, get_db, require_permission
-from app.excel_templates.cpa_payroll import generate_cpa_workbook
+from app.excel_templates.cpa_payroll import cpa_filename, cpa_subject, generate_cpa_workbook
 from app.models.audit_log import AuditLog
 from app.models.cpa_email import CpaEmailSettings
 from app.models.payroll import PayrollRun, PayrollStatus, PayrollLineItem
@@ -47,7 +47,7 @@ class Preferences(Address):
 
 class Message(Address):
     sender: str = Field(max_length=320)
-    subject: str = Field(min_length=1, max_length=180, pattern=r"^[^\x00-\x1f\x7f]+$")
+    subject: str = Field(min_length=1, max_length=300, pattern=r"^[^\x00-\x1f\x7f]+$")
     body: str = Field(min_length=1, max_length=5000)
     resend_of: UUID | None = None
 
@@ -108,11 +108,12 @@ async def disconnect(user: User = Depends(get_current_admin), db: AsyncSession =
 
 
 async def _run(db, user, run_id, *, sending=False):
-    query = select(PayrollRun).where(PayrollRun.company_id == user.company_id, PayrollRun.id == run_id)
+    query = select(PayrollRun).where(
+        PayrollRun.company_id == user.company_id, PayrollRun.id == run_id,
+    ).options(selectinload(PayrollRun.company))
     if sending:
         query = query.options(
             selectinload(PayrollRun.line_items).selectinload(PayrollLineItem.employee),
-            selectinload(PayrollRun.company),
         ).with_for_update()
     run = await db.scalar(query.execution_options(populate_existing=True))
     if run is None:
@@ -120,10 +121,6 @@ async def _run(db, user, run_id, *, sending=False):
     if run.status != PayrollStatus.FINALIZED:
         raise HTTPException(409, "Only finalized payroll can be emailed.")
     return run
-
-
-def _filename(run):
-    return f"payroll_cpa_{run.period_start_date}_{run.period_end_date}.xlsx"
 
 
 async def _previous(db, run):
@@ -144,7 +141,7 @@ async def preview(run_id: UUID, user: User = Depends(get_current_admin), db: Asy
     period = f"{run.period_start_date:%b %d, %Y} – {run.period_end_date:%b %d, %Y}"
     previous = await _previous(db, run)
     return {
-        **prefs, "filename": _filename(run), "subject": f"Payroll | {period}",
+        **prefs, "filename": cpa_filename(run), "subject": cpa_subject(run),
         "body": prefs["template"].replace("{period}", period).replace("{name}", prefs["recipient_name"] or "there"),
         "previous": None if not previous else {
             "id": previous.id, "at": previous.created_at, "recipient": previous.metadata_json["recipient"],
@@ -167,7 +164,7 @@ async def send(run_id: UUID, data: Message, user: User = Depends(get_current_adm
     attachment = generate_cpa_workbook(run)
     if attachment is None:
         raise HTTPException(422, "No check payments on this run.")
-    filename = _filename(run)
+    filename = cpa_filename(run)
     log = AuditLog(
         id=uuid4(), company_id=user.company_id, actor_user_id=user.id,
         entity_type="payroll_run", entity_id=run_id, action="CPA_EMAIL_SENDING",

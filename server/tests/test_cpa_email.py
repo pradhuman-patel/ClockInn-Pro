@@ -116,12 +116,14 @@ async def test_connect_send_resend_and_disconnect(payroll, gmail):
     assert "personal-grant" not in (await db.get(CpaEmailSettings, (admin.company_id, admin.id))).encrypted_token
     assert not (await cpa_email.settings(other, db))["sender"]
     preview = await cpa_email.preview(run.id, admin, db)
+    assert preview["subject"] == "12/21/2026 - 12/27/2026 - Test"
+    assert preview["filename"] == "12_21_2026 - 12_27_2026 TEST.xlsx"
     assert preview["body"] == "Hello Pat · Dec 21, 2026 – Dec 27, 2026"
     assert not preview["previous"]
-    assert await cpa_email.send(run.id, message(), admin, db) == {"sent": True}
+    assert await cpa_email.send(run.id, message(subject=preview["subject"]), admin, db) == {"sent": True}
     email = gmail.messages[0]
     assert email["From"] == prefs["sender"] and email["To"] == prefs["recipient"]
-    assert email["Subject"] == "Payroll"
+    assert email["Subject"] == preview["subject"]
     attachment, = email.iter_attachments()
     assert attachment.get_filename() == preview["filename"]
     ws = load_workbook(BytesIO(attachment.get_payload(decode=True)), data_only=True).active
