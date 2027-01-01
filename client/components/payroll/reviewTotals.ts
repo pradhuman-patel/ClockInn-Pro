@@ -42,6 +42,22 @@ export type ReviewHours = {
 
 export const formatHours = (minutes: number) => (minutes / 60).toFixed(2)
 
+const payGroups = [
+  { method: 'HOURLY', label: 'Hourly' },
+  { method: 'SALARIED', label: 'Salaried' },
+  { method: 'PER_ROOM', label: 'Per room' },
+] as const
+
+const nameOrder = new Intl.Collator('en', { sensitivity: 'base', numeric: true })
+
+export function groupReviewRows(rows: ReturnType<typeof reviewTotals>['rows']) {
+  return payGroups.map(group => ({
+    ...group,
+    rows: rows.filter(({ emp }) => emp.pay_method === group.method)
+      .sort((a, b) => nameOrder.compare(a.emp.employee_name, b.emp.employee_name)),
+  })).filter(group => group.rows.length)
+}
+
 export type SalaryOverride = { previous_cents: number; gross_cents: number }
 
 export function parseGrossCents(value: string) {

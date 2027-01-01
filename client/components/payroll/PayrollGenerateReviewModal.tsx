@@ -1,12 +1,13 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { ChevronDown } from 'lucide-react'
 import { format, parseISO } from 'date-fns'
 import api from '@/lib/api'
 import DraftHoursDialog, { type ReviewVacation } from './DraftHoursDialog'
 import { formatCurrency } from './PaySummary'
 import SalaryField from './SalaryField'
-import { formatHours, parseHours, reviewTotals, type ReviewEmployee, type ReviewHours, type ReviewInputs, type SalaryOverride } from './reviewTotals'
+import { formatHours, groupReviewRows, parseHours, reviewTotals, type ReviewEmployee, type ReviewHours, type ReviewInputs, type SalaryOverride } from './reviewTotals'
 import logger from '@/lib/logger'
 import { ButtonSpinner } from '@/components/LoadingSpinner'
 
@@ -45,7 +46,10 @@ type Props = {
   onError: (message: string) => void
 }
 
-const grid = 'gap-x-2 md:grid-cols-[minmax(0,1.6fr)_repeat(4,minmax(0,0.85fr))_minmax(0,1.3fr)_7rem]'
+// Keep the hours, gross and action columns aligned across all pay types.
+const reviewGrid = (rooms: boolean) => rooms
+  ? 'md:grid-cols-[minmax(0,1fr)_4rem_repeat(3,9%)_10%_16%_6.5rem]'
+  : 'md:grid-cols-[minmax(0,1fr)_repeat(3,9%)_10%_16%_6.5rem]'
 const mobileLabel = 'block text-xs text-foreground-muted md:sr-only'
 const secondary = 'rounded-md border border-border bg-surface px-3 py-2 text-xs font-medium text-foreground hover:bg-page focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-50'
 const primary = 'inline-flex items-center justify-center gap-2 rounded-md bg-accent px-4 py-2.5 text-sm font-semibold text-white hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-50'
@@ -140,6 +144,7 @@ export default function PayrollGenerateReviewModal({
     () => reviewTotals(preview?.employees ?? [], inputs, maxHours),
     [preview, inputs, maxHours]
   )
+  const groups = useMemo(() => groupReviewRows(rows), [rows])
   const invalid = rows.some(row => row.error)
   const busy = generating || loadingPreview
   const dirty = Object.keys(edits).length > 0
@@ -356,178 +361,201 @@ export default function PayrollGenerateReviewModal({
           </div>
         ) : (
           <>
-            <div className="min-h-0 flex-1 overflow-y-auto px-4 sm:px-6">
+            <div className="min-h-0 flex-1 overflow-y-auto scroll-pt-12 px-4 sm:px-6">
               {openPunches > 0 && (
                 <p role="alert" className="border-b border-border py-3 text-sm text-foreground">
                   {openPunches} open {openPunches === 1 ? 'punch' : 'punches'}. Check hours to close before generating.
                 </p>
               )}
               {!rows.length && <p className="py-8 text-center text-sm text-foreground-muted">No eligible employees for this period.</p>}
-              <div aria-hidden="true" className={grid + ' sticky top-0 z-10 hidden border-b border-border bg-surface py-3 text-right text-xs font-medium text-foreground-muted md:grid'}>
-                <span className="text-left">Employee</span>
-                <span>Regular</span><span>OT</span><span>Vacation</span><span>Total hrs</span><span>Gross pay</span>
-              </div>
-              <ul className="divide-y divide-border tabular-nums">
-                {rows.map(({ emp, minutes, cents, leaveMinutes, roomCount, invalidRooms, manual, error, needsRate }) => {
-                  const id = emp.employee_id
-                  const expanded = selectedId === id
-                  const perRoom = emp.pay_method === 'PER_ROOM'
-                  const salary = emp.pay_method === 'SALARIED'
-                  const locked = busy || (dirty && !expanded)
-                  const open = emp.open_entry_count > 0
-                  const toggle = perRoom || salary ? 'Details' : 'Check hours'
-                  const action = expanded ? (dirty ? 'Discard edits' : 'Hide details') : toggle
-                  const hourField = (field: HourKey, label: string, source: number) => (
-                    <HourField label={label} name={emp.employee_name} minutes={source}
-                      value={inputs[id]?.[field]} maxHours={maxHours}
-                      disabled={locked || (field !== 'vacation' && (dirty || open))}
-                      onEdit={value => updateInputs(id, { [field]: value })} />
-                  )
-                  return (
-                    <li key={id}>
-                      <div className={grid + ' grid grid-cols-4 items-center gap-y-2 py-3 text-sm md:text-right'}>
-                        <div className={`min-w-0 text-left md:col-span-1 ${salary ? 'col-span-2' : 'col-span-3'}`}>
-                          <p className="break-words font-semibold">{emp.employee_name}</p>
-                          {salary && (salaries[id] || (inputs[id]?.salary !== undefined && error) ? (
-                            <button type="button" disabled={locked} onClick={() => updateInputs(id, { salary: undefined })}
-                              className="text-xs font-medium text-accent hover:underline">
-                              Reset to {formatCurrency(emp.estimated_pay_cents)}
-                            </button>
-                          ) : <p className="text-xs text-foreground-muted">Fixed salary</p>)}
-                          {perRoom && (
-                            <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
-                              <label className="flex items-center gap-2">
-                                Rooms
-                                <input type="text" inputMode="numeric" disabled={locked}
-                                  aria-label={`Rooms cleaned by ${emp.employee_name}`} aria-invalid={invalidRooms}
-                                  value={inputs[id]?.rooms ?? String(roomCount)}
-                                  onFocus={e => e.currentTarget.select()}
-                                  onChange={e => updateInputs(id, { rooms: e.target.value })}
-                                  onBlur={() => {
-                                    if (!inputs[id]?.rooms || (!invalidRooms && roomCount === (emp.rooms_cleaned ?? 0))) {
-                                      updateInputs(id, { rooms: undefined })
-                                    }
-                                  }}
-                                  onKeyDown={e => {
-                                    if (e.key === 'Enter') e.currentTarget.blur()
-                                    if (e.key === 'Escape') updateInputs(id, { rooms: undefined })
-                                  }}
-                                  className="w-16 rounded-md border border-border bg-page px-1.5 py-2 text-right text-base focus-visible:ring-2 focus-visible:ring-accent aria-invalid:border-danger sm:text-sm" />
-                              </label>
-                              <span className="text-foreground-muted">{formatCurrency(emp.pay_rate_cents)}/room</span>
-                              {inputs[id]?.rooms !== undefined && (
-                                <button type="button" disabled={locked} onClick={() => updateInputs(id, { rooms: undefined })}
-                                  aria-label={`Reset rooms for ${emp.employee_name}`} className="text-accent hover:underline">Reset rooms</button>
+              {groups.map(group => {
+                const hasRooms = group.method === 'PER_ROOM'
+                const columns = reviewGrid(hasRooms)
+                return (
+                  <section key={group.method} aria-labelledby={`group-${group.method}`}>
+                    <div className={columns + ' sticky top-0 z-10 -mx-4 grid items-center gap-x-2 border-y border-border bg-page px-4 py-2 text-right text-xs font-medium text-foreground-muted sm:-mx-6 sm:px-6'}>
+                      <h3 id={`group-${group.method}`} className="flex items-baseline gap-2 text-left text-sm font-semibold text-foreground">
+                        {group.label}
+                        <span className="text-xs font-normal tabular-nums text-foreground-muted">
+                          ({group.rows.length})
+                        </span>
+                      </h3>
+                      {hasRooms && <span className="hidden pr-2 md:block">Rooms</span>}
+                      <span className="hidden pr-2 md:block">Regular</span>
+                      <span className="hidden pr-2 md:block">OT</span>
+                      <span className="hidden pr-2 md:block">Vacation</span>
+                      <span className="hidden md:block">Total hrs</span>
+                      <span className="hidden md:block">Gross pay</span>
+                    </div>
+                    <ul className="divide-y divide-border tabular-nums">
+                      {group.rows.map(({ emp, minutes, cents, leaveMinutes, roomCount, invalidRooms, manual, error, needsRate }) => {
+                        const id = emp.employee_id
+                        const expanded = selectedId === id
+                        const perRoom = emp.pay_method === 'PER_ROOM'
+                        const salary = emp.pay_method === 'SALARIED'
+                        const locked = busy || (dirty && !expanded)
+                        const open = emp.open_entry_count > 0
+                        const toggle = perRoom || salary ? 'Details' : 'Check hours'
+                        const action = expanded ? (dirty ? 'Discard edits' : 'Hide details') : toggle
+                        const hourField = (field: HourKey, label: string, source: number) => (
+                          <HourField label={label} name={emp.employee_name} minutes={source}
+                            value={inputs[id]?.[field]} maxHours={maxHours}
+                            disabled={locked || (field !== 'vacation' && (dirty || open))}
+                            onEdit={value => updateInputs(id, { [field]: value })} />
+                        )
+                        return (
+                          <li key={id}>
+                            <div className={columns + ' grid grid-cols-4 items-center gap-x-2 gap-y-2 py-3 text-sm md:py-2.5 md:text-right'}>
+                              <div className="col-span-2 min-w-0 self-start text-left md:col-span-1 md:self-center">
+                                <p className="break-words font-semibold">{emp.employee_name}</p>
+                                <div className="flex flex-wrap items-center gap-x-2 text-xs text-foreground-muted">
+                                  <span>{emp.payment_method || 'Not set'}</span>
+                                  {perRoom && <span>{formatCurrency(emp.pay_rate_cents)}/room</span>}
+                                  {salary && (salaries[id] || (inputs[id]?.salary !== undefined && error)) && (
+                                    <button type="button" disabled={locked} onClick={() => updateInputs(id, { salary: undefined })}
+                                      aria-label={`Reset gross pay for ${emp.employee_name}`}
+                                      className="font-medium text-accent hover:underline">
+                                      Reset to {formatCurrency(emp.estimated_pay_cents)}
+                                    </button>
+                                  )}
+                                  {perRoom && inputs[id]?.rooms !== undefined && (
+                                    <button type="button" disabled={locked} onClick={() => updateInputs(id, { rooms: undefined })}
+                                      aria-label={`Reset rooms for ${emp.employee_name}`} className="text-accent hover:underline">Reset rooms</button>
+                                  )}
+                                </div>
+                                {!emp.pay_rate_cents && <p className="text-xs font-medium text-danger">Pay rate required</p>}
+                                {open && <p className="text-xs font-medium text-danger">Open punch</p>}
+                                {manual && (
+                                  <button type="button" disabled={locked} aria-label={`Reset worked hours for ${emp.employee_name}`}
+                                    onClick={() => updateInputs(id, { regular: undefined, overtime: undefined })}
+                                    className="text-xs font-medium text-accent hover:underline">Reset hours</button>
+                                )}
+                              </div>
+                              {perRoom && (
+                                <label className="col-span-2 col-start-1 row-start-2 flex min-w-0 items-center gap-2 md:col-auto md:row-auto md:block">
+                                  <span className={mobileLabel}>Rooms</span>
+                                  <input type="text" inputMode="numeric" disabled={locked}
+                                    aria-label={`Rooms cleaned by ${emp.employee_name}`} aria-invalid={invalidRooms}
+                                    value={inputs[id]?.rooms ?? String(roomCount)}
+                                    onFocus={e => e.currentTarget.select()}
+                                    onChange={e => updateInputs(id, { rooms: e.target.value })}
+                                    onBlur={() => {
+                                      if (!inputs[id]?.rooms || (!invalidRooms && roomCount === (emp.rooms_cleaned ?? 0))) {
+                                        updateInputs(id, { rooms: undefined })
+                                      }
+                                    }}
+                                    onKeyDown={e => {
+                                      if (e.key === 'Enter') e.currentTarget.blur()
+                                      if (e.key === 'Escape') updateInputs(id, { rooms: undefined })
+                                    }}
+                                    className="w-16 min-w-0 rounded-md border border-border bg-page px-1.5 py-2 text-right text-base focus-visible:ring-2 focus-visible:ring-accent aria-invalid:border-danger sm:text-sm md:w-full" />
+                                </label>
                               )}
-                            </div>
-                          )}
-                          {!emp.pay_rate_cents && <p className="text-xs font-medium text-danger">Pay rate required</p>}
-                          {open && <p className="text-xs font-medium text-danger">Open punch</p>}
-                          {manual && (
-                            <button type="button" disabled={locked} aria-label={`Reset worked hours for ${emp.employee_name}`}
-                              onClick={() => updateInputs(id, { regular: undefined, overtime: undefined })}
-                              className="text-xs font-medium text-accent hover:underline">Reset hours</button>
-                          )}
-                        </div>
-                        {hourField('regular', 'Regular', emp.regular_minutes)}
-                        {hourField('overtime', 'OT', emp.overtime_minutes)}
-                        {hourField('vacation', 'Vacation', 0)}
-                        <div className="text-right">
-                          <span className={mobileLabel + ' mb-1'}>Total hrs</span>
-                          <span className="block py-2">{error ? '—' : formatHours(minutes)}</span>
-                        </div>
-                        {salary ? (
-                          <div className="col-span-2 col-start-3 row-start-1 ml-auto w-full max-w-36 md:col-auto md:row-auto">
-                            <span className={mobileLabel + ' mb-1 text-right'}>Gross pay</span>
-                            <SalaryField name={emp.employee_name} disabled={locked}
-                              value={inputs[id]?.salary ?? (emp.estimated_pay_cents / 100).toFixed(2)}
-                              onEdit={salary => updateInputs(id, { salary })}
-                              onReset={() => updateInputs(id, { salary: undefined })} />
-                          </div>
-                        ) : (
-                          <div className="col-start-4 row-start-1 justify-self-end whitespace-nowrap font-semibold md:col-auto md:row-auto">
-                            <span className="sr-only">Gross pay </span>{error ? '—' : formatCurrency(cents)}
-                          </div>
-                        )}
-                        <button type="button" disabled={locked} aria-expanded={expanded}
-                          aria-label={`${action} for ${emp.employee_name}`}
-                          onClick={() => expanded ? closeDetails() : setSelectedId(id)}
-                          className={secondary + ' col-span-4 md:col-span-1 md:justify-self-end'}>
-                          {action}
-                        </button>
-                      </div>
-                      {error && (
-                        <p role="alert" className="mb-3 text-sm text-danger">
-                          {error}
-                          {perRoom && needsRate && (
-                            <button type="button" disabled={locked} onClick={() => setVacationEmployee(emp)}
-                              className="ml-2 font-medium text-accent underline">Set vacation rate</button>
-                          )}
-                        </p>
-                      )}
-                      {expanded && (
-                        <div className="mb-4 space-y-3 rounded-lg border border-border bg-surface-elevated p-3 sm:p-4">
-                          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                            <span className="text-foreground-muted">
-                              {salary ? 'Fixed salary per period' : perRoom
-                                ? formatCurrency(emp.pay_rate_cents) + ' per room'
-                                : formatCurrency(emp.pay_rate_cents) + ' per hour'}
-                              {' · '}{emp.payment_method || 'Payment method not set'}
-                              {manual ? ' · Manual hours' : emp.pay_method === 'HOURLY' && emp.payment_method === 'Cash' && ' · OT off'}
-                            </span>
-                            <button type="button" disabled={busy} onClick={() => setVacationEmployee(emp)} className={secondary}>
-                              {leaveMinutes ? 'Edit vacation hours' : 'Add vacation hours'}
-                            </button>
-                          </div>
-                          {perRoom || salary ? (
-                            <p className="text-xs text-foreground-muted">
-                              Regular and OT hours are recorded only. {perRoom
-                                ? `Pay is based on ${roomCount} rooms × ${formatCurrency(emp.pay_rate_cents)}.`
-                                : 'Edit gross pay for this period only.'}
-                            </p>
-                          ) : !emp.entries.length ? (
-                            <p className="text-sm text-foreground-muted">No time entries in this period.</p>
-                          ) : (
-                            <>
-                              <p className="text-xs text-foreground-muted">
-                                {manual ? 'Reset hours to edit individual shifts.' : open ? 'Applying hours closes open punches. Closed shift edits affect only this payroll.'
-                                  : 'Edits apply only to this payroll.'}
-                              </p>
-                              <div className="grid grid-cols-[1fr_1fr_4rem_5rem] gap-2 text-xs font-medium text-foreground-muted max-sm:hidden">
-                                <span>Clock in</span><span>Clock out</span><span>Break</span><span className="text-right">Hours</span>
+                              {hourField('regular', 'Regular', emp.regular_minutes)}
+                              {hourField('overtime', 'OT', emp.overtime_minutes)}
+                              {hourField('vacation', 'Vacation', 0)}
+                              <div className="text-right">
+                                <span className={mobileLabel + ' mb-1'}>Total hrs</span>
+                                <span className="block py-2">{error ? '—' : formatHours(minutes)}</span>
                               </div>
-                              <div className="divide-y divide-border">
-                                {emp.entries.map(entry => (
-                                  <div key={entry.id} className="grid grid-cols-[1fr_5rem] items-center gap-x-2 py-2 text-sm sm:grid-cols-[1fr_1fr_4rem_5rem]">
-                                    <span><span className="sm:sr-only">In </span>{entry.clock_in_local || '—'}</span>
-                                    <span><span className="sm:sr-only">Out </span>{entry.is_open
-                                      ? <strong className="text-danger">Open</strong> : entry.clock_out_local || '—'}</span>
-                                    <span className="text-foreground-muted"><span className="sm:sr-only">Break </span>{entry.break_minutes}m</span>
-                                    <input type="number" min={0} max={24} step={0.01} inputMode="decimal"
-                                      aria-label={`Hours for ${emp.employee_name}, ${entry.clock_in_local}`}
-                                      disabled={busy || manual} placeholder="Hours"
-                                      value={edits[entry.id] ?? (entry.is_open ? '' : entry.hours)}
-                                      onChange={e => setEdits({ ...edits, [entry.id]: e.target.value })}
-                                      className={inputClass + ' max-sm:col-start-2 max-sm:row-start-1 max-sm:row-span-3'} />
+                              <div className={`col-span-2 col-start-3 row-start-1 flex flex-col items-end justify-between text-right md:contents ${perRoom ? 'row-span-2 self-stretch' : ''}`}>
+                                {salary ? (
+                                  <div className="ml-auto w-full max-w-36">
+                                    <span className={mobileLabel + ' mb-1 text-right'}>Gross pay</span>
+                                    <SalaryField name={emp.employee_name} disabled={locked}
+                                      value={inputs[id]?.salary ?? (emp.estimated_pay_cents / 100).toFixed(2)}
+                                      onEdit={salary => updateInputs(id, { salary })}
+                                      onReset={() => updateInputs(id, { salary: undefined })} />
                                   </div>
-                                ))}
+                                ) : (
+                                  <div className="justify-self-end whitespace-nowrap text-base font-semibold md:text-sm">
+                                    <span className="sr-only">Gross pay </span>{error ? '—' : formatCurrency(cents)}
+                                  </div>
+                                )}
+                                <button type="button" disabled={locked} aria-expanded={expanded}
+                                  aria-label={`${action} for ${emp.employee_name}`}
+                                  onClick={() => expanded ? closeDetails() : setSelectedId(id)}
+                                  className="inline-flex min-h-10 items-center justify-end gap-1 justify-self-end rounded-md px-1 text-xs font-medium text-foreground-muted transition-colors hover:bg-page hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-50 md:min-h-9">
+                                  {action}
+                                  <ChevronDown aria-hidden className={`size-4 shrink-0 transition-transform duration-150 ease-out ${expanded ? 'rotate-180' : ''}`} />
+                                </button>
                               </div>
-                            </>
-                          )}
-                          {(dirty || open) && (
-                            <div className="flex justify-end gap-2">
-                              <button type="button" className={secondary} disabled={busy} onClick={closeDetails}>Cancel</button>
-                              <button type="button" className={primary} disabled={busy || !dirty} onClick={() => loadPreview(emp)}>
-                                {loadingPreview ? 'Updating…' : open ? 'Close punches and apply' : 'Apply hours'}
-                              </button>
                             </div>
-                          )}
-                        </div>
-                      )}
-                    </li>
-                  )
-                })}
-              </ul>
+                            {error && (
+                              <p role="alert" className="mb-3 text-sm text-danger">
+                                {error}
+                                {perRoom && needsRate && (
+                                  <button type="button" disabled={locked} onClick={() => setVacationEmployee(emp)}
+                                    className="ml-2 font-medium text-accent underline">Set vacation rate</button>
+                                )}
+                              </p>
+                            )}
+                            {expanded && (
+                              <div className="mb-4 space-y-3 rounded-lg border border-border bg-surface-elevated p-3 sm:p-4">
+                                <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                                  <span className="text-foreground-muted">
+                                    {salary ? 'Fixed salary per period' : perRoom
+                                      ? formatCurrency(emp.pay_rate_cents) + ' per room'
+                                      : formatCurrency(emp.pay_rate_cents) + ' per hour'}
+                                    {' · '}{emp.payment_method || 'Payment method not set'}
+                                    {manual ? ' · Manual hours' : emp.pay_method === 'HOURLY' && emp.payment_method === 'Cash' && ' · OT off'}
+                                  </span>
+                                  <button type="button" disabled={busy} onClick={() => setVacationEmployee(emp)} className={secondary}>
+                                    {leaveMinutes ? 'Edit vacation hours' : 'Add vacation hours'}
+                                  </button>
+                                </div>
+                                {perRoom || salary ? (
+                                  <p className="text-xs text-foreground-muted">
+                                    Regular and OT hours are recorded only. {perRoom
+                                      ? `Pay is based on ${roomCount} rooms × ${formatCurrency(emp.pay_rate_cents)}.`
+                                      : 'Edit gross pay for this period only.'}
+                                  </p>
+                                ) : !emp.entries.length ? (
+                                  <p className="text-sm text-foreground-muted">No time entries in this period.</p>
+                                ) : (
+                                  <>
+                                    <p className="text-xs text-foreground-muted">
+                                      {manual ? 'Reset hours to edit individual shifts.' : open ? 'Applying hours closes open punches. Closed shift edits affect only this payroll.'
+                                        : 'Edits apply only to this payroll.'}
+                                    </p>
+                                    <div className="grid grid-cols-[1fr_1fr_4rem_5rem] gap-2 text-xs font-medium text-foreground-muted max-sm:hidden">
+                                      <span>Clock in</span><span>Clock out</span><span>Break</span><span className="text-right">Hours</span>
+                                    </div>
+                                    <div className="divide-y divide-border">
+                                      {emp.entries.map(entry => (
+                                        <div key={entry.id} className="grid grid-cols-[1fr_5rem] items-center gap-x-2 py-2 text-sm sm:grid-cols-[1fr_1fr_4rem_5rem]">
+                                          <span><span className="sm:sr-only">In </span>{entry.clock_in_local || '—'}</span>
+                                          <span><span className="sm:sr-only">Out </span>{entry.is_open
+                                            ? <strong className="text-danger">Open</strong> : entry.clock_out_local || '—'}</span>
+                                          <span className="text-foreground-muted"><span className="sm:sr-only">Break </span>{entry.break_minutes}m</span>
+                                          <input type="number" min={0} max={24} step={0.01} inputMode="decimal"
+                                            aria-label={`Hours for ${emp.employee_name}, ${entry.clock_in_local}`}
+                                            disabled={busy || manual} placeholder="Hours"
+                                            value={edits[entry.id] ?? (entry.is_open ? '' : entry.hours)}
+                                            onChange={e => setEdits({ ...edits, [entry.id]: e.target.value })}
+                                            className={inputClass + ' max-sm:col-start-2 max-sm:row-start-1 max-sm:row-span-3'} />
+                                        </div>
+                                      ))}
+                                    </div>
+                                  </>
+                                )}
+                                {(dirty || open) && (
+                                  <div className="flex justify-end gap-2">
+                                    <button type="button" className={secondary} disabled={busy} onClick={closeDetails}>Cancel</button>
+                                    <button type="button" className={primary} disabled={busy || !dirty} onClick={() => loadPreview(emp)}>
+                                      {loadingPreview ? 'Updating…' : open ? 'Close punches and apply' : 'Apply hours'}
+                                    </button>
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  </section>
+                )
+              })}
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-surface px-4 py-4 sm:px-6">
               <button type="button" disabled={busy} className={secondary} onClick={() => {

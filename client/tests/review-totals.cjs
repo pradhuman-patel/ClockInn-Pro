@@ -8,12 +8,34 @@ require.extensions['.ts'] = (module, filename) => {
     module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020,
   }), filename)
 }
-const { reviewTotals } = require('../components/payroll/reviewTotals.ts')
+const { groupReviewRows, reviewTotals } = require('../components/payroll/reviewTotals.ts')
 const employee = {
   employee_id: 'one', pay_method: 'HOURLY', regular_minutes: 2400,
   overtime_minutes: 300, pay_rate_cents: 2000, overtime_multiplier: 1.5, estimated_pay_cents: 95000,
   open_entry_count: 0,
 }
+
+test('review groups employees alphabetically by pay basis without losing edits or zero rows', () => {
+  const employees = [
+    { ...employee, employee_id: 'rooms', employee_name: 'Zoe', pay_method: 'PER_ROOM', rooms_cleaned: 0,
+      regular_minutes: 0, overtime_minutes: 0, estimated_pay_cents: 0 },
+    { ...employee, employee_id: 'b', employee_name: 'Bob' },
+    { ...employee, employee_id: 'fixed', employee_name: 'Cal', pay_method: 'SALARIED' },
+    { ...employee, employee_id: 'a', employee_name: 'amy' },
+  ]
+  const { rows, totalCents } = reviewTotals(employees, { b: { regular: '20' }, fixed: { salary: '1800' } }, 168)
+  const groups = groupReviewRows(rows)
+  assert.deepEqual(groups.map(g => [g.label, ...g.rows.map(r => r.emp.employee_id)]), [
+    ['Hourly', 'a', 'b'], ['Salaried', 'fixed'], ['Per room', 'rooms'],
+  ])
+  assert.equal(groups[0].rows[1].cents, 55000)
+  assert.equal(groups[1].rows[0].cents, 180000)
+  assert.equal(groups[2].rows[0].cents, 0)
+  assert.equal(groups.flatMap(g => g.rows).reduce((sum, row) => sum + row.cents, 0), totalCents)
+  assert.deepEqual(rows.map(r => r.emp.employee_id), ['rooms', 'b', 'fixed', 'a'])
+  assert.equal(groupReviewRows(rows.slice(0, 1)).length, 1)
+  assert.deepEqual(groupReviewRows([]), [])
+})
 
 test('review adds vacation once, using paid minutes and payroll-priced overtime', () => {
   const result = reviewTotals([employee], {one: {vacation: '7.5'}}, 168)
